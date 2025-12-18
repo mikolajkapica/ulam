@@ -1,11 +1,21 @@
 <script lang="ts">
-	import favicon from '$lib/assets/favicon.svg';
+    import "../app.css";
+    import favicon from "$lib/assets/favicon.svg";
+    import "@fontsource-variable/instrument-sans";
+    import { Toaster } from "$lib/components/ui/sonner/index.js";
 
-	let { children } = $props();
+    const { children } = $props();
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+    <link rel="icon" href={favicon} />
+    <style>
+        body {
+            font-family: "Instrument Sans Variable", sans-serif;
+        }
+    </style>
 </svelte:head>
+
+<Toaster />
 
 {@render children()}

@@ -1,2 +1,167 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
+<script lang="ts">
+    import FileText from "@lucide/svelte/icons/file-text";
+    import XIcon from "@lucide/svelte/icons/x";
+    import type { UIMessage } from "@tanstack/ai";
+    import { ChatClient, fetchServerSentEvents } from "@tanstack/ai-client";
+    import { toast } from "svelte-sonner";
+    import { Button } from "@/components/ui/button";
+    import type { FileDropZoneProps } from "@/components/ui/file-drop-zone";
+    import { displaySize, FileDropZone } from "@/components/ui/file-drop-zone";
+    import { Label } from "@/components/ui/label";
+
+    let files = $state<File[]>([]);
+    let messages = $state<UIMessage[]>([]);
+    let isLoading = $state(false);
+
+    const onUpload: FileDropZoneProps["onUpload"] = async (droppedFiles) => {
+        files.push(...droppedFiles);
+    };
+
+    const onFileRejected: FileDropZoneProps["onFileRejected"] = async ({
+        reason,
+        file,
+    }) => {
+        toast.error(`${file.name} failed to upload!`, { description: reason });
+    };
+
+    const client = new ChatClient({
+        connection: fetchServerSentEvents("/api/solve"),
+        initialMessages: [],
+        onMessagesChange: (newMessages) => {
+            console.log("Messages updated:", messages);
+            messages = newMessages;
+        },
+        onError: (err) => {
+            console.error("ChatClient error:", err);
+            toast.error("An error occurred during the chat session.");
+        },
+    });
+
+    const fileToBase64 = async (file: File) => {
+        const buffer = await file.arrayBuffer();
+        const uint8Array = new Uint8Array(buffer);
+        let binaryString = "";
+        uint8Array.forEach((byte) => {
+            binaryString += String.fromCharCode(byte);
+        });
+        return btoa(binaryString);
+    };
+
+    const fileToDocument = async (file: File) => {
+        return {
+            type: "document",
+            source: {
+                type: "data",
+                value: await fileToBase64(file),
+            },
+            metadata: {
+                mimeType: file.type,
+            },
+        } as const;
+    };
+
+    const handleSubmit = async (e: SubmitEvent) => {
+        e.preventDefault();
+
+        isLoading = true;
+
+        const documents = await Promise.all(files.map(fileToDocument));
+
+        try {
+            client.updateOptions({
+                body: { documents },
+            });
+            await client.append({
+                role: "user",
+                content: "Analyze the following problem sheet.",
+            });
+        } catch (err) {
+            console.error(err);
+            toast.error("Failed to send the problem sheet.");
+        } finally {
+            isLoading = false;
+        }
+    };
+</script>
+
+<div class="container mx-auto max-w-2xl py-8">
+    <form onsubmit={handleSubmit} class="flex flex-col gap-6">
+        <div class="flex flex-col gap-2">
+            <Label>Problem Sheet (PDF)</Label>
+            <FileDropZone
+                {files}
+                {onUpload}
+                {onFileRejected}
+                accept="application/pdf"
+            />
+        </div>
+
+        {#if files.length > 0}
+            <div class="flex flex-col gap-2">
+                {#each files as file}
+                    <div
+                        class="border-border bg-background flex items-center justify-between rounded-md border p-3"
+                    >
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="bg-muted flex size-10 items-center justify-center rounded-full"
+                            >
+                                <FileText class="size-5" />
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-sm font-medium"
+                                    >{file.name}</span
+                                >
+                                <span class="text-muted-foreground text-xs"
+                                    >{displaySize(file.size)}</span
+                                >
+                            </div>
+                        </div>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onclick={() =>
+                                (files = files.filter((f) => f !== file))}
+                            type="button"
+                        >
+                            <XIcon class="size-4" />
+                        </Button>
+                    </div>
+                {/each}
+            </div>
+        {/if}
+
+        <Button type="submit" disabled={isLoading || files.length === 0}>
+            {isLoading ? "Solving..." : "Solve"}
+        </Button>
+    </form>
+
+    {#if messages.length > 0}
+        <div class="mt-8 flex flex-col gap-6">
+            <h2 class="text-xl font-semibold">Solution</h2>
+            <div class="flex flex-col gap-4">
+                {#each messages as message}
+                    {#if message.role !== "user"}
+                        <div
+                            class="prose prose-sm dark:prose-invert max-w-none rounded-lg border p-4 shadow-sm"
+                        >
+                            {#each message.parts as part}
+                                <p class="whitespace-pre-wrap">
+                                    {#if part.type === "text"}
+                                        {part.content}
+                                    {:else if part.type === "thinking"}
+                                        Thinking: {part.content}
+                                    {:else if part.type === "tool-call"}
+                                        Calling: {part.name} with {part.arguments}
+                                    {:else if part.type === "tool-result"}
+                                        Result: {part.content}
+                                    {/if}
+                                </p>
+                            {/each}
+                        </div>
+                    {/if}
+                {/each}
+            </div>
+        </div>
+    {/if}
+</div>
