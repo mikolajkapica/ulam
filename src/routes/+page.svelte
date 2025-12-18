@@ -3,6 +3,7 @@
     import XIcon from "@lucide/svelte/icons/x";
     import type { UIMessage } from "@tanstack/ai";
     import { ChatClient, fetchServerSentEvents } from "@tanstack/ai-client";
+    import { marked } from "marked";
     import { toast } from "svelte-sonner";
     import { Button } from "@/components/ui/button";
     import type { FileDropZoneProps } from "@/components/ui/file-drop-zone";
@@ -142,13 +143,11 @@
             <div class="flex flex-col gap-4">
                 {#each messages as message}
                     {#if message.role !== "user"}
-                        <div
-                            class="prose prose-sm dark:prose-invert max-w-none rounded-lg border p-4 shadow-sm"
-                        >
+                        <div class="max-w-none rounded-lg border p-4 shadow-sm">
                             {#each message.parts as part}
                                 <p class="whitespace-pre-wrap">
                                     {#if part.type === "text"}
-                                        {part.content}
+                                        {@html marked(part.content)}
                                     {:else if part.type === "thinking"}
                                         Thinking: {part.content}
                                     {:else if part.type === "tool-call"}
