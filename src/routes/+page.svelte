@@ -10,13 +10,67 @@
   import type { FileDropZoneProps } from "@/components/ui/file-drop-zone";
   import { displaySize, FileDropZone } from "@/components/ui/file-drop-zone";
   import { Label } from "@/components/ui/label";
+  import { onMount } from "svelte";
+  import type { Database } from "@tursodatabase/database-wasm/vite";
+
+  let db: Database | undefined;
+
+  onMount(async () => {
+    const { connect } = await import("@tursodatabase/database-wasm/vite");
+    db = await connect("local.db");
+
+    // await db.exec(`
+    //   DROP TABLE IF EXISTS uploads;
+    // `);
+
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS uploads (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bytes BLOB,
+        filename TEXT,
+        size INTEGER,
+        upload_time DATETIME DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
+    const getUploads = db?.prepare("SELECT * FROM uploads;");
+    const allUploads = await getUploads.all();
+    console.log(allUploads);
+    files = allUploads.map(
+      (upload: { bytes: ArrayBuffer; filename: string; size: number }) =>
+        new File([upload.bytes], upload.filename, { type: "application/pdf" }),
+    );
+  });
 
   let files = $state<File[]>([]);
   let messages = $state<UIMessage[]>([]);
   let isLoading = $state(false);
 
   const onUpload: FileDropZoneProps["onUpload"] = async (droppedFiles) => {
-    files.push(...droppedFiles);
+    if (db === undefined) {
+      console.error("Database not connected!");
+      return;
+    }
+
+    const insertUpload = db.prepare(
+      "INSERT INTO uploads (bytes, filename, size, upload_time) VALUES (?, ?, ?, ?);",
+    );
+
+    await Promise.all(
+      droppedFiles
+        .filter((file) => files.find((f) => (file.bytes = f.bytes)))
+        .map((file) =>
+          insertUpload.run(
+            file.bytes,
+            file.name,
+            file.size,
+            file.type,
+            file.lastModified,
+          ),
+        ),
+    );
+
+    files = [...files, ...droppedFiles];
   };
 
   const onFileRejected: FileDropZoneProps["onFileRejected"] = async ({
