@@ -143,6 +143,9 @@
     {@render children()}
   {:else}
     <div class="flex flex-col place-items-center justify-center gap-2">
+      {#if title}
+        <span class="sr-only">{title}</span>
+      {/if}
       <div
         class="border-border text-muted-foreground flex size-14 place-items-center justify-center rounded-full border border-dashed"
       >

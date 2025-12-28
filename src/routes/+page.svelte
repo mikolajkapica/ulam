@@ -5,6 +5,7 @@
   import { ChatClient, fetchServerSentEvents } from "@tanstack/ai-client";
   import { marked } from "marked";
   import { toast } from "svelte-sonner";
+  import DOMPurify from "isomorphic-dompurify";
   import { Button } from "@/components/ui/button";
   import type { FileDropZoneProps } from "@/components/ui/file-drop-zone";
   import { displaySize, FileDropZone } from "@/components/ui/file-drop-zone";
@@ -138,13 +139,17 @@
     <div class="mt-8 flex flex-col gap-6">
       <h2 class="text-xl font-semibold">Solution</h2>
       <div class="flex flex-col gap-4">
-        {#each messages as message}
+        {#each messages as message, mi (mi)}
           {#if message.role !== "user"}
             <div class="max-w-none rounded-lg border p-4 shadow-sm">
-              {#each message.parts as part}
+              {#each message.parts as part, i (i)}
                 <p class="whitespace-pre-wrap">
                   {#if part.type === "text"}
-                    {@html marked(part.content)}
+                    <!-- eslint-disable svelte/no-at-html-tags -->
+                    {@html DOMPurify.sanitize(
+                      marked(part.content, { async: false }),
+                    )}
+                    <!-- eslint-enable svelte/no-at-html-tags -->
                   {:else if part.type === "thinking"}
                     Thinking: {part.content}
                   {:else if part.type === "tool-call"}
