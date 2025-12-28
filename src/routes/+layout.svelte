@@ -4,6 +4,7 @@
   import "@fontsource-variable/instrument-sans";
   import { ModeWatcher } from "mode-watcher";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
 
   const { children } = $props();
 </script>
@@ -20,4 +21,6 @@
 <ModeWatcher />
 <Toaster />
 
-{@render children()}
+<Tooltip.Provider>
+  {@render children()}
+</Tooltip.Provider>

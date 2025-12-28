@@ -1,90 +1,30 @@
 <script lang="ts">
-  import FileText from "@lucide/svelte/icons/file-text";
-  import XIcon from "@lucide/svelte/icons/x";
   import type { UIMessage } from "@tanstack/ai";
   import { ChatClient, fetchServerSentEvents } from "@tanstack/ai-client";
   import { marked } from "marked";
   import { toast } from "svelte-sonner";
   import DOMPurify from "isomorphic-dompurify";
   import { Button } from "@/components/ui/button";
-  import type { FileDropZoneProps } from "@/components/ui/file-drop-zone";
-  import { displaySize, FileDropZone } from "@/components/ui/file-drop-zone";
-  import { Label } from "@/components/ui/label";
   import { onMount } from "svelte";
-  import type { Database } from "@tursodatabase/database-wasm/vite";
+  import { uploadState, type Node } from "$lib/state.svelte";
+  import TreeItem from "./TreeItem.svelte";
 
-  let db: Database | undefined;
-  let isInitializing = $state(true);
+  let isMounted = $state(false);
 
   onMount(async () => {
-    try {
-      const { connect } = await import("@tursodatabase/database-wasm/vite");
-      db = await connect("local.db");
-
-      // await db.exec(`
-      //   DROP TABLE IF EXISTS uploads;
-      // `);
-
-      await db.exec(`
-        CREATE TABLE IF NOT EXISTS uploads (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          bytes BLOB,
-          filename TEXT,
-          size INTEGER,
-          upload_time DATETIME DEFAULT CURRENT_TIMESTAMP
-        );
-      `);
-
-      const getUploads = db?.prepare("SELECT * FROM uploads;");
-      const allUploads = await getUploads.all();
-      files = allUploads.map(
-        (upload: { bytes: ArrayBuffer; filename: string; size: number }) =>
-          new File([upload.bytes], upload.filename, {
-            type: "application/pdf",
-          }),
-      );
-    } catch (err) {
-      console.error("Database initialization failed:", err);
-    } finally {
-      isInitializing = false;
+    isMounted = true;
+    if (uploadState.isInitializing) {
+      await uploadState.init();
     }
   });
 
-  let files = $state<File[]>([]);
   let messages = $state<UIMessage[]>([]);
   let isLoading = $state(false);
 
-  const onUpload: FileDropZoneProps["onUpload"] = async (droppedFiles) => {
-    if (db === undefined) {
-      console.error("Database not connected!");
-      return;
-    }
-
-    const insertUpload = db.prepare(
-      "INSERT INTO uploads (bytes, filename, size, upload_time) VALUES (?, ?, ?, ?);",
-    );
-
-    const actualNewFiles = droppedFiles.filter(
-      (file) => !files.some((existingFile) => existingFile.name === file.name),
-    );
-
-    await Promise.all(
-      actualNewFiles.map(async (file) => {
-        const buffer = await file.arrayBuffer();
-        const bytes = new Uint8Array(buffer);
-        return insertUpload.run(bytes, file.name, file.size, file.lastModified);
-      }),
-    );
-
-    files = [...files, ...actualNewFiles];
-  };
-
-  const onFileRejected: FileDropZoneProps["onFileRejected"] = async ({
-    reason,
-    file,
-  }) => {
-    toast.error(`${file.name} failed to upload!`, { description: reason });
-  };
+  // Filter root nodes (those without parents)
+  let rootNodes = $derived(
+    uploadState.nodes.filter((n) => n.parentId === null),
+  );
 
   const client = new ChatClient({
     connection: fetchServerSentEvents("/api/solve"),
@@ -98,25 +38,26 @@
     },
   });
 
-  const fileToBase64 = async (file: File) => {
-    const buffer = await file.arrayBuffer();
-    const uint8Array = new Uint8Array(buffer);
+  const fileToBase64 = async (bytes: Uint8Array) => {
     let binaryString = "";
-    uint8Array.forEach((byte) => {
+    bytes.forEach((byte) => {
       binaryString += String.fromCharCode(byte);
     });
     return btoa(binaryString);
   };
 
-  const fileToDocument = async (file: File) => {
+  const nodeToDocument = async (node: Node) => {
+    if (node.type !== "file") return null;
+    const bytes = await uploadState.getBytes(node.id);
+    if (!bytes) return null;
     return {
       type: "document",
       source: {
         type: "data",
-        value: await fileToBase64(file),
+        value: await fileToBase64(bytes),
       },
       metadata: {
-        mimeType: file.type,
+        mimeType: node.mimeType || "application/pdf",
       },
     } as const;
   };
@@ -126,7 +67,10 @@
 
     isLoading = true;
 
-    const documents = await Promise.all(files.map(fileToDocument));
+    const fileNodes = uploadState.nodes.filter((n) => n.type === "file");
+    const documents = (await Promise.all(fileNodes.map(nodeToDocument))).filter(
+      Boolean,
+    );
 
     try {
       client.updateOptions({
@@ -145,78 +89,39 @@
   };
 </script>
 
-<form onsubmit={handleSubmit} class="flex flex-col gap-6">
-  <div class="flex flex-col gap-2">
-    <Label>Problem Sheet (PDF)</Label>
-    <FileDropZone
-      {files}
-      {onUpload}
-      {onFileRejected}
-      accept="application/pdf"
-    />
+<form onsubmit={handleSubmit} class="flex h-full flex-col">
+  <div class="flex flex-1 flex-col overflow-y-auto">
+    {#if isMounted}
+      {#if rootNodes.length > 0}
+        <div class="flex flex-col gap-1">
+          {#each rootNodes as node (node.id)}
+            <TreeItem {node} />
+          {/each}
+        </div>
+      {:else}
+        <div
+          class="text-muted-foreground flex h-full flex-col items-center justify-center p-8 text-center"
+        >
+          <p class="text-sm">No files uploaded yet.</p>
+          <p class="text-xs">Drag and drop files or click the plus icon.</p>
+        </div>
+      {/if}
+    {/if}
   </div>
 
-  {#if isInitializing}
-    <div class="flex flex-col gap-2">
-      {#each Array(3) as _, i (`skeleton-${i}`)}
-        <div
-          class="border-border bg-muted/20 flex animate-pulse items-center justify-between rounded-md border p-3"
-        >
-          <div class="flex items-center gap-3">
-            <div class="bg-muted size-10 rounded-full"></div>
-            <div class="flex flex-col gap-2">
-              <div class="bg-muted h-3 w-32 rounded"></div>
-              <div class="bg-muted h-2 w-16 rounded"></div>
-            </div>
-          </div>
-        </div>
-      {/each}
-    </div>
-  {:else if files.length > 0}
-    <div class="flex flex-col gap-2">
-      {#each files as file (file.name)}
-        <div
-          class="border-border bg-background flex items-center justify-between rounded-md border p-3"
-        >
-          <div class="flex items-center gap-3">
-            <div
-              class="bg-muted flex size-10 items-center justify-center rounded-full"
-            >
-              <FileText class="size-5" />
-            </div>
-            <div class="flex flex-col">
-              <span class="text-sm font-medium">{file.name}</span>
-              <span class="text-muted-foreground text-xs"
-                >{displaySize(file.size)}</span
-              >
-            </div>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onclick={async () => {
-              if (db) {
-                await db
-                  .prepare("DELETE FROM uploads WHERE filename = (?)")
-                  .run(file.name);
-              }
-              files = files.filter((f) => f !== file);
-            }}
-            type="button"
-          >
-            <XIcon class="size-4" />
-          </Button>
-        </div>
-      {/each}
+  {#if isMounted}
+    <div class="mt-auto border-t py-4">
+      <Button
+        type="submit"
+        class="w-full"
+        disabled={isLoading ||
+          uploadState.nodes.length === 0 ||
+          uploadState.isInitializing}
+      >
+        {isLoading ? "Solving..." : "Solve"}
+      </Button>
     </div>
   {/if}
-
-  <Button
-    type="submit"
-    disabled={isLoading || files.length === 0 || isInitializing}
-  >
-    {isLoading ? "Solving..." : "Solve"}
-  </Button>
 </form>
 
 {#if messages.length > 0}
