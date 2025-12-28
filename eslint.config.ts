@@ -54,6 +54,14 @@ export default defineConfig([
   },
   {
     rules: {
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
       // Override or add rule settings here, such as:
       // 'svelte/rule-name': 'error'
     },

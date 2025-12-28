@@ -14,32 +14,40 @@
   import type { Database } from "@tursodatabase/database-wasm/vite";
 
   let db: Database | undefined;
+  let isInitializing = $state(true);
 
   onMount(async () => {
-    const { connect } = await import("@tursodatabase/database-wasm/vite");
-    db = await connect("local.db");
+    try {
+      const { connect } = await import("@tursodatabase/database-wasm/vite");
+      db = await connect("local.db");
 
-    // await db.exec(`
-    //   DROP TABLE IF EXISTS uploads;
-    // `);
+      // await db.exec(`
+      //   DROP TABLE IF EXISTS uploads;
+      // `);
 
-    await db.exec(`
-      CREATE TABLE IF NOT EXISTS uploads (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        bytes BLOB,
-        filename TEXT,
-        size INTEGER,
-        upload_time DATETIME DEFAULT CURRENT_TIMESTAMP
+      await db.exec(`
+        CREATE TABLE IF NOT EXISTS uploads (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          bytes BLOB,
+          filename TEXT,
+          size INTEGER,
+          upload_time DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+
+      const getUploads = db?.prepare("SELECT * FROM uploads;");
+      const allUploads = await getUploads.all();
+      files = allUploads.map(
+        (upload: { bytes: ArrayBuffer; filename: string; size: number }) =>
+          new File([upload.bytes], upload.filename, {
+            type: "application/pdf",
+          }),
       );
-    `);
-
-    const getUploads = db?.prepare("SELECT * FROM uploads;");
-    const allUploads = await getUploads.all();
-    console.log(allUploads);
-    files = allUploads.map(
-      (upload: { bytes: ArrayBuffer; filename: string; size: number }) =>
-        new File([upload.bytes], upload.filename, { type: "application/pdf" }),
-    );
+    } catch (err) {
+      console.error("Database initialization failed:", err);
+    } finally {
+      isInitializing = false;
+    }
   });
 
   let files = $state<File[]>([]);
@@ -82,7 +90,6 @@
     connection: fetchServerSentEvents("/api/solve"),
     initialMessages: [],
     onMessagesChange: (newMessages) => {
-      console.log("Messages updated:", messages);
       messages = newMessages;
     },
     onError: (err) => {
@@ -149,7 +156,23 @@
     />
   </div>
 
-  {#if files.length > 0}
+  {#if isInitializing}
+    <div class="flex flex-col gap-2">
+      {#each Array(3) as _, i (`skeleton-${i}`)}
+        <div
+          class="border-border bg-muted/20 flex animate-pulse items-center justify-between rounded-md border p-3"
+        >
+          <div class="flex items-center gap-3">
+            <div class="bg-muted size-10 rounded-full"></div>
+            <div class="flex flex-col gap-2">
+              <div class="bg-muted h-3 w-32 rounded"></div>
+              <div class="bg-muted h-2 w-16 rounded"></div>
+            </div>
+          </div>
+        </div>
+      {/each}
+    </div>
+  {:else if files.length > 0}
     <div class="flex flex-col gap-2">
       {#each files as file (file.name)}
         <div
@@ -175,7 +198,7 @@
               if (db) {
                 await db
                   .prepare("DELETE FROM uploads WHERE filename = (?)")
-                  .run(file.name, file.size);
+                  .run(file.name);
               }
               files = files.filter((f) => f !== file);
             }}
@@ -188,7 +211,10 @@
     </div>
   {/if}
 
-  <Button type="submit" disabled={isLoading || files.length === 0}>
+  <Button
+    type="submit"
+    disabled={isLoading || files.length === 0 || isInitializing}
+  >
     {isLoading ? "Solving..." : "Solve"}
   </Button>
 </form>
@@ -201,7 +227,7 @@
         {#if message.role !== "user"}
           <div class="max-w-none rounded-lg border p-4 shadow-sm">
             {#each message.parts as part, i (i)}
-              <p class="whitespace-pre-wrap">
+              <div class="whitespace-pre-wrap">
                 {#if part.type === "text"}
                   <!-- eslint-disable svelte/no-at-html-tags -->
                   {@html DOMPurify.sanitize(
@@ -209,13 +235,15 @@
                   )}
                   <!-- eslint-enable svelte/no-at-html-tags -->
                 {:else if part.type === "thinking"}
-                  Thinking: {part.content}
+                  <div class="text-muted-foreground italic">
+                    Thinking: {part.content}
+                  </div>
                 {:else if part.type === "tool-call"}
-                  Calling: {part.name} with {part.arguments}
+                  <div class="text-blue-500">Calling: {part.name}</div>
                 {:else if part.type === "tool-result"}
-                  Result: {part.content}
+                  <div class="text-green-500">Result: {part.content}</div>
                 {/if}
-              </p>
+              </div>
             {/each}
           </div>
         {/if}

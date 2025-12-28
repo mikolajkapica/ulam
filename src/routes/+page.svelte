@@ -11,7 +11,7 @@
         <Upload />
       </div>
     </Resizable.Pane>
-    <Resizable.Handle />
+    <Resizable.Handle class="w-1" />
     <Resizable.Pane defaultSize={70}>
       <ScrollArea class="h-full">
         <div class="p-4">YYOOO</div>
