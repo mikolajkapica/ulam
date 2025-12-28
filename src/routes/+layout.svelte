@@ -2,6 +2,7 @@
   import "../app.css";
   import favicon from "$lib/assets/favicon.svg";
   import "@fontsource-variable/instrument-sans";
+  import { ModeWatcher } from "mode-watcher";
   import { Toaster } from "$lib/components/ui/sonner/index.js";
 
   const { children } = $props();
@@ -16,6 +17,7 @@
   </style>
 </svelte:head>
 
+<ModeWatcher />
 <Toaster />
 
 {@render children()}

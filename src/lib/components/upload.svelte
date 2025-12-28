@@ -227,7 +227,9 @@
         {#if message.role !== "user"}
           <div class="max-w-none rounded-lg border p-4 shadow-sm">
             {#each message.parts as part, i (i)}
-              <div class="whitespace-pre-wrap">
+              <div
+                class="prose dark:prose-invert max-w-none whitespace-pre-wrap"
+              >
                 {#if part.type === "text"}
                   <!-- eslint-disable svelte/no-at-html-tags -->
                   {@html DOMPurify.sanitize(
