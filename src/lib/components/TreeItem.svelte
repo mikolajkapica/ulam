@@ -12,7 +12,6 @@
   import { Button } from "$lib/components/ui/button";
   import { uploadState, type Node } from "$lib/state.svelte";
   import { cn } from "$lib/utils";
-  import { displaySize } from "@/components/ui/file-drop-zone";
   import TreeItem from "./TreeItem.svelte";
   import { dndzone, type DndEvent } from "svelte-dnd-action";
 
@@ -162,11 +161,6 @@
 
     <div class="flex flex-1 flex-col overflow-hidden">
       <span class="truncate text-sm font-medium">{node.name}</span>
-      {#if node.type === "file" && node.size}
-        <span class="text-muted-foreground text-[10px]"
-          >{displaySize(node.size)}</span
-        >
-      {/if}
     </div>
 
     <div

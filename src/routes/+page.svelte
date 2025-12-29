@@ -77,7 +77,7 @@
     <Resizable.Pane defaultSize={30}>
       <div
         class={cn(
-          "relative flex h-full flex-col p-4 transition-colors duration-200",
+          "relative flex h-full flex-col py-4 transition-colors duration-200",
           isDragging &&
             "outline-primary outline-2 -outline-offset-2 outline-dashed",
         )}
@@ -97,7 +97,7 @@
           </div>
         {/if}
 
-        <div class="mb-4 flex items-center justify-between">
+        <div class="mb-4 px-4 flex items-center justify-between">
           <h1 class="text-xl font-bold">Ulam</h1>
           <div class="flex items-center gap-1">
             <Tooltip.Root>
@@ -152,7 +152,7 @@
         <div class="flex-1 overflow-y-auto">
           <Upload />
         </div>
-        <div class="mt-auto border-t pt-2">
+        <div class="mt-auto border-t px-2 pt-2">
           <Button
             variant="ghost"
             class="w-full justify-start gap-2"
