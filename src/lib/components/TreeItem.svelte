@@ -6,23 +6,29 @@
     FileText,
     CircleQuestionMark,
     X,
-    Plus,
     Upload,
+    GripVertical,
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { uploadState, type Node } from "$lib/state.svelte";
   import { cn } from "$lib/utils";
   import { displaySize } from "@/components/ui/file-drop-zone";
   import TreeItem from "./TreeItem.svelte";
+  import { dndzone, type DndEvent } from "svelte-dnd-action";
 
   let { node, depth = 0 }: { node: Node; depth?: number } = $props();
 
   let isOpen = $state(false);
   let fileInput = $state<HTMLInputElement>();
 
-  let children = $derived(
-    uploadState.nodes.filter((n) => n.parentId === node.id),
-  );
+  // eslint-disable-next-line svelte/prefer-writable-derived
+  let children = $state<Node[]>([]);
+
+  $effect(() => {
+    children = uploadState.nodes
+      .filter((n) => n.parentId === node.id)
+      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  });
 
   const toggle = () => {
     if (node.type !== "exercise") {
@@ -35,14 +41,6 @@
     uploadState.remove(node.id);
   };
 
-  const addExercise = async (e: MouseEvent) => {
-    e.stopPropagation();
-    const exerciseCount = children.filter((c) => c.type === "exercise").length;
-    const name = `Exercise ${exerciseCount + 1}`;
-    await uploadState.addExercise(name, node.id);
-    isOpen = true;
-  };
-
   const handleFileSelect = async (e: Event) => {
     const target = e.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
@@ -51,6 +49,33 @@
       isOpen = true;
     }
   };
+
+  let dragOverTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function handleDndConsider(e: CustomEvent<DndEvent<Node>>) {
+    children = e.detail.items;
+  }
+
+  function handleDndFinalize(e: CustomEvent<DndEvent<Node>>) {
+    const { items } = e.detail;
+    children = items;
+
+    // Update the parentId and sortOrder for all items in this container
+    const updates = items.map((item, index) => ({
+      id: item.id,
+      sortOrder: index,
+      parentId: node.id,
+    }));
+
+    uploadState.updateNodesOrder(updates);
+  }
+
+  const flipDurationMs = 200;
+
+  import { onDestroy } from "svelte";
+  onDestroy(() => {
+    if (dragOverTimer) clearTimeout(dragOverTimer);
+  });
 </script>
 
 <div class="flex flex-col">
@@ -60,14 +85,42 @@
       depth > 0 && "ml-4 border-l pl-4",
     )}
     onclick={toggle}
+    onpointerenter={() => {
+      if (node.type === "directory" && !isOpen) {
+        // Check if an item is currently being dragged
+        const isDragging = document.querySelector('[aria-grabbed="true"]');
+        if (isDragging) {
+          dragOverTimer = setTimeout(() => {
+            isOpen = true;
+          }, 600);
+        }
+      }
+    }}
+    onpointerleave={() => {
+      if (dragOverTimer) {
+        clearTimeout(dragOverTimer);
+        dragOverTimer = undefined;
+      }
+    }}
     role="treeitem"
     aria-expanded={isOpen}
     aria-selected={false}
     tabindex="0"
     onkeydown={(e) => e.key === "Enter" && toggle()}
   >
+    <div
+      class="text-muted-foreground cursor-grab opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+      role="button"
+      tabindex="0"
+      aria-label="Drag handle"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.key === "Enter" && e.stopPropagation()}
+    >
+      <GripVertical class="size-4" />
+    </div>
+
     <div class="text-muted-foreground flex size-4 items-center justify-center">
-      {#if node.type !== "exercise" && children.length > 0}
+      {#if node.type !== "exercise" && (children.length > 0 || node.type === "directory")}
         {#if isOpen}
           <ChevronDown class="size-4" />
         {:else}
@@ -127,17 +180,6 @@
         </Button>
       {/if}
 
-      {#if node.type === "file"}
-        <Button
-          variant="ghost"
-          size="icon"
-          class="size-6"
-          onclick={addExercise}
-          title="Add exercise"
-        >
-          <Plus class="size-3" />
-        </Button>
-      {/if}
       <Button
         variant="ghost"
         size="icon"
@@ -149,10 +191,28 @@
     </div>
   </div>
 
-  {#if isOpen && children.length > 0}
-    <div class="flex flex-col" role="group">
+  {#if isOpen && node.type !== "exercise"}
+    <div
+      class="flex flex-col min-h-8 gap-1 pb-6 transition-colors"
+      role="group"
+      use:dndzone={{
+        items: children,
+        flipDurationMs,
+        type: "tree-item",
+        dropTargetStyle: {
+          outline: "2px dashed hsl(var(--primary))",
+          outlineOffset: "-2px",
+          borderRadius: "4px",
+          backgroundColor: "hsla(var(--primary), 0.05)",
+        },
+      }}
+      onconsider={handleDndConsider}
+      onfinalize={handleDndFinalize}
+    >
       {#each children as child (child.id)}
-        <TreeItem node={child} depth={depth + 1} />
+        <div class="outline-none">
+          <TreeItem node={child} depth={depth + 1} />
+        </div>
       {/each}
     </div>
   {/if}

@@ -42,12 +42,14 @@
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.2.8",
+    "@tailwindcss/vite": "4.0.0",
     "@tanstack/ai": "^0.0.3",
     "@tanstack/ai-client": "^0.0.3",
     "@tanstack/ai-gemini": "^0.0.3",
     "@tursodatabase/database-wasm": "^0.3.2",
     "marked": "^17.0.1",
     "runed": "^0.37.1",
+    "svelte-dnd-action": "^0.9.69",
     "svelte-sonner": "^1.0.7",
     "tailwindcss": "^4.1.18",
     "valibot": "^1.2.0"
