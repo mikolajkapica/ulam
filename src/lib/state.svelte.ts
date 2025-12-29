@@ -32,8 +32,37 @@ class UploadState {
   #nodes = $state<Node[]>([]);
   #isHydrated = $state(false);
   #selectedNodeId = $state<string | null>(null);
+  #expandedIds = $state<Set<string>>(new Set());
 
   isInitializing = $state(true);
+
+  constructor() {
+    if (browser) {
+      const savedExpanded = localStorage.getItem("expanded_nodes");
+      if (savedExpanded) {
+        try {
+          this.#expandedIds = new Set(JSON.parse(savedExpanded));
+        } catch (e) {
+          console.error("Failed to parse expanded nodes:", e);
+        }
+      }
+
+      const savedTree = localStorage.getItem("tree_cache");
+      if (savedTree) {
+        try {
+          this.#nodes = JSON.parse(savedTree);
+          this.#isHydrated = true;
+        } catch (e) {
+          console.error("Failed to parse cached tree:", e);
+        }
+      }
+
+      const savedSelected = localStorage.getItem("selected_node_id");
+      if (savedSelected) {
+        this.#selectedNodeId = savedSelected;
+      }
+    }
+  }
 
   private db: Database | null = null;
   private initPromise: Promise<void> | null = null;
@@ -64,10 +93,64 @@ class UploadState {
 
   set selectedNodeId(id: string | null) {
     this.#selectedNodeId = id;
+    if (browser) {
+      if (id) {
+        localStorage.setItem("selected_node_id", id);
+      } else {
+        localStorage.removeItem("selected_node_id");
+      }
+    }
   }
 
   get selectedNode() {
     return this.#nodes.find((n) => n.id === this.#selectedNodeId) ?? null;
+  }
+
+  isExpanded(id: string) {
+    return this.#expandedIds.has(id);
+  }
+
+  private saveExpanded() {
+    if (!browser) return;
+    localStorage.setItem(
+      "expanded_nodes",
+      JSON.stringify(Array.from(this.#expandedIds)),
+    );
+  }
+
+  toggleExpanded(id: string) {
+    if (this.#expandedIds.has(id)) {
+      this.#expandedIds.delete(id);
+    } else {
+      this.#expandedIds.add(id);
+    }
+    this.#expandedIds = new Set(this.#expandedIds);
+    this.saveExpanded();
+  }
+
+  setExpanded(id: string, expanded: boolean) {
+    if (expanded) {
+      this.#expandedIds.add(id);
+    } else {
+      this.#expandedIds.delete(id);
+    }
+    this.#expandedIds = new Set(this.#expandedIds);
+    this.saveExpanded();
+  }
+
+  private saveTree() {
+    if (!browser) return;
+    const treeData = this.#nodes.map((n) => ({
+      id: n.id,
+      type: n.type,
+      name: n.name,
+      parentId: n.parentId,
+      content: n.content,
+      mimeType: n.mimeType,
+      size: n.size,
+      sortOrder: n.sortOrder,
+    }));
+    localStorage.setItem("tree_cache", JSON.stringify(treeData));
   }
 
   async init() {
@@ -220,6 +303,7 @@ class UploadState {
 
         // Mark as hydrated so the UI can safely render the client-side data
         this.#isHydrated = true;
+        this.saveTree();
       } catch (err) {
         console.error("Database initialization failed:", err);
         this.initPromise = null;
@@ -297,6 +381,7 @@ class UploadState {
           });
         }
       }
+      this.saveTree();
     });
   }
 
@@ -313,6 +398,7 @@ class UploadState {
         )
         .run(id, "directory", name, parentId, sortOrder);
       this.#nodes.push({ id, type: "directory", name, parentId, sortOrder });
+      this.saveTree();
       return id;
     });
   }
@@ -337,6 +423,7 @@ class UploadState {
         content,
         sortOrder,
       });
+      this.saveTree();
       return id;
     });
   }
@@ -374,6 +461,7 @@ class UploadState {
 
       const idSet = new Set(idsToRemove);
       this.#nodes = this.#nodes.filter((n) => !idSet.has(n.id));
+      this.saveTree();
     });
   }
 
@@ -416,6 +504,7 @@ class UploadState {
       const node = this.#nodes.find((n) => n.id === id);
       if (node) {
         Object.assign(node, updates);
+        this.saveTree();
       }
     });
   }
@@ -439,6 +528,7 @@ class UploadState {
           node.parentId = parentId;
         }
       }
+      this.saveTree();
     });
   }
 }

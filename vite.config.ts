@@ -4,8 +4,8 @@ import tailwind from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [
-    tailwind(),
     sveltekit(),
+    tailwind(),
     {
       name: "configure-response-headers",
       configureServer: (server) => {

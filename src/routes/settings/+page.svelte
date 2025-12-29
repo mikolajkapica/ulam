@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ArrowLeft, Moon, Sun, Monitor, Palette } from "@lucide/svelte";
-  import { setMode, mode } from "mode-watcher";
+  import { setMode, userPrefersMode } from "mode-watcher";
   import { Button } from "$lib/components/ui/button/index.js";
 
   const themeOptions = [
@@ -31,14 +31,15 @@
 
       <div class="grid grid-cols-3 gap-4 pt-2">
         {#each themeOptions as option (option.value)}
+          {@const Icon = option.icon}
           <button
             onclick={() => setMode(option.value)}
-            class="bg-card hover:bg-accent hover:text-accent-foreground flex flex-col items-center justify-between rounded-md border-2 p-4 cursor-pointer transition-all {mode.current ===
+            class="bg-card hover:bg-accent hover:text-accent-foreground flex flex-col items-center justify-between rounded-md border-2 p-4 cursor-pointer transition-all {userPrefersMode.current ===
             option.value
               ? 'border-primary'
               : 'border-muted'}"
           >
-            <option.icon class="mb-3 h-6 w-6" />
+            <Icon class="mb-3 h-6 w-6" />
             <span class="text-sm font-medium">{option.label}</span>
           </button>
         {/each}

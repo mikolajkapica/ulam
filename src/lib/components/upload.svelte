@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { uploadState, type Node } from "$lib/state.svelte";
   import TreeItem from "./TreeItem.svelte";
+  import ScrollArea from "$lib/components/ui/scroll-area/scroll-area.svelte";
   import { FilePlus } from "@lucide/svelte";
   import { dndzone, type DndEvent } from "svelte-dnd-action";
 
@@ -42,12 +43,12 @@
   const flipDurationMs = 200;
 </script>
 
-<div class="flex h-full flex-col">
-  <div class="flex flex-1 flex-col overflow-y-auto">
-    {#if isMounted}
+<div class="flex h-full flex-col overflow-hidden">
+  {#if isMounted}
+    <ScrollArea orientation="both" class="h-full w-full">
       {#if rootNodes.length > 0}
         <div
-          class="flex flex-col gap-1 min-h-37.5 pb-32 transition-colors"
+          class="flex min-w-max flex-col gap-1 pb-4 transition-colors"
           use:dndzone={{
             items: rootNodes,
             flipDurationMs,
@@ -83,6 +84,6 @@
           </p>
         </div>
       {/if}
-    {/if}
-  </div>
+    </ScrollArea>
+  {/if}
 </div>
