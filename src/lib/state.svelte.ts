@@ -33,6 +33,7 @@ class UploadState {
   #isHydrated = $state(false);
   #selectedNodeId = $state<string | null>(null);
   #expandedIds = $state<Set<string>>(new Set());
+  #llmKey = $state<string>("");
 
   isInitializing = $state(true);
 
@@ -60,6 +61,11 @@ class UploadState {
       const savedSelected = localStorage.getItem("selected_node_id");
       if (savedSelected) {
         this.#selectedNodeId = savedSelected;
+      }
+
+      const savedKey = localStorage.getItem("llm_api_key");
+      if (savedKey) {
+        this.#llmKey = savedKey;
       }
     }
   }
@@ -99,6 +105,17 @@ class UploadState {
       } else {
         localStorage.removeItem("selected_node_id");
       }
+    }
+  }
+
+  get llmKey() {
+    return this.#llmKey;
+  }
+
+  set llmKey(value: string) {
+    this.#llmKey = value;
+    if (browser) {
+      localStorage.setItem("llm_api_key", value);
     }
   }
 

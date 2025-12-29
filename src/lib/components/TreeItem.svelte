@@ -14,6 +14,7 @@
   import { cn } from "$lib/utils";
   import TreeItem from "./TreeItem.svelte";
   import { dndzone, type DndEvent } from "svelte-dnd-action";
+  import { onDestroy } from "svelte";
 
   let { node }: { node: Node } = $props();
 
@@ -109,7 +110,14 @@
 
   const flipDurationMs = 200;
 
-  import { onDestroy } from "svelte";
+  const transformDraggedElement = (el?: HTMLElement) => {
+    if (!el) return;
+    const container = el.querySelector(".children-container");
+    if (container instanceof HTMLElement) {
+      container.style.display = "none";
+    }
+  };
+
   onDestroy(() => {
     if (dragOverTimer) clearTimeout(dragOverTimer);
   });
@@ -118,7 +126,7 @@
 <div class="flex flex-col">
   <div
     class={cn(
-      "hover:bg-accent group flex min-w-max cursor-pointer items-center gap-2 rounded-none px-2 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+      "hover:bg-accent group flex min-w-max cursor-pointer items-center gap-2 rounded-none px-2 py-1.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
       uploadState.selectedNodeId === node.id &&
         "bg-accent text-accent-foreground",
     )}
@@ -149,7 +157,7 @@
   >
     {#if node.type !== "exercise"}
       <div
-        class="text-muted-foreground hover:bg-muted/50 flex size-4 items-center justify-center rounded-none transition-colors"
+        class="text-muted-foreground hover:bg-muted/50 flex size-4 items-center justify-center rounded-none"
         role="button"
         tabindex="0"
         onclick={toggleExpand}
@@ -197,9 +205,7 @@
       {/if}
     </div>
 
-    <div
-      class="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100"
-    >
+    <div class="flex gap-1 opacity-0 group-hover:opacity-100">
       {#if node.type === "directory"}
         <input
           bind:this={fileInput}
@@ -235,12 +241,13 @@
 
   {#if isOpen && node.type !== "exercise"}
     <div
-      class="ml-[15px] flex min-h-8 min-w-max flex-col border-l pl-4 transition-colors"
+      class="children-container ml-[15px] flex min-w-max flex-col border-l pl-4"
       role="group"
       use:dndzone={{
         items: children,
         flipDurationMs,
         type: "tree-item",
+        transformDraggedElement,
         dropTargetStyle: {
           outline: "2px dashed hsl(var(--primary))",
           outlineOffset: "-2px",

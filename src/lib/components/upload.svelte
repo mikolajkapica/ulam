@@ -41,6 +41,14 @@
   }
 
   const flipDurationMs = 200;
+
+  const transformDraggedElement = (el?: HTMLElement) => {
+    if (!el) return;
+    const container = el.querySelector(".children-container");
+    if (container instanceof HTMLElement) {
+      container.style.display = "none";
+    }
+  };
 </script>
 
 <div class="flex h-full flex-col overflow-hidden">
@@ -53,6 +61,7 @@
             items: rootNodes,
             flipDurationMs,
             type: "tree-item",
+            transformDraggedElement,
             dropTargetStyle: {
               outline: "2px dashed hsl(var(--primary))",
               outlineOffset: "-2px",
