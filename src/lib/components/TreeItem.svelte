@@ -147,21 +147,23 @@
     tabindex="0"
     onkeydown={(e) => e.key === "Enter" && select(e)}
   >
-    <div
-      class="text-muted-foreground hover:bg-muted/50 flex size-4 items-center justify-center rounded-none transition-colors"
-      role="button"
-      tabindex="0"
-      onclick={toggleExpand}
-      onkeydown={(e) => e.key === "Enter" && toggleExpand(e)}
-    >
-      {#if node.type !== "exercise" && (children.length > 0 || node.type === "directory")}
-        {#if isOpen}
-          <ChevronDown class="size-4" />
-        {:else}
-          <ChevronRight class="size-4" />
+    {#if node.type !== "exercise"}
+      <div
+        class="text-muted-foreground hover:bg-muted/50 flex size-4 items-center justify-center rounded-none transition-colors"
+        role="button"
+        tabindex="0"
+        onclick={toggleExpand}
+        onkeydown={(e) => e.key === "Enter" && toggleExpand(e)}
+      >
+        {#if children.length > 0 || node.type === "directory"}
+          {#if isOpen}
+            <ChevronDown class="size-4" />
+          {:else}
+            <ChevronRight class="size-4" />
+          {/if}
         {/if}
-      {/if}
-    </div>
+      </div>
+    {/if}
 
     <div
       class={cn(
