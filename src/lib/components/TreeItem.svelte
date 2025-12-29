@@ -30,7 +30,13 @@
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
   });
 
-  const toggle = () => {
+  const select = (e?: MouseEvent | KeyboardEvent) => {
+    e?.stopPropagation();
+    uploadState.selectedNodeId = node.id;
+  };
+
+  const toggleExpand = (e?: MouseEvent | KeyboardEvent) => {
+    e?.stopPropagation();
     if (node.type !== "exercise") {
       isOpen = !isOpen;
     }
@@ -83,8 +89,10 @@
     class={cn(
       "hover:bg-accent group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
       depth > 0 && "ml-4 border-l pl-4",
+      uploadState.selectedNodeId === node.id &&
+        "bg-accent text-accent-foreground",
     )}
-    onclick={toggle}
+    onclick={(e) => select(e)}
     onpointerenter={() => {
       if (node.type === "directory" && !isOpen) {
         // Check if an item is currently being dragged
@@ -106,7 +114,7 @@
     aria-expanded={isOpen}
     aria-selected={false}
     tabindex="0"
-    onkeydown={(e) => e.key === "Enter" && toggle()}
+    onkeydown={(e) => e.key === "Enter" && select(e)}
   >
     <div
       class="text-muted-foreground cursor-grab opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
@@ -119,7 +127,13 @@
       <GripVertical class="size-4" />
     </div>
 
-    <div class="text-muted-foreground flex size-4 items-center justify-center">
+    <div
+      class="text-muted-foreground hover:bg-muted/50 flex size-4 items-center justify-center rounded-sm transition-colors"
+      role="button"
+      tabindex="0"
+      onclick={toggleExpand}
+      onkeydown={(e) => e.key === "Enter" && toggleExpand(e)}
+    >
       {#if node.type !== "exercise" && (children.length > 0 || node.type === "directory")}
         {#if isOpen}
           <ChevronDown class="size-4" />

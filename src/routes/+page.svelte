@@ -68,7 +68,11 @@
   };
 </script>
 
-<div class="h-screen overflow-y-hidden">
+<div
+  class="h-screen overflow-y-hidden"
+  onclick={() => (uploadState.selectedNodeId = null)}
+  role="presentation"
+>
   <Resizable.PaneGroup direction="horizontal">
     <Resizable.Pane defaultSize={30}>
       <div
@@ -163,7 +167,105 @@
     <Resizable.Handle />
     <Resizable.Pane defaultSize={70}>
       <ScrollArea class="h-full">
-        <div class="p-4">YYOOO</div>
+        {#if uploadState.selectedNode}
+          <div
+            class="p-8"
+            onclick={(e) => e.stopPropagation()}
+            role="presentation"
+          >
+            <div class="mb-8">
+              <h2 class="text-3xl font-bold tracking-tight">
+                {uploadState.selectedNode.name}
+              </h2>
+              <p class="text-muted-foreground mt-1">
+                {uploadState.selectedNode.type.charAt(0).toUpperCase() +
+                  uploadState.selectedNode.type.slice(1)}
+              </p>
+            </div>
+
+            {#if uploadState.selectedNode.type === "directory"}
+              <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <div class="rounded-xl border bg-card p-6 shadow-sm">
+                  <h3 class="font-semibold">Project Overview</h3>
+                  <p class="mt-2 text-sm text-muted-foreground">
+                    This directory contains your learning materials and
+                    exercises.
+                  </p>
+                </div>
+              </div>
+            {:else if uploadState.selectedNode.type === "file"}
+              <div class="space-y-6">
+                <div class="grid gap-4 md:grid-cols-2">
+                  <div class="rounded-xl border bg-card p-6 shadow-sm">
+                    <div class="text-sm font-medium text-muted-foreground">
+                      Mime Type
+                    </div>
+                    <div class="mt-1 text-lg font-semibold">
+                      {uploadState.selectedNode.mimeType || "Unknown"}
+                    </div>
+                  </div>
+                  <div class="rounded-xl border bg-card p-6 shadow-sm">
+                    <div class="text-sm font-medium text-muted-foreground">
+                      File Size
+                    </div>
+                    <div class="mt-1 text-lg font-semibold">
+                      {uploadState.selectedNode.size
+                        ? (uploadState.selectedNode.size / 1024).toFixed(2) +
+                          " KB"
+                        : "Unknown"}
+                    </div>
+                  </div>
+                </div>
+                <div class="rounded-xl border bg-card p-6 shadow-sm">
+                  <h3 class="font-semibold">Document Content</h3>
+                  <p class="mt-2 text-sm text-muted-foreground">
+                    Preview and automated extraction from this document will
+                    appear here once processed.
+                  </p>
+                </div>
+              </div>
+            {:else if uploadState.selectedNode.type === "exercise"}
+              <div class="max-w-2xl space-y-6">
+                <div class="rounded-xl border bg-card p-8 shadow-sm">
+                  <div
+                    class="mb-4 inline-flex items-center rounded-full bg-orange-500/10 px-2.5 py-0.5 text-xs font-semibold text-orange-500"
+                  >
+                    Active Question
+                  </div>
+                  <h3 class="text-xl font-bold">
+                    {uploadState.selectedNode.name}
+                  </h3>
+                  <div class="mt-4 prose prose-sm dark:prose-invert">
+                    <p>
+                      {uploadState.selectedNode.content ||
+                        "No content generated for this question yet. Click 'Generate' to create a new exercise from the source document."}
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                  <Button>Start Solving</Button>
+                  <Button variant="outline">Regenerate</Button>
+                </div>
+              </div>
+            {/if}
+          </div>
+        {:else}
+          <div
+            class="flex h-[calc(100vh-2rem)] flex-col items-center justify-center p-8 text-center"
+          >
+            <div
+              class="bg-muted mb-4 flex h-20 w-20 items-center justify-center rounded-full"
+            >
+              <UploadCloud class="h-10 w-10 text-muted-foreground" />
+            </div>
+            <h2 class="text-2xl font-bold tracking-tight">No item selected</h2>
+            <p class="text-muted-foreground mt-2 max-w-sm">
+              Select a project, document, or question from the sidebar to see
+              its details and start working.
+            </p>
+          </div>
+        {/if}
       </ScrollArea>
     </Resizable.Pane>
   </Resizable.PaneGroup>

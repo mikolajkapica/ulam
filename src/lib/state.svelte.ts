@@ -31,6 +31,7 @@ class UploadState {
   // The server will always see an empty array.
   #nodes = $state<Node[]>([]);
   #isHydrated = $state(false);
+  #selectedNodeId = $state<string | null>(null);
 
   isInitializing = $state(true);
 
@@ -55,6 +56,18 @@ class UploadState {
   get nodes() {
     if (!this.#isHydrated) return [];
     return this.#nodes;
+  }
+
+  get selectedNodeId() {
+    return this.#selectedNodeId;
+  }
+
+  set selectedNodeId(id: string | null) {
+    this.#selectedNodeId = id;
+  }
+
+  get selectedNode() {
+    return this.#nodes.find((n) => n.id === this.#selectedNodeId) ?? null;
   }
 
   async init() {
