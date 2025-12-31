@@ -32,7 +32,7 @@
   <ScrollArea orientation="both" class="h-full w-full">
     {#if items.length > 0}
       <div
-        class="flex min-w-max flex-col gap-0.5 p-2"
+        class="flex min-w-max flex-col gap-0.5"
         use:dndzone={{
           items,
           type: "tree-item",

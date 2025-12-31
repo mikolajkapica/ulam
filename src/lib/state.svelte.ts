@@ -1,5 +1,6 @@
 import { browser } from "$app/environment";
 import type { Database } from "@tursodatabase/database-wasm/vite";
+import { toast } from "svelte-sonner";
 
 export type NodeType = "directory" | "file" | "exercise";
 
@@ -13,9 +14,20 @@ export interface Node {
   content?: string;
 }
 
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatSession {
+  messages: ChatMessage[];
+  isLoading: boolean;
+}
+
 class AppState {
   nodes = $state<Node[]>([]);
   selectedId = $state<string | null>(null);
+  chatSessions = $state<Record<string, ChatSession>>({});
   expandedIds = $state<Set<string>>(new Set());
   #llmKey = $state(browser ? (localStorage.getItem("llm_key") ?? "") : "");
   isInitialized = $state(false);
@@ -54,6 +66,15 @@ class AppState {
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY(parent_id) REFERENCES nodes(id)
       );
+
+      CREATE TABLE IF NOT EXISTS messages (
+        id TEXT PRIMARY KEY,
+        node_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY(node_id) REFERENCES nodes(id)
+      );
     `);
 
     await this.refresh();
@@ -76,6 +97,28 @@ class AppState {
       }
       return a.name.localeCompare(b.name);
     });
+
+    const msgRows = (await this.db
+      .prepare(
+        "SELECT node_id, role, content FROM messages ORDER BY created_at ASC",
+      )
+      .all()) as {
+      node_id: string;
+      role: "user" | "assistant";
+      content: string;
+    }[];
+
+    const sessions: Record<string, ChatSession> = {};
+    for (const msg of msgRows) {
+      if (!sessions[msg.node_id]) {
+        sessions[msg.node_id] = { messages: [], isLoading: false };
+      }
+      sessions[msg.node_id].messages.push({
+        role: msg.role,
+        content: msg.content,
+      });
+    }
+    this.chatSessions = sessions;
   }
 
   private async transaction<T>(fn: (db: Database) => Promise<T>): Promise<T> {
@@ -87,26 +130,77 @@ class AppState {
   }
 
   async upload(files: File[], parentId: string | null = null) {
-    return this.transaction(async (db) => {
-      for (const file of files) {
-        const id = crypto.randomUUID();
-        const bytes = new Uint8Array(await file.arrayBuffer());
+    for (const file of files) {
+      const id = crypto.randomUUID();
+      const bytes = new Uint8Array(await file.arrayBuffer());
+
+      await this.transaction(async (db) => {
         await db
           .prepare(
             "INSERT INTO nodes (id, type, name, parent_id, bytes, mime_type, size) VALUES (?, 'file', ?, ?, ?, ?, ?)",
           )
           .run(id, file.name, parentId, bytes, file.type, file.size);
+      });
+      toast.success(`Uploaded ${file.name}`);
 
-        // Default exercises for new files
-        for (let i = 1; i <= 5; i++) {
-          await db
-            .prepare(
-              "INSERT INTO nodes (id, type, name, parent_id) VALUES (?, 'exercise', ?, ?)",
-            )
-            .run(crypto.randomUUID(), `Question ${i}`, id);
+      // Extract exercises using LLM
+      const toastId = toast.loading(
+        `Extracting exercises from ${file.name}...`,
+      );
+      try {
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const result = reader.result as string;
+            // Remove data URL prefix
+            const b64 = result.split(",")[1];
+            resolve(b64);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+        const response = await fetch("/api/extract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            file: {
+              data: base64,
+              mimeType: file.type,
+            },
+            apiKey: this.llmKey,
+          }),
+        });
+
+        if (response.ok) {
+          const { exercises } = await response.json();
+          if (Array.isArray(exercises)) {
+            await this.transaction(async (db) => {
+              for (let i = 0; i < exercises.length; i++) {
+                const content = exercises[i];
+                const name =
+                  content.length > 60
+                    ? content.slice(0, 57).trim() + "..."
+                    : content;
+                await db
+                  .prepare(
+                    "INSERT INTO nodes (id, type, name, parent_id, content) VALUES (?, 'exercise', ?, ?, ?)",
+                  )
+                  .run(crypto.randomUUID(), name, id, content);
+              }
+            });
+            toast.success(`Extracted ${exercises.length} exercises`, {
+              id: toastId,
+            });
+          }
+        } else {
+          toast.error(`Failed to extract exercises`, { id: toastId });
         }
+      } catch (error) {
+        console.error("Failed to extract exercises:", error);
+        toast.error(`Failed to extract exercises`, { id: toastId });
       }
-    });
+    }
   }
 
   async createDirectory(name: string, parentId: string | null = null) {
@@ -158,7 +252,9 @@ class AppState {
       collect(id);
 
       const stmt = db.prepare("DELETE FROM nodes WHERE id = ?");
+      const msgStmt = db.prepare("DELETE FROM messages WHERE node_id = ?");
       for (const i of ids.reverse()) {
+        await msgStmt.run(i);
         await stmt.run(i);
       }
 
@@ -182,6 +278,164 @@ class AppState {
     if (expanded) this.expandedIds.add(id);
     else this.expandedIds.delete(id);
     this.expandedIds = new Set(this.expandedIds);
+  }
+
+  getChatSession(id: string): ChatSession {
+    return (
+      this.chatSessions[id] ?? {
+        messages: [],
+        isLoading: false,
+      }
+    );
+  }
+
+  async sendChatMessage(nodeId: string, input: string) {
+    const node = this.nodes.find((n) => n.id === nodeId);
+    if (!node || !input.trim()) return;
+
+    if (!this.chatSessions[nodeId]) {
+      this.chatSessions[nodeId] = {
+        messages: [],
+        isLoading: false,
+      };
+    }
+    const session = this.chatSessions[nodeId];
+    if (session.isLoading) return;
+
+    const userContent = input.trim();
+    session.messages = [
+      ...session.messages,
+      { role: "user", content: userContent },
+    ];
+    await this.db
+      ?.prepare(
+        "INSERT INTO messages (id, node_id, role, content) VALUES (?, ?, 'user', ?)",
+      )
+      .run(crypto.randomUUID(), nodeId, userContent);
+
+    session.isLoading = true;
+
+    try {
+      session.messages = [
+        ...session.messages,
+        { role: "assistant", content: "" },
+      ];
+
+      // Handle mentions @name to include related context
+      const documents = [
+        {
+          type: "text",
+          content: `Primary Exercise (${node.name}):\n${node.content}`,
+        },
+      ];
+
+      for (const mentionedNode of this.nodes) {
+        if (mentionedNode.id === nodeId) continue;
+
+        if (input.includes(`@${mentionedNode.name}`)) {
+          if (mentionedNode.content) {
+            documents.push({
+              type: "text",
+              content: `Mentioned Context (${mentionedNode.name}):\n${mentionedNode.content}`,
+            });
+          } else if (mentionedNode.type === "file") {
+            // If a file is mentioned, include its extracted exercises as context
+            this.nodes
+              .filter((n) => n.parentId === mentionedNode.id && n.content)
+              .forEach((ex) => {
+                documents.push({
+                  type: "text",
+                  content: `Context from ${mentionedNode.name} (${ex.name}):\n${ex.content}`,
+                });
+              });
+          } else if (mentionedNode.type === "directory") {
+            // If a directory is mentioned, include all exercises from all files inside it
+            const children = this.nodes.filter(
+              (n) => n.parentId === mentionedNode.id,
+            );
+            for (const child of children) {
+              if (child.type === "file") {
+                this.nodes
+                  .filter((n) => n.parentId === child.id && n.content)
+                  .forEach((ex) => {
+                    documents.push({
+                      type: "text",
+                      content: `Context from folder ${mentionedNode.name} > ${child.name} (${ex.name}):\n${ex.content}`,
+                    });
+                  });
+              } else if (child.content) {
+                documents.push({
+                  type: "text",
+                  content: `Context from folder ${mentionedNode.name} (${child.name}):\n${child.content}`,
+                });
+              }
+            }
+          }
+        }
+      }
+
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: session.messages.slice(0, -1),
+          data: {
+            conversationId: nodeId,
+            documents,
+          },
+        }),
+      });
+
+      if (!response.ok) throw new Error("Failed to fetch response");
+      if (!response.body) return;
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let assistantContent = "";
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        buffer += chunk;
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith("data: ")) continue;
+
+          try {
+            const data = JSON.parse(trimmed.slice(6));
+            if (data.delta) {
+              assistantContent += data.delta;
+              session.messages[session.messages.length - 1].content =
+                assistantContent;
+              // Trigger reactivity
+              session.messages = [...session.messages];
+            }
+          } catch (e) {
+            console.error("Failed to parse chunk", e);
+          }
+        }
+      }
+
+      await this.db
+        ?.prepare(
+          "INSERT INTO messages (id, node_id, role, content) VALUES (?, ?, 'assistant', ?)",
+        )
+        .run(crypto.randomUUID(), nodeId, assistantContent);
+    } catch (e) {
+      console.error(e);
+      session.messages = [
+        ...session.messages,
+        { role: "assistant", content: "Error: Failed to get response." },
+      ];
+    } finally {
+      session.isLoading = false;
+    }
   }
 
   async getBytes(id: string) {

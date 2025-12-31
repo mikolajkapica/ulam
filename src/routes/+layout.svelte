@@ -8,6 +8,7 @@
 </script>
 
 <svelte:head>
+  <title>Ulam</title>
   <style>
     body {
       font-family: "Instrument Sans Variable", sans-serif;

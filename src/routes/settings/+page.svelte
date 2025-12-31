@@ -59,12 +59,14 @@
       </p>
 
       <div class="space-y-2">
-        <label for="llm-key" class="text-sm font-medium">OpenAI API Key</label>
+        <label for="llm-key" class="text-sm font-medium"
+          >Google Gemini API Key</label
+        >
         <div class="relative">
           <Input
             id="llm-key"
             type={showKey ? "text" : "password"}
-            placeholder="sk-..."
+            placeholder="AI..."
             bind:value={appState.llmKey}
             class="pr-10"
           />

@@ -8,6 +8,7 @@
     viewportRef = $bindable(null),
     class: className,
     orientation = "vertical",
+    scrollHideDelay = 0,
     scrollbarXClasses = "",
     scrollbarYClasses = "",
     children,
@@ -22,6 +23,7 @@
 
 <ScrollAreaPrimitive.Root
   bind:ref
+  {scrollHideDelay}
   data-slot="scroll-area"
   class={cn("relative overflow-hidden", className)}
   {...restProps}
