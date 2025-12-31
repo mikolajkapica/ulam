@@ -11,7 +11,6 @@ interface NodeRow {
   mime_type?: string;
   size?: number;
   content?: string;
-  sort_order: number;
 }
 
 export interface Node {
@@ -23,7 +22,6 @@ export interface Node {
   mimeType?: string;
   size?: number;
   content?: string;
-  sortOrder: number;
 }
 
 class UploadState {
@@ -90,7 +88,15 @@ class UploadState {
   // Reactive getter that returns an empty array on the server and real data on the client
   get nodes() {
     if (!this.#isHydrated) return [];
-    return this.#nodes;
+    return this.#nodes.slice().sort((a, b) => {
+      if (a.type !== b.type) {
+        if (a.type === "directory") return -1;
+        if (b.type === "directory") return 1;
+        if (a.type === "file") return -1;
+        if (b.type === "file") return 1;
+      }
+      return a.name.localeCompare(b.name);
+    });
   }
 
   get selectedNodeId() {
@@ -165,7 +171,6 @@ class UploadState {
       content: n.content,
       mimeType: n.mimeType,
       size: n.size,
-      sortOrder: n.sortOrder,
     }));
     localStorage.setItem("tree_cache", JSON.stringify(treeData));
   }
@@ -207,25 +212,10 @@ class UploadState {
             mime_type TEXT,
             size INTEGER,
             content TEXT,
-            sort_order INTEGER DEFAULT 0,
             upload_time DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(parent_id) REFERENCES nodes(id)
           );
         `);
-
-        // Check if sort_order column exists (for existing databases)
-        const columns = (await this.db
-          .prepare("PRAGMA table_info(nodes);")
-          .all()) as { name: string }[];
-        if (!columns.some((c) => c.name === "sort_order")) {
-          try {
-            await this.db.exec(
-              "ALTER TABLE nodes ADD COLUMN sort_order INTEGER DEFAULT 0;",
-            );
-          } catch (err) {
-            console.error("Failed to add sort_order column:", err);
-          }
-        }
 
         // Migrate from legacy schema if it exists.
         try {
@@ -268,7 +258,7 @@ class UploadState {
 
         const allNodes = (await this.db
           .prepare(
-            "SELECT id, type, name, parent_id, mime_type, size, content, sort_order FROM nodes ORDER BY sort_order ASC, upload_time ASC;",
+            "SELECT id, type, name, parent_id, mime_type, size, content FROM nodes ORDER BY name ASC, upload_time ASC;",
           )
           .all()) as NodeRow[];
 
@@ -281,7 +271,6 @@ class UploadState {
           mimeType: n.mime_type,
           size: n.size,
           content: n.content,
-          sortOrder: n.sort_order,
         }));
 
         // Ensure all existing files have 5 placeholder questions
@@ -294,25 +283,17 @@ class UploadState {
             for (let i = 1; i <= 5; i++) {
               const exerciseId = crypto.randomUUID();
               const exerciseName = `Question ${i}`;
-              const exerciseSortOrder = i - 1;
               await this.db
                 .prepare(
-                  "INSERT INTO nodes (id, type, name, parent_id, sort_order) VALUES (?, ?, ?, ?, ?);",
+                  "INSERT INTO nodes (id, type, name, parent_id) VALUES (?, ?, ?, ?);",
                 )
-                .run(
-                  exerciseId,
-                  "exercise",
-                  exerciseName,
-                  file.id,
-                  exerciseSortOrder,
-                );
+                .run(exerciseId, "exercise", exerciseName, file.id);
 
               this.#nodes.push({
                 id: exerciseId,
                 type: "exercise",
                 name: exerciseName,
                 parentId: file.id,
-                sortOrder: exerciseSortOrder,
               });
             }
           }
@@ -349,24 +330,12 @@ class UploadState {
         const id = crypto.randomUUID();
         const buffer = await file.arrayBuffer();
         const bytes = new Uint8Array(buffer);
-        const sortOrder = this.#nodes.filter(
-          (n) => n.parentId === parentId,
-        ).length;
 
         await this.db
           .prepare(
-            "INSERT INTO nodes (id, type, name, parent_id, bytes, mime_type, size, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+            "INSERT INTO nodes (id, type, name, parent_id, bytes, mime_type, size) VALUES (?, ?, ?, ?, ?, ?, ?);",
           )
-          .run(
-            id,
-            "file",
-            file.name,
-            parentId,
-            bytes,
-            file.type,
-            file.size,
-            sortOrder,
-          );
+          .run(id, "file", file.name, parentId, bytes, file.type, file.size);
 
         this.#nodes.push({
           id,
@@ -375,26 +344,23 @@ class UploadState {
           parentId,
           mimeType: file.type,
           size: file.size,
-          sortOrder,
         });
 
         // Add 5 placeholder questions for each new file
         for (let i = 1; i <= 5; i++) {
           const exerciseId = crypto.randomUUID();
           const exerciseName = `Question ${i}`;
-          const exerciseSortOrder = i - 1;
           await this.db
             .prepare(
-              "INSERT INTO nodes (id, type, name, parent_id, sort_order) VALUES (?, ?, ?, ?, ?);",
+              "INSERT INTO nodes (id, type, name, parent_id) VALUES (?, ?, ?, ?);",
             )
-            .run(exerciseId, "exercise", exerciseName, id, exerciseSortOrder);
+            .run(exerciseId, "exercise", exerciseName, id);
 
           this.#nodes.push({
             id: exerciseId,
             type: "exercise",
             name: exerciseName,
             parentId: id,
-            sortOrder: exerciseSortOrder,
           });
         }
       }
@@ -406,15 +372,12 @@ class UploadState {
     return this.withLock(async () => {
       if (!this.db) return;
       const id = crypto.randomUUID();
-      const sortOrder = this.#nodes.filter(
-        (n) => n.parentId === parentId,
-      ).length;
       await this.db
         .prepare(
-          "INSERT INTO nodes (id, type, name, parent_id, sort_order) VALUES (?, ?, ?, ?, ?);",
+          "INSERT INTO nodes (id, type, name, parent_id) VALUES (?, ?, ?, ?);",
         )
-        .run(id, "directory", name, parentId, sortOrder);
-      this.#nodes.push({ id, type: "directory", name, parentId, sortOrder });
+        .run(id, "directory", name, parentId);
+      this.#nodes.push({ id, type: "directory", name, parentId });
       this.saveTree();
       return id;
     });
@@ -424,21 +387,17 @@ class UploadState {
     return this.withLock(async () => {
       if (!this.db) return;
       const id = crypto.randomUUID();
-      const sortOrder = this.#nodes.filter(
-        (n) => n.parentId === parentId,
-      ).length;
       await this.db
         .prepare(
-          "INSERT INTO nodes (id, type, name, parent_id, content, sort_order) VALUES (?, ?, ?, ?, ?, ?);",
+          "INSERT INTO nodes (id, type, name, parent_id, content) VALUES (?, ?, ?, ?, ?);",
         )
-        .run(id, "exercise", name, parentId, content, sortOrder);
+        .run(id, "exercise", name, parentId, content);
       this.#nodes.push({
         id,
         type: "exercise",
         name,
         parentId,
         content,
-        sortOrder,
       });
       this.saveTree();
       return id;
@@ -496,7 +455,7 @@ class UploadState {
 
   async updateNode(
     id: string,
-    updates: Partial<Pick<Node, "name" | "content" | "sortOrder" | "parentId">>,
+    updates: Partial<Pick<Node, "name" | "content" | "parentId">>,
   ) {
     return this.withLock(async () => {
       if (!this.db) return;
@@ -504,8 +463,6 @@ class UploadState {
       const dbUpdates: Record<string, string | number | null> = {};
       if (updates.name !== undefined) dbUpdates.name = updates.name;
       if (updates.content !== undefined) dbUpdates.content = updates.content;
-      if (updates.sortOrder !== undefined)
-        dbUpdates.sort_order = updates.sortOrder;
       if (updates.parentId !== undefined)
         dbUpdates.parent_id = updates.parentId;
 
@@ -527,23 +484,28 @@ class UploadState {
   }
 
   async updateNodesOrder(
-    nodeOrders: { id: string; sortOrder: number; parentId: string | null }[],
+    nodeOrders: { id: string; parentId: string | null }[],
   ) {
     return this.withLock(async () => {
       if (!this.db) return;
 
-      for (const { id, sortOrder, parentId } of nodeOrders) {
-        await this.db
-          .prepare(
-            "UPDATE nodes SET sort_order = ?, parent_id = ? WHERE id = ?;",
-          )
-          .run(sortOrder, parentId, id);
-
+      for (const { id, parentId } of nodeOrders) {
         const node = this.#nodes.find((n) => n.id === id);
-        if (node) {
-          node.sortOrder = sortOrder;
-          node.parentId = parentId;
+        if (!node) continue;
+
+        // Exercises must stay inside files
+        if (node.type === "exercise") {
+          const parent = this.#nodes.find((n) => n.id === parentId);
+          if (parent?.type !== "file") {
+            continue;
+          }
         }
+
+        await this.db
+          .prepare("UPDATE nodes SET parent_id = ? WHERE id = ?;")
+          .run(parentId, id);
+
+        node.parentId = parentId;
       }
       this.saveTree();
     });

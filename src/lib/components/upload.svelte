@@ -20,21 +20,22 @@
   let rootNodes = $state<Node[]>([]);
 
   $effect(() => {
-    rootNodes = uploadState.nodes
-      .filter((n) => n.parentId === null)
-      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    rootNodes = uploadState.nodes.filter((n) => n.parentId === null);
   });
 
   function handleDndConsider(e: CustomEvent<DndEvent<Node>>) {
-    rootNodes = e.detail.items;
+    const { items } = e.detail;
+    // Exercises cannot be moved to root level
+    rootNodes = items.filter((item) => item.type !== "exercise");
   }
 
   function handleDndFinalize(e: CustomEvent<DndEvent<Node>>) {
     const { items } = e.detail;
-    rootNodes = items;
-    const updates = items.map((item, index) => ({
+    // Exercises cannot be moved to root level
+    const validItems = items.filter((item) => item.type !== "exercise");
+    rootNodes = validItems;
+    const updates = validItems.map((item) => ({
       id: item.id,
-      sortOrder: index,
       parentId: null,
     }));
     uploadState.updateNodesOrder(updates);

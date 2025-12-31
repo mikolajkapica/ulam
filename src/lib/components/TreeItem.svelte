@@ -35,9 +35,7 @@
   let children = $state<Node[]>([]);
 
   $effect(() => {
-    children = uploadState.nodes
-      .filter((n) => n.parentId === node.id)
-      .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    children = uploadState.nodes.filter((n) => n.parentId === node.id);
   });
 
   const select = (e?: MouseEvent | KeyboardEvent) => {
@@ -91,17 +89,23 @@
   };
 
   function handleDndConsider(e: CustomEvent<DndEvent<Node>>) {
-    children = e.detail.items;
+    const { items } = e.detail;
+    // Exercises cannot be moved out of files
+    if (node.type === "file") return;
+    children = items.filter((item) => item.type !== "exercise");
   }
 
   function handleDndFinalize(e: CustomEvent<DndEvent<Node>>) {
     const { items } = e.detail;
-    children = items;
+    if (node.type === "file") return;
 
-    // Update the parentId and sortOrder for all items in this container
-    const updates = items.map((item, index) => ({
+    // Filter out exercises to be sure they don't leak into folders
+    const validItems = items.filter((item) => item.type !== "exercise");
+    children = validItems;
+
+    // Update the parentId for all items in this container
+    const updates = validItems.map((item) => ({
       id: item.id,
-      sortOrder: index,
       parentId: node.id,
     }));
 
@@ -246,14 +250,18 @@
       use:dndzone={{
         items: children,
         flipDurationMs,
-        type: "tree-item",
+        type: node.type === "file" ? "exercises" : "tree-item",
+        dragDisabled: node.type === "file",
         transformDraggedElement,
-        dropTargetStyle: {
-          outline: "2px dashed hsl(var(--primary))",
-          outlineOffset: "-2px",
-          borderRadius: "4px",
-          backgroundColor: "hsla(var(--primary), 0.05)",
-        },
+        dropTargetStyle:
+          node.type === "file"
+            ? { display: "none" }
+            : {
+                outline: "2px dashed hsl(var(--primary))",
+                outlineOffset: "-2px",
+                borderRadius: "4px",
+                backgroundColor: "hsla(var(--primary), 0.05)",
+              },
       }}
       onconsider={handleDndConsider}
       onfinalize={handleDndFinalize}
