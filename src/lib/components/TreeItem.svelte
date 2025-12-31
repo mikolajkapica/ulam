@@ -16,9 +16,15 @@
   let { node }: { node: Node } = $props();
 
   let isEditing = $state(false);
-  let editName = $state(node.name);
+  let editName = $state("");
   let editInput = $state<HTMLInputElement | null>(null);
   let fileInput = $state<HTMLInputElement>();
+
+  $effect(() => {
+    if (!isEditing) {
+      editName = node.name;
+    }
+  });
 
   let isOpen = $derived(appState.expandedIds.has(node.id));
   let children = $derived(appState.nodes.filter((n) => n.parentId === node.id));
@@ -150,6 +156,7 @@
             />
           {:else}
             <span
+              role="presentation"
               class="cursor-grab truncate text-sm font-medium"
               draggable="true"
               ondragstart={(e) => {
@@ -202,6 +209,7 @@
 
   <!-- Children -->
   {#if isOpen && node.type !== "exercise"}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
       class="children-container ml-4.5 flex min-h-8 min-w-max flex-col border-l"
       role="group"
