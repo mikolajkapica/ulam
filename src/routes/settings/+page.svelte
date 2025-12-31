@@ -3,7 +3,7 @@
   import { setMode, userPrefersMode } from "mode-watcher";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { uploadState } from "$lib/state.svelte";
+  import { appState } from "$lib/state.svelte";
 
   const themeOptions = [
     { value: "light", label: "Light", icon: Sun },
@@ -65,7 +65,7 @@
             id="llm-key"
             type={showKey ? "text" : "password"}
             placeholder="sk-..."
-            bind:value={uploadState.llmKey}
+            bind:value={appState.llmKey}
             class="pr-10"
           />
           <button
