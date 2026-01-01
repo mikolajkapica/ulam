@@ -4,9 +4,30 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
-  import { stateStore } from "$lib/state.svelte";
+  import { store } from "./store";
+  import { api } from "@/api";
 
-  let problem = $derived(stateStore.selectedProblem);
+  const problem = $derived(store.selectedProblem);
+
+  let isChecking = $state(false);
+
+  export async function checkAnswer(userSolution: string) {
+    if (!problem?.userSolution || problem.agentSolution === null) {
+      return;
+    }
+
+    isChecking = true;
+
+    const feedback = await api.checkAnswer(
+      problem.statement,
+      problem.agentSolution,
+      userSolution,
+    );
+
+    isChecking = false;
+
+    return feedback;
+  }
 </script>
 
 {#if problem}
@@ -22,16 +43,16 @@
 
       <Button
         onclick={() => {
-          if (problem.userSolution && !stateStore.isChecking) {
-            stateStore.checkAnswer(problem.userSolution);
+          if (problem.userSolution && !isChecking) {
+            checkAnswer(problem.userSolution);
           }
         }}
-        disabled={!problem.userSolution || stateStore.isChecking}
+        disabled={!problem.userSolution || isChecking}
       >
-        {#if stateStore.isChecking}
+        {#if isChecking}
           <LoaderCircle class="mr-2 size-4 animate-spin" />
         {/if}
-        {problem.solution ? "Check or get a hint" : "Thinking..."}
+        Check
       </Button>
 
       {#if problem.hintSteps}
@@ -44,10 +65,9 @@
       {/if}
 
       <div class="pt-8 border-t text-xs text-muted-foreground space-y-1">
-        <p>userSolution: {JSON.stringify(problem.userSolution)}</p>
         <p>hintSteps: {JSON.stringify(problem.hintSteps)}</p>
-        <p>solution: {JSON.stringify(problem.solution)}</p>
-        <p>feedback: {JSON.stringify(problem.feedback)}</p>
+        <p>solution: {JSON.stringify(problem.userSolution)}</p>
+        <p>feedback: {JSON.stringify(problem.agentSolution)}</p>
       </div>
     </div>
   </ScrollArea>

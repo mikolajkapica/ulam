@@ -1,25 +1,64 @@
 <script lang="ts">
-  import { stateStore } from "$lib/state.svelte";
   import DropZone from "$lib/components/DropZone.svelte";
+  import { api } from "@/api";
   import { Button } from "@/components/ui/button";
+  import { localDb } from "@/local-db";
 
-  let fileInput = $state<HTMLInputElement>();
+  async function listSheets() {
+    return await localDb.getSheets();
+  }
 
   async function handleUpload(files: File[]) {
-    await stateStore.handleUpload(files);
+    const extractions = await Promise.all(files.map(api.extractProblems));
+    const problems = extractions.flatMap((e) => e.problems);
+
+    const sheetId = crypto.randomUUID();
+
+    await localDb.insertSheet({
+      id: sheetId,
+      name: files[0].name.replace(/\.[^/.]+$/, ""),
+      createdAt: Date.now(),
+    });
+
+    await localDb.insertProblems(
+      problems.map((p) => ({
+        ...p,
+        sheetId: sheetId,
+        state: "processing",
+        createdAt: Date.now(),
+      })),
+    );
+
+    problems.map(async (p) => {
+      const solution = await api.solveProblem(p.statement);
+      await localDb.updateProblemAgentSolutionAndHints(
+        p.id,
+        solution.solution,
+        JSON.stringify(solution.hintSteps),
+      );
+    });
   }
+
+  let fileInput = $state<HTMLInputElement>();
+  let uploading = $state(false);
 
   async function onFileChange(e: Event) {
     const target = e.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
-      await handleUpload(Array.from(target.files));
+      await upload(Array.from(target.files));
     }
+  }
+
+  async function upload(files: File[]) {
+    uploading = true;
+    await handleUpload(files);
+    uploading = false;
   }
 </script>
 
-<DropZone onUpload={handleUpload} class="h-screen">
+<DropZone onUpload={upload} class="h-screen">
   <div class="max-w-xl mx-auto flex flex-col gap-4 mt-16">
-    {#each stateStore.sheets as sheet (sheet.id)}
+    {#each await listSheets() as sheet (sheet.id)}
       <a
         href="/{sheet.id}"
         class="group flex items-baseline justify-between gap-2"
@@ -34,10 +73,10 @@
     <div>
       <Button
         onclick={() => fileInput?.click()}
-        disabled={stateStore.loading}
+        disabled={uploading}
         class="w-full"
       >
-        {stateStore.loading ? "Uploading..." : "Upload new"}
+        {uploading ? "Uploading..." : "Upload new"}
       </Button>
       <input
         bind:this={fileInput}

@@ -1,9 +1,14 @@
 <script lang="ts">
   import { cn } from "$lib/utils";
   import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
-  import { stateStore } from "$lib/state.svelte";
   import { ChevronLeft } from "@lucide/svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
+  import { localDb } from "@/local-db";
+  import { store } from "./store";
+
+  const { sheetId } = $props<{ sheetId: string }>();
+
+  const problems = await localDb.getProblemsBySheetId(sheetId);
 </script>
 
 <div class="flex flex-col h-full">
@@ -22,12 +27,12 @@
 
   <ScrollArea class="flex-1">
     <div class="divide-y">
-      {#each stateStore.problems as p (p.id)}
+      {#each problems as p (p.id)}
         <button
-          onclick={() => (stateStore.selectedId = p.id)}
+          onclick={() => (store.selectedProblem = p)}
           class={cn(
             "w-full text-left p-4 hover:bg-accent/50",
-            stateStore.selectedId === p.id && "bg-accent",
+            store.selectedProblem?.id === p.id && "bg-accent",
           )}
         >
           <p class="text-sm truncate">{p.statement}</p>

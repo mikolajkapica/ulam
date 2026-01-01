@@ -1,25 +1,20 @@
 import { browser } from "$app/environment";
 import type { Database } from "@tursodatabase/database-wasm/vite";
 
-export interface StoredProblem {
+export interface Problem {
   id: string;
   sheetId: string;
   statement: string;
-  state: string;
+  state: "normal" | "processing" | "solved";
+  userSolution: string | null;
+  agentSolution: string | null;
+  hintSteps: string | null; // JSON stringified string[]
   createdAt: number;
 }
 
-export interface StoredSheet {
+export interface Sheet {
   id: string;
   name: string;
-  createdAt: number;
-}
-
-export interface StoredSolution {
-  id: string;
-  problemId: string;
-  solution: string;
-  hintSteps: string;
   createdAt: number;
 }
 
@@ -40,7 +35,12 @@ class LocalDB {
       const { connect } = await import("@tursodatabase/database-wasm/vite");
       this.db = await connect("file:ulam.db");
       await this.db.exec(`
-        CREATE TABLE IF NOT EXISTS problem_sheets (
+        -- DROP previous
+        DROP TABLE IF EXISTS problems;
+        DROP TABLE IF EXISTS sheets;
+        DROP TABLE IF EXISTS solutions;
+
+        CREATE TABLE IF NOT EXISTS sheets (
           id TEXT PRIMARY KEY,
           name TEXT,
           createdAt INTEGER
@@ -50,106 +50,65 @@ class LocalDB {
           sheetId TEXT,
           statement TEXT,
           state TEXT,
-          createdAt INTEGER,
-          FOREIGN KEY(sheetId) REFERENCES problem_sheets(id)
-        );
-        CREATE TABLE IF NOT EXISTS solutions (
-          id TEXT PRIMARY KEY,
-          problemId TEXT UNIQUE,
-          solution TEXT,
+          userSolution TEXT,
+          agentSolution TEXT,
           hintSteps TEXT,
-          createdAt INTEGER
+          createdAt INTEGER,
+          FOREIGN KEY(sheetId) REFERENCES sheets(id)
         );
       `);
-
-      // Migration: Add sheetId to problems if it doesn't exist
-      try {
-        const tableInfo = (await this.db
-          .prepare("PRAGMA table_info(problems)")
-          .all()) as { name: string }[];
-        const hasSheetId = tableInfo.some((col) => col.name === "sheetId");
-        if (!hasSheetId) {
-          await this.db.exec("ALTER TABLE problems ADD COLUMN sheetId TEXT;");
-        }
-      } catch (e) {
-        console.error("Migration error:", e);
-      }
     })();
     return this.initPromise;
   }
 
-  private async exec<T>(fn: (db: Database) => Promise<T>): Promise<T> {
+  private async exec<T>(fn: (db: Database) => Promise<T>) {
     if (!this.db) await this.init();
     if (!this.db) throw new Error("DB not initialized");
     return fn(this.db);
   }
 
-  async getAllProblems(sheetId?: string): Promise<StoredProblem[]> {
-    return this.exec(async (db) => {
-      let problems: StoredProblem[];
-      if (sheetId) {
-        problems = (await db
-          .prepare(
-            "SELECT * FROM problems WHERE sheetId = ? ORDER BY createdAt DESC",
-          )
-          .all(sheetId)) as unknown as StoredProblem[];
-      } else {
-        problems = (await db
-          .prepare("SELECT * FROM problems ORDER BY createdAt DESC")
-          .all()) as unknown as StoredProblem[];
-      }
-      console.log(
-        "Retrieved problems with createdAt values:",
-        problems.map((p) => p.createdAt),
-      );
-      return problems;
-    });
-  }
-
-  async getSheets(): Promise<StoredSheet[]> {
-    return this.exec(async (db) => {
-      const sheets = (await db
-        .prepare("SELECT * FROM problem_sheets ORDER BY createdAt DESC")
-        .all()) as unknown as StoredSheet[];
-      console.log(
-        "Retrieved sheets with createdAt values:",
-        sheets.map((s) => s.createdAt),
-      );
-      return sheets;
-    });
-  }
-
-  async insertSheet(sheet: StoredSheet) {
-    console.log(
-      `Inserting sheet ${sheet.id} with createdAt: ${sheet.createdAt}`,
-    );
+  async insertSheet(sheet: Sheet) {
     return this.exec(async (db) => {
       await db
-        .prepare(
-          "INSERT INTO problem_sheets (id, name, createdAt) VALUES (?, ?, ?)",
-        )
+        .prepare("INSERT INTO sheets (id, name, createdAt) VALUES (?, ?, ?)")
         .run(sheet.id, sheet.name, sheet.createdAt);
     });
   }
 
-  async insertProblem(
-    p: Partial<StoredProblem> & { id: string; sheetId: string },
-  ) {
+  async getSheets(): Promise<Sheet[]> {
+    return this.exec((db) =>
+      db.prepare("SELECT * FROM sheets ORDER BY createdAt DESC").all(),
+    );
+  }
+
+  async getSheetById(sheetId: string): Promise<Sheet | null> {
+    return this.exec(async (db) =>
+      db.prepare("SELECT * FROM sheets WHERE id = ?").get(sheetId),
+    );
+  }
+
+  async insertProblems(problems: Partial<Problem>[]) {
     return this.exec(async (db) => {
-      await db
-        .prepare(
-          `
-        INSERT INTO problems (id, sheetId, statement, state, createdAt)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-        sheetId=excluded.sheetId,
-        statement=excluded.statement,
-        state=excluded.state,
-        createdAt=excluded.createdAt
-      `,
-        )
-        .run(p.id, p.sheetId, p.statement, p.state, p.createdAt);
-      console.log("Inserted problem with createdAt:", p.createdAt);
+      const insert = db.prepare(
+        "INSERT INTO problems (id, sheetId, statement, state, solution, hintSteps, userSolution, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      );
+      const transaction = db.transaction(
+        async (problems: Partial<Problem>[]) => {
+          for (const p of problems) {
+            await insert.run(
+              p.id,
+              p.sheetId,
+              p.statement,
+              p.state ?? "normal",
+              p.userSolution ?? null,
+              p.agentSolution ?? null,
+              p.hintSteps ?? null,
+              p.createdAt ?? Date.now(),
+            );
+          }
+        },
+      );
+      return transaction(problems);
     });
   }
 
@@ -161,28 +120,36 @@ class LocalDB {
     });
   }
 
-  async insertSolution(s: StoredSolution) {
+  async updateProblemAgentSolutionAndHints(
+    id: string,
+    agentSolution: string,
+    hintSteps: string,
+  ) {
     return this.exec(async (db) => {
       await db
         .prepare(
-          `
-        INSERT INTO solutions (id, problemId, solution, hintSteps, createdAt)
-        VALUES (?, ?, ?, ?, ?)
-      `,
+          "UPDATE problems SET agentSolution = ?, hintSteps = ?, state = 'solved' WHERE id = ?",
         )
-        .run(s.id, s.problemId, s.solution, s.hintSteps, s.createdAt);
+        .run(agentSolution, hintSteps, id);
     });
   }
 
-  async getSolutionByProblemId(
-    problemId: string,
-  ): Promise<StoredSolution | null> {
+  async updateProblemUserSolution(id: string, userSolution: string) {
     return this.exec(async (db) => {
-      const res = await db
-        .prepare("SELECT * FROM solutions WHERE problemId = ?")
-        .all(problemId);
-      return (res[0] as unknown as StoredSolution) || null;
+      await db
+        .prepare("UPDATE problems SET userSolution = ? WHERE id = ?")
+        .run(userSolution, id);
     });
+  }
+
+  async getProblemsBySheetId(sheetId: string): Promise<Problem[]> {
+    return this.exec((db) =>
+      db
+        .prepare(
+          "SELECT * FROM problems WHERE sheetId = ? ORDER BY createdAt ASC",
+        )
+        .all(sheetId),
+    );
   }
 }
 
