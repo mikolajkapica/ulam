@@ -1,24 +1,23 @@
 <script lang="ts">
   import "../app.css";
-  import { ModeWatcher } from "mode-watcher";
-  import { Toaster } from "$lib/components/ui/sonner/index.js";
-  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
-
-  const { children } = $props();
 </script>
 
 <svelte:head>
-  <title>Ulam</title>
-  <style>
-    body {
-      font-family: "Instrument Sans Variable", sans-serif;
-    }
-  </style>
+  <title>Ulam — Fresh start</title>
+  <meta name="description" content="Ulam — Fresh start. Legacy app is available under /v0" />
 </svelte:head>
 
-<ModeWatcher />
-<Toaster />
+<div class="min-h-screen bg-background text-foreground">
+  <header class="border-b">
+    <div class="container mx-auto p-4 flex items-center justify-between">
+      <h1 class="text-lg font-bold">Ulam</h1>
+      <nav>
+        <a href="/v0" class="text-sm text-muted-foreground hover:underline">Open legacy v0</a>
+      </nav>
+    </div>
+  </header>
 
-<Tooltip.Provider>
-  {@render children()}
-</Tooltip.Provider>
+  <main class="container mx-auto p-6">
+    <slot />
+  </main>
+</div>
