@@ -4,9 +4,9 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
-  import { problemStore } from "$lib/problems.svelte";
+  import { stateStore } from "$lib/state.svelte";
 
-  let problem = $state(problemStore.selectedProblem);
+  let problem = $derived(stateStore.selectedProblem);
 </script>
 
 {#if problem}
@@ -22,35 +22,33 @@
 
       <Button
         onclick={() => {
-          if (problem.userSolution !== undefined && !problemStore.isChecking) {
-            problemStore.checkAnswer(problem.userSolution);
+          if (problem.userSolution && !stateStore.isChecking) {
+            stateStore.checkAnswer(problem.userSolution);
           }
         }}
-        disabled={problem.userSolution === undefined}
+        disabled={!problem.userSolution || stateStore.isChecking}
       >
-        {#if problemStore.isChecking}
-          <LoaderCircle class="mr-2 size-4 animate-spin" />
-        {/if}
-        {problem.solution ? "Check or get a hint" : "Thinking..."}
-      </Button>
-      <Button
-        onclick={() => {
-          if (problem.userSolution !== undefined && !problemStore.isChecking) {
-            problemStore.checkAnswer(problem.userSolution);
-          }
-        }}
-        disabled={problem.userSolution === undefined}
-      >
-        {#if problemStore.isChecking}
+        {#if stateStore.isChecking}
           <LoaderCircle class="mr-2 size-4 animate-spin" />
         {/if}
         {problem.solution ? "Check or get a hint" : "Thinking..."}
       </Button>
 
-      <p>{JSON.stringify(problem.userSolution)}</p>
-      <p>{JSON.stringify(problem.hintSteps)}</p>
-      <p>{JSON.stringify(problem.solution)}</p>
-      <p>{JSON.stringify(problem.feedback)}</p>
+      {#if problem.hintSteps}
+        {#each problem.hintSteps as hint, index (hint)}
+          <div class="p-4 border rounded-md bg-secondary/50">
+            <h3 class="font-medium mb-2">Hint Step {index + 1}</h3>
+            <p>{hint}</p>
+          </div>
+        {/each}
+      {/if}
+
+      <div class="pt-8 border-t text-xs text-muted-foreground space-y-1">
+        <p>userSolution: {JSON.stringify(problem.userSolution)}</p>
+        <p>hintSteps: {JSON.stringify(problem.hintSteps)}</p>
+        <p>solution: {JSON.stringify(problem.solution)}</p>
+        <p>feedback: {JSON.stringify(problem.feedback)}</p>
+      </div>
     </div>
   </ScrollArea>
 {/if}

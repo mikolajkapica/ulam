@@ -1,4 +1,4 @@
-import { localDb } from "$lib/local-db";
+import { localDb, type StoredSheet } from "$lib/local-db";
 
 export interface Problem {
   id: string;
@@ -14,7 +14,8 @@ export interface Problem {
   userSolution?: string;
 }
 
-class ProblemStore {
+class StateStore {
+  sheets = $state<StoredSheet[]>([]);
   problems = $state<Problem[]>([]);
   selectedId = $state<string | null>(null);
   ready = $state<boolean>(false);
@@ -29,27 +30,32 @@ class ProblemStore {
     this.problems.findIndex((p) => p.id === this.selectedId),
   );
 
-  async init() {
-    const stored = await localDb.getAllProblems();
-    if (this.problems.length > 0) return;
+  async init(sheetId?: string) {
+    this.sheets = await localDb.getSheets();
 
-    this.problems = await Promise.all(
-      stored.map(async (p) => {
-        const sol = await localDb.getSolutionByProblemId(p.id);
-        return {
-          ...p,
-          state: p.state as Problem["state"],
-          solution: sol?.solution,
-          hintSteps: sol?.hintSteps ? JSON.parse(sol.hintSteps) : undefined,
-        } as Problem;
-      }),
-    );
+    if (sheetId) {
+      const stored = await localDb.getAllProblems(sheetId);
+      this.problems = await Promise.all(
+        stored.map(async (p) => {
+          const sol = await localDb.getSolutionByProblemId(p.id);
+          return {
+            ...p,
+            state: p.state as Problem["state"],
+            solution: sol?.solution,
+            hintSteps: sol?.hintSteps ? JSON.parse(sol.hintSteps) : undefined,
+          } as Problem;
+        }),
+      );
+
+      if (this.problems.length > 0 && !this.selectedId) {
+        this.selectedId = this.problems[0].id;
+      }
+    } else {
+      this.problems = [];
+      this.selectedId = null;
+    }
 
     this.ready = true;
-
-    if (this.problems.length > 0 && !this.selectedId) {
-      this.selectedId = this.problems[0].id;
-    }
   }
 
   async solveProblem(p: Problem) {
@@ -85,7 +91,7 @@ class ProblemStore {
     }
   }
 
-  async handleUpload(files: File[]) {
+  async handleUpload(files: File[], sheetId?: string) {
     if (!files.length) return;
     this.loading = true;
     this.error = null;
@@ -108,23 +114,40 @@ class ProblemStore {
       if (!extractRes.ok) throw new Error("Failed to extract problems");
       const { problems: extracted = [] } = await extractRes.json();
 
+      let targetSheetId = sheetId;
+      if (!targetSheetId) {
+        targetSheetId = crypto.randomUUID();
+        const newSheet = {
+          id: targetSheetId,
+          name: files[0].name.replace(/\.[^/.]+$/, ""),
+          createdAt: Date.now(),
+        };
+        await localDb.insertSheet(newSheet);
+        this.sheets = [newSheet, ...this.sheets];
+      }
+
       const newProblems: Problem[] = extracted.map((p: Problem) => ({
         ...p,
         state: "processing",
       }));
 
-      this.problems = [...this.problems, ...newProblems];
-      if (!this.selectedId && newProblems.length > 0) {
-        this.selectedId = newProblems[0].id;
+      if (sheetId) {
+        this.problems = [...this.problems, ...newProblems];
+        if (!this.selectedId && newProblems.length > 0) {
+          this.selectedId = newProblems[0].id;
+        }
       }
 
       for (const p of newProblems) {
         await localDb.insertProblem({
           ...p,
+          sheetId: targetSheetId,
           createdAt: Date.now(),
         });
         this.solveProblem(p);
       }
+
+      return targetSheetId;
     } catch (e) {
       this.error = e instanceof Error ? e.message : "Unknown error";
     } finally {
@@ -179,4 +202,4 @@ class ProblemStore {
   }
 }
 
-export const problemStore = new ProblemStore();
+export const stateStore = new StateStore();
