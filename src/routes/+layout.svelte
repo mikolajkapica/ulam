@@ -1,23 +1,32 @@
 <script lang="ts">
   import "../app.css";
+  import { ModeWatcher } from "mode-watcher";
+  import { Toaster } from "$lib/components/ui/sonner/index.js";
+  import { marked } from "marked";
+  import markedKatex from "marked-katex-extension";
+  import "katex/dist/katex.min.css";
+
+  marked.use(
+    markedKatex({
+      throwOnError: false,
+    }),
+  );
+
+  const { children } = $props();
 </script>
 
 <svelte:head>
-  <title>Ulam — Fresh start</title>
-  <meta name="description" content="Ulam — Fresh start. Legacy app is available under /v0" />
+  <title>Ulam</title>
+  <style>
+    body {
+      font-family: "Instrument Sans Variable", sans-serif;
+    }
+  </style>
 </svelte:head>
 
-<div class="min-h-screen bg-background text-foreground">
-  <header class="border-b">
-    <div class="container mx-auto p-4 flex items-center justify-between">
-      <h1 class="text-lg font-bold">Ulam</h1>
-      <nav>
-        <a href="/v0" class="text-sm text-muted-foreground hover:underline">Open legacy v0</a>
-      </nav>
-    </div>
-  </header>
+<ModeWatcher />
+<Toaster />
 
-  <main class="container mx-auto p-6">
-    <slot />
-  </main>
-</div>
+<main>
+  {@render children()}
+</main>

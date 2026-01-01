@@ -65,6 +65,7 @@ export default defineConfig([
       // Override or add rule settings here, such as:
       // 'svelte/rule-name': 'error'
       "svelte/no-navigation-without-resolve": "off",
+      "svelte/no-at-html-tags": "off",
     },
   },
 ]);
