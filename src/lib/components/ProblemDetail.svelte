@@ -55,14 +55,16 @@
     />
 
     <Button onclick={checkAnswer} disabled={!userSolution || isChecking}>
-      Get Feedback
+      {isChecking ? "Checking..." : "Get Feedback"}
     </Button>
 
     {#if feedback}
       <div
         class={cn(
           "p-4 rounded-md ",
-          feedback.isCorrect ? "bg-muted" : "bg-destructive",
+          feedback.isCorrect
+            ? "bg-muted"
+            : "bg-destructive/10 text-destructive",
         )}
       >
         <h3 class="font-semibold mb-2">

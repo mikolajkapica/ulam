@@ -7,6 +7,7 @@
   import { page } from "$app/state";
   import { localDb } from "@/local-db";
   import { List } from "@lucide/svelte";
+  import { onMount } from "svelte";
 
   const sheetId = $derived(page.params.sheetId!);
   const problemId = $derived(page.params.problemId);
@@ -17,7 +18,7 @@
   let isDesktop = $state(true);
   let isDrawerOpen = $state(false);
 
-  $effect(() => {
+  onMount(() => {
     const mediaQuery = window.matchMedia("(min-width: 768px)");
     isDesktop = mediaQuery.matches;
 
@@ -37,56 +38,60 @@
   });
 </script>
 
+{#snippet listSnippet()}
+  {#if problems}
+    <ProblemList {sheetId} {problemId} {problems} />
+  {/if}
+{/snippet}
+
+{#snippet detailSnippet()}
+  {#if problem}
+    {#key problem.id}
+      <ProblemDetail {problem} />
+    {/key}
+  {:else}
+    <div class="flex items-center justify-center h-full text-muted-foreground">
+      Select a problem to view details
+    </div>
+  {/if}
+{/snippet}
+
 <div class="h-screen overflow-hidden flex flex-col">
-  <!-- Mobile Header -->
   {#if !isDesktop}
-    <div class="flex items-center p-2 border-b bg-background">
+    <header class="flex items-center p-2 border-b bg-background">
       <Drawer.Root bind:open={isDrawerOpen}>
         <Button
           variant="ghost"
           size="icon"
           onclick={() => (isDrawerOpen = true)}
+          aria-label="Open problems list"
         >
           <List class="h-5 w-5" />
         </Button>
         <Drawer.Content class="h-[80vh]">
           <div class="h-full overflow-hidden">
-            {#if problems}
-              <ProblemList {sheetId} {problemId} {problems} />
-            {/if}
+            {@render listSnippet()}
           </div>
         </Drawer.Content>
       </Drawer.Root>
       <h1 class="ml-2 font-semibold text-sm truncate">
         {problem ? "Problem Details" : "Select a Problem"}
       </h1>
-    </div>
+    </header>
   {/if}
 
-  <div class="flex-1 overflow-hidden">
+  <main class="flex-1 overflow-hidden">
     <Resizable.PaneGroup direction="horizontal">
       {#if isDesktop}
         <Resizable.Pane defaultSize={20} minSize={20}>
-          {#if problems}
-            <ProblemList {sheetId} {problemId} {problems} />
-          {/if}
+          {@render listSnippet()}
         </Resizable.Pane>
         <Resizable.Handle />
       {/if}
 
-      <Resizable.Pane>
-        {#if problem}
-          {#key problem.id}
-            <ProblemDetail {problem} />
-          {/key}
-        {:else}
-          <div
-            class="flex items-center justify-center h-full text-muted-foreground"
-          >
-            Select a problem to view details
-          </div>
-        {/if}
+      <Resizable.Pane defaultSize={isDesktop ? 80 : 100}>
+        {@render detailSnippet()}
       </Resizable.Pane>
     </Resizable.PaneGroup>
-  </div>
+  </main>
 </div>
