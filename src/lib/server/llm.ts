@@ -14,14 +14,12 @@ export async function callLLM({
   prompt,
   model = "gemini-2.0-flash",
   temperature = 0.2,
-  responseMimeType = "text/plain",
   imageData,
   mimeType,
 }: {
   prompt: string;
   model?: string;
   temperature?: number;
-  responseMimeType?: "application/json" | "text/plain";
   imageData?: string;
   mimeType?: string;
 }) {
@@ -36,14 +34,12 @@ export async function callLLM({
     });
   }
 
+  // Note: Gemini's json_object mode doesn't work reliably with the OpenAI SDK
+  // So we always request text and parse JSON manually for better control
   const res = await openai.chat.completions.create({
     model,
     messages: [{ role: "user", content }],
     temperature,
-    response_format:
-      responseMimeType === "application/json"
-        ? { type: "json_object" }
-        : undefined,
   });
 
   return { text: res.choices[0].message.content || "" };
@@ -108,16 +104,52 @@ export async function structuredLLMCall<
     prompt: jsonPrompt,
     model,
     temperature,
-    responseMimeType: "application/json",
     imageData,
     mimeType,
   });
 
   let rawJson;
+
   try {
-    rawJson = JSON.parse(text.replace(/```json|```/gi, "").trim());
-  } catch (_e) {
-    throw new Error("Failed to parse AI response as JSON. Got: " + text);
+    // Strategy 1: Try direct parsing first
+    rawJson = JSON.parse(text);
+  } catch (_e1) {
+    try {
+      // Strategy 2: Remove markdown code blocks (```json ... ```)
+      const cleanedText = text
+        .replace(/^```json\s*/i, "") // Remove opening ```json
+        .replace(/^```\s*/i, "") // Remove opening ```
+        .replace(/```\s*$/i, "") // Remove closing ```
+        .trim();
+
+      rawJson = JSON.parse(cleanedText);
+    } catch (_e2) {
+      try {
+        // Strategy 3: Extract JSON object using greedy matching
+        const jsonMatch = text.match(/\{[\s\S]*\}(?=\s*(?:```)?$)/);
+        if (jsonMatch) {
+          rawJson = JSON.parse(jsonMatch[0]);
+        } else {
+          throw new Error("No JSON object found");
+        }
+      } catch (_e3) {
+        try {
+          // Strategy 4: Use a more lenient approach - find first { and last }
+          const firstBrace = text.indexOf("{");
+          const lastBrace = text.lastIndexOf("}");
+
+          if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+            const jsonStr = text.substring(firstBrace, lastBrace + 1);
+            rawJson = JSON.parse(jsonStr);
+          } else {
+            throw new Error("No valid JSON delimiters found");
+          }
+        } catch (_e4) {
+          // All strategies failed
+          throw new Error("Failed to parse AI response as JSON. Got: " + text);
+        }
+      }
+    }
   }
 
   const validated = v.safeParse(schema, rawJson);

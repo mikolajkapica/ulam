@@ -47,6 +47,10 @@ export const POST: RequestHandler = async ({ request }) => {
       schema: ExtractResponseSchema,
     });
 
+    validated.problems.map((problem) => {
+      problem.id = crypto.randomUUID();
+    });
+
     return json(validated);
   } catch (error) {
     console.error("Extraction error:", error);
