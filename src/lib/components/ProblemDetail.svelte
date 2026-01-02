@@ -3,25 +3,18 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
+  import * as Accordion from "$lib/components/ui/accordion/index.js";
   import { localDb, type Problem } from "@/local-db";
   import { api } from "@/api";
 
-  const {
-    problem,
-  }: {
-    problem: Problem;
-  } = $props();
-
+  const { problem }: { problem: Problem } = $props();
   const hints = $derived(JSON.parse(problem.hintSteps || "[]") as string[]);
 
   let isChecking = $state(false);
+  let userSolution = $derived(problem.userSolution);
 
   export async function checkAnswer() {
-    if (
-      problem.userSolution === null ||
-      problem.agentSolution === null ||
-      !isChecking
-    ) {
+    if (userSolution === null || problem.agentSolution === null || isChecking) {
       return;
     }
 
@@ -31,7 +24,7 @@
       const feedback = await api.checkAnswer({
         agentSolution: problem.agentSolution,
         statement: problem.statement,
-        userSolution: problem.userSolution,
+        userSolution: userSolution,
       });
 
       return feedback;
@@ -50,33 +43,31 @@
     {@html marked(problem.statement)}
 
     <Textarea
-      value={problem.userSolution}
+      value={userSolution}
       oninput={(e) => handleInput(e.currentTarget.value)}
       placeholder="Your solution..."
       class="min-h-37.5 font-mono"
     />
 
-    <div>
-      {#each hints as step, index (step)}
-        <div class="mb-4 p-4 border rounded">
-          <h3 class="font-semibold mb-2">Hint Step {index + 1}</h3>
-          <p>{step}</p>
-        </div>
-      {/each}
-    </div>
-
-    <Button
-      onclick={checkAnswer}
-      disabled={!problem.userSolution || isChecking}
-    >
-      Check
+    <Button onclick={checkAnswer} disabled={!userSolution || isChecking}>
+      Get Feedback
     </Button>
 
-    <div class="pt-8 border-t text-xs text-muted-foreground space-y-1">
-      <p>hintSteps: {problem.hintSteps}</p>
-      <p>solution: {problem.userSolution}</p>
-      <p>agentSolution: {problem.agentSolution}</p>
-      <p>state: {problem.state}</p>
-    </div>
+    <Accordion.Root type="multiple" class="w-full">
+      {#each hints as step, index (step)}
+        <Accordion.Item value="step-{index}">
+          <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
+          <Accordion.Content>
+            {step}
+          </Accordion.Content>
+        </Accordion.Item>
+      {/each}
+      <Accordion.Item value="solution">
+        <Accordion.Trigger>Solution</Accordion.Trigger>
+        <Accordion.Content>
+          {problem.agentSolution}
+        </Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
   </div>
 </ScrollArea>
