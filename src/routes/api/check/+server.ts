@@ -14,7 +14,7 @@ export const POST: RequestHandler = async ({ request }) => {
       { status: 400 },
     );
   }
-  const { statement, solution, userSolution } = result.output;
+  const { statement, agentSolution: solution, userSolution } = result.output;
 
   if (env.MOCK_AI === "true") {
     return json({

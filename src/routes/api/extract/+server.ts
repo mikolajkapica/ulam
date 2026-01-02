@@ -25,11 +25,11 @@ export const POST: RequestHandler = async ({ request }) => {
       return json({
         problems: [
           {
-            id: "mock-1",
+            id: `mock-${crypto.randomUUID()}`,
             statement: "What is $2+2$?",
           },
           {
-            id: "mock-2",
+            id: `mock-${crypto.randomUUID()}`,
             statement: "Solve for $x$: $x^2 - 4 = 0$",
           },
         ],

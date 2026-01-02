@@ -8,4 +8,4 @@ bun run lint -- --fix
 bun run check
 ```
 
-2. To get shadcn components run `bun x shadcn-svelte@latest add <component name>`
+2. To get shadcn components run `bun x shadcn-svelte@latest add <component name> -y`

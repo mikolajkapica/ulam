@@ -4,6 +4,10 @@
   import { Button } from "@/components/ui/button";
   import { localDb } from "@/local-db";
 
+  $effect(() => {
+    localDb.init();
+  });
+
   async function listSheets() {
     return await localDb.getSheets();
   }
@@ -29,14 +33,16 @@
       })),
     );
 
-    problems.map(async (p) => {
-      const solution = await api.solveProblem(p.statement);
-      await localDb.updateProblemAgentSolutionAndHints(
-        p.id,
-        solution.solution,
-        JSON.stringify(solution.hintSteps),
-      );
-    });
+    await Promise.all(
+      problems.map(async (p) => {
+        const solution = await api.solveProblem({ statement: p.statement });
+        await localDb.updateProblemAgentSolutionAndHints(
+          p.id,
+          solution.solution,
+          JSON.stringify(solution.hintSteps),
+        );
+      }),
+    );
   }
 
   let fileInput = $state<HTMLInputElement>();
@@ -54,11 +60,13 @@
     await handleUpload(files);
     uploading = false;
   }
+
+  const sheets = $derived(await listSheets());
 </script>
 
 <DropZone onUpload={upload} class="h-screen">
   <div class="max-w-xl mx-auto flex flex-col gap-4 mt-16">
-    {#each await listSheets() as sheet (sheet.id)}
+    {#each sheets as sheet (sheet.id)}
       <a
         href="/{sheet.id}"
         class="group flex items-baseline justify-between gap-2"
@@ -70,21 +78,23 @@
       </a>
     {/each}
 
-    <div>
-      <Button
-        onclick={() => fileInput?.click()}
-        disabled={uploading}
-        class="w-full"
-      >
-        {uploading ? "Uploading..." : "Upload new"}
-      </Button>
-      <input
-        bind:this={fileInput}
-        type="file"
-        class="hidden"
-        onchange={onFileChange}
-        accept=".pdf,image/*"
-      />
-    </div>
+    {#if localDb.state === "ready"}
+      <div>
+        <Button
+          onclick={() => fileInput?.click()}
+          disabled={uploading}
+          class="w-full"
+        >
+          {uploading ? "Uploading..." : "Upload new"}
+        </Button>
+        <input
+          bind:this={fileInput}
+          type="file"
+          class="hidden"
+          onchange={onFileChange}
+          accept=".pdf,image/*"
+        />
+      </div>
+    {/if}
   </div>
 </DropZone>

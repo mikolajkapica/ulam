@@ -1,3 +1,6 @@
+import type { CheckRequest } from "../routes/api/check/schema";
+import type { SolveRequest } from "../routes/api/solve/schema";
+
 export interface ExtractResponse {
   problems: { id: string; statement: string }[];
 }
@@ -33,30 +36,22 @@ export const api = {
     return res.json();
   },
 
-  async solveProblem(statement: string): Promise<SolveResponse> {
+  async solveProblem(body: SolveRequest): Promise<SolveResponse> {
     const res = await fetch("/api/solve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ statement }),
+      body: JSON.stringify(body),
     });
 
     if (!res.ok) throw new Error("Solve request failed");
     return res.json();
   },
 
-  async checkAnswer(
-    statement: string,
-    solution: string,
-    userSolution: string,
-  ): Promise<CheckResponse> {
+  async checkAnswer(body: CheckRequest): Promise<CheckResponse> {
     const res = await fetch("/api/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        statement,
-        solution,
-        userSolution,
-      }),
+      body: JSON.stringify(body),
     });
 
     if (!res.ok) throw new Error("Failed to check answer");

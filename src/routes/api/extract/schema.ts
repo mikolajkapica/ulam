@@ -7,6 +7,7 @@ export const ExtractRequestSchema = v.object({
     name: v.optional(v.string()),
   }),
 });
+export type ExtractRequest = v.InferOutput<typeof ExtractRequestSchema>;
 
 export const ExtractResponseSchema = v.object({
   problems: v.array(
@@ -16,3 +17,4 @@ export const ExtractResponseSchema = v.object({
     }),
   ),
 });
+export type ExtractResponse = v.InferOutput<typeof ExtractResponseSchema>;

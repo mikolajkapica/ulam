@@ -1,4 +1,3 @@
-import { browser } from "$app/environment";
 import type { Database } from "@tursodatabase/database-wasm/vite";
 
 export interface Problem {
@@ -22,24 +21,21 @@ class LocalDB {
   private static instance: LocalDB;
   private db: Database | null = null;
   private initPromise: Promise<void> | null = null;
+  state: "idle" | "initializing" | "ready" = "idle";
 
   static getInstance() {
     return (this.instance ??= new LocalDB());
   }
 
   async init() {
-    if (!browser || this.db) return;
+    if (this.db) return;
     if (this.initPromise) return this.initPromise;
 
     this.initPromise = (async () => {
+      this.state = "initializing";
       const { connect } = await import("@tursodatabase/database-wasm/vite");
       this.db = await connect("file:ulam.db");
       await this.db.exec(`
-        -- DROP previous
-        DROP TABLE IF EXISTS problems;
-        DROP TABLE IF EXISTS sheets;
-        DROP TABLE IF EXISTS solutions;
-
         CREATE TABLE IF NOT EXISTS sheets (
           id TEXT PRIMARY KEY,
           name TEXT,
@@ -57,6 +53,7 @@ class LocalDB {
           FOREIGN KEY(sheetId) REFERENCES sheets(id)
         );
       `);
+      this.state = "ready";
     })();
     return this.initPromise;
   }
@@ -76,21 +73,36 @@ class LocalDB {
   }
 
   async getSheets(): Promise<Sheet[]> {
-    return this.exec((db) =>
-      db.prepare("SELECT * FROM sheets ORDER BY createdAt DESC").all(),
-    );
+    return this.exec(async (db) => {
+      const rows = await db
+        .prepare("SELECT * FROM sheets ORDER BY createdAt DESC")
+        .all();
+      return rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        createdAt: row.createdat ?? row.createdAt,
+      }));
+    });
   }
 
   async getSheetById(sheetId: string): Promise<Sheet | null> {
-    return this.exec(async (db) =>
-      db.prepare("SELECT * FROM sheets WHERE id = ?").get(sheetId),
-    );
+    return this.exec(async (db) => {
+      const row = await db
+        .prepare("SELECT * FROM sheets WHERE id = ?")
+        .get(sheetId);
+      if (!row) return null;
+      return {
+        id: row.id,
+        name: row.name,
+        createdAt: row.createdat ?? row.createdAt,
+      };
+    });
   }
 
   async insertProblems(problems: Partial<Problem>[]) {
     return this.exec(async (db) => {
       const insert = db.prepare(
-        "INSERT INTO problems (id, sheetId, statement, state, solution, hintSteps, userSolution, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO problems (id, sheetId, statement, state, userSolution, agentSolution, hintSteps, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
       );
       const transaction = db.transaction(
         async (problems: Partial<Problem>[]) => {
@@ -112,19 +124,12 @@ class LocalDB {
     });
   }
 
-  async updateProblemState(id: string, state: string) {
-    return this.exec(async (db) => {
-      await db
-        .prepare("UPDATE problems SET state = ? WHERE id = ?")
-        .run(state, id);
-    });
-  }
-
   async updateProblemAgentSolutionAndHints(
     id: string,
     agentSolution: string,
     hintSteps: string,
   ) {
+    console.log("Updating problems with ", agentSolution);
     return this.exec(async (db) => {
       await db
         .prepare(
@@ -143,13 +148,23 @@ class LocalDB {
   }
 
   async getProblemsBySheetId(sheetId: string): Promise<Problem[]> {
-    return this.exec((db) =>
-      db
+    return this.exec(async (db) => {
+      const rows = await db
         .prepare(
           "SELECT * FROM problems WHERE sheetId = ? ORDER BY createdAt ASC",
         )
-        .all(sheetId),
-    );
+        .all(sheetId);
+      return rows.map((row) => ({
+        id: row.id,
+        sheetId: row.sheetid ?? row.sheetId,
+        statement: row.statement,
+        state: row.state,
+        userSolution: row.usersolution ?? row.userSolution,
+        agentSolution: row.agentsolution ?? row.agentSolution,
+        hintSteps: row.hintsteps ?? row.hintSteps,
+        createdAt: row.createdat ?? row.createdAt,
+      }));
+    });
   }
 }
 
