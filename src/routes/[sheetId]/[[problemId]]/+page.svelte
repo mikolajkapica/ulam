@@ -22,7 +22,9 @@
 
     <Resizable.Pane>
       {#if problem}
-        <ProblemDetail {problem} />
+        {#key problem.id}
+          <ProblemDetail {problem} />
+        {/key}
       {:else}
         <div
           class="flex items-center justify-center h-full text-muted-foreground"

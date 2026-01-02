@@ -117,7 +117,7 @@ export async function structuredLLMCall<
   try {
     rawJson = JSON.parse(text.replace(/```json|```/gi, "").trim());
   } catch (_e) {
-    throw new Error("Failed to parse AI response as JSON");
+    throw new Error("Failed to parse AI response as JSON. Got: " + text);
   }
 
   const validated = v.safeParse(schema, rawJson);

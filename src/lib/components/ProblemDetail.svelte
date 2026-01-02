@@ -6,12 +6,18 @@
   import * as Accordion from "$lib/components/ui/accordion/index.js";
   import { localDb, type Problem } from "@/local-db";
   import { api } from "@/api";
+  import { cn } from "@/utils";
 
   const { problem }: { problem: Problem } = $props();
   const hints = $derived(JSON.parse(problem.hintSteps || "[]") as string[]);
 
   let isChecking = $state(false);
   let userSolution = $derived(problem.userSolution);
+  let feedback = $state<{
+    isCorrect: boolean;
+    verdict: string;
+    details: string;
+  } | null>(null);
 
   export async function checkAnswer() {
     if (userSolution === null || problem.agentSolution === null || isChecking) {
@@ -21,19 +27,18 @@
     isChecking = true;
 
     try {
-      const feedback = await api.checkAnswer({
+      feedback = await api.checkAnswer({
         agentSolution: problem.agentSolution,
         statement: problem.statement,
         userSolution: userSolution,
       });
-
-      return feedback;
     } finally {
       isChecking = false;
     }
   }
 
   async function handleInput(val: string) {
+    userSolution = val;
     await localDb.updateProblemUserSolution(problem.id, val);
   }
 </script>
@@ -52,6 +57,23 @@
     <Button onclick={checkAnswer} disabled={!userSolution || isChecking}>
       Get Feedback
     </Button>
+
+    {#if feedback}
+      <div
+        class={cn(
+          "p-4 rounded-md ",
+          feedback.isCorrect ? "bg-muted" : "bg-destructive",
+        )}
+      >
+        <h3 class="font-semibold mb-2">
+          {feedback.isCorrect ? "Correct!" : "Incorrect"}
+        </h3>
+        <p class="mb-2">{feedback.verdict}</p>
+        {#if feedback.details}
+          <pre class="whitespace-pre-wrap text-sm">{feedback.details}</pre>
+        {/if}
+      </div>
+    {/if}
 
     <Accordion.Root type="multiple" class="w-full">
       {#each hints as step, index (step)}
