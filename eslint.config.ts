@@ -8,7 +8,7 @@ import svelteConfig from "./svelte.config.js";
 export default defineConfig([
   {
     // Ignore SvelteKit generated files (avoids linting generated types and server files)
-    ignores: [".svelte-kit/**"],
+    ignores: [".svelte-kit/**", "turso/**"],
   },
   {
     files: ["**/*.{js,mjs,cjs,ts,mts,cts}"],

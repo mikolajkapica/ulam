@@ -3,6 +3,9 @@ import { defineConfig } from "vite";
 import tailwind from "@tailwindcss/vite";
 
 export default defineConfig({
+  worker: {
+    format: "es",
+  },
   plugins: [
     sveltekit(),
     tailwind(),
