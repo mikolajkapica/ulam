@@ -1,9 +1,11 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq, desc, asc } from "drizzle-orm";
+import { eq, desc, asc, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import type { Sheet, Problem, NewSheet, NewProblem } from "./schema";
 
 export type { Sheet, Problem };
+
+export type SheetWithCount = Sheet & { problemCount: number };
 
 class DatabaseService {
   private db: ReturnType<typeof drizzle<typeof schema>> | null = null;
@@ -26,6 +28,22 @@ class DatabaseService {
       .select()
       .from(schema.sheets)
       .orderBy(desc(schema.sheets.createdAt));
+  }
+
+  async getSheetsWithCounts(): Promise<SheetWithCount[]> {
+    const result = await this.getDb()
+      .select({
+        id: schema.sheets.id,
+        name: schema.sheets.name,
+        createdAt: schema.sheets.createdAt,
+        problemCount: sql<number>`count(${schema.problems.id})`,
+      })
+      .from(schema.sheets)
+      .leftJoin(schema.problems, eq(schema.sheets.id, schema.problems.sheetId))
+      .groupBy(schema.sheets.id)
+      .orderBy(desc(schema.sheets.createdAt));
+
+    return result;
   }
 
   async getSheetById(sheetId: string): Promise<Sheet | null> {
