@@ -3,7 +3,7 @@
   import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
   import { ChevronLeft } from "@lucide/svelte";
   import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import type { Problem } from "@/local-db";
+  import type { Problem } from "$lib/db";
 
   const { sheetId, problemId, problems } = $props<{
     sheetId: string;

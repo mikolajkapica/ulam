@@ -11,7 +11,16 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "prepare": "husky"
+    "prepare": "husky",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
+    "db:local:apply": "wrangler d1 migrations apply ulam-db --local",
+    "db:remote:apply": "wrangler d1 migrations apply ulam-db --remote",
+    "db:local:console": "wrangler d1 execute ulam-db --local",
+    "db:remote:console": "wrangler d1 execute ulam-db --remote",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
@@ -26,6 +35,7 @@
     "@tailwindcss/vite": "^4.1.18",
     "bits-ui": "^2.14.4",
     "clsx": "^2.1.1",
+    "drizzle-kit": "^0.31.8",
     "eslint": "^9.39.2",
     "eslint-plugin-svelte": "3.13.1",
     "globals": "^16.5.0",
@@ -45,13 +55,15 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.50.1",
     "vaul-svelte": "^1.0.0-next.7",
-    "vite": "^7.2.6"
+    "vite": "^7.2.6",
+    "vitest": "^4.0.18"
   },
   "dependencies": {
+    "@cloudflare/workers-types": "^4.20260207.0",
     "@tanstack/ai": "^0.0.3",
     "@tanstack/ai-client": "^0.0.3",
     "@tanstack/ai-gemini": "^0.0.3",
-    "@tursodatabase/database-wasm": "^0.3.2",
+    "drizzle-orm": "^0.45.1",
     "katex": "^0.16.27",
     "marked": "^17.0.1",
     "marked-katex-extension": "^5.1.6",

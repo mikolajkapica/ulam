@@ -4,7 +4,7 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
   import * as Accordion from "$lib/components/ui/accordion/index.js";
-  import { localDb, type Problem } from "@/local-db";
+  import { dbService, type Problem } from "$lib/db";
   import { api } from "@/api";
   import { cn } from "@/utils";
 
@@ -39,7 +39,7 @@
 
   async function handleInput(val: string) {
     userSolution = val;
-    await localDb.updateProblemUserSolution(problem.id, val);
+    await dbService.updateProblemUserSolution(problem.id, val);
   }
 </script>
 

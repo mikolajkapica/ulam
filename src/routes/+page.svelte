@@ -1,34 +1,35 @@
 <script lang="ts">
   import DropZone from "$lib/components/DropZone.svelte";
-  import { api } from "@/api";
-  import { Button } from "@/components/ui/button";
-  import { localDb } from "@/local-db";
+  import { api } from "$lib/api";
+  import { Button } from "$lib/components/ui/button";
+  import { invalidateAll } from "$app/navigation";
+  import type { Sheet } from "$lib/db/schema";
 
-  $effect(() => {
-    localDb.init();
-  });
-
-  async function listSheets() {
-    return await localDb.getSheets();
-  }
+  const { data } = $props<{ data: { sheets: Sheet[] } }>();
 
   async function handleUpload(files: File[]) {
-    const extractions = await Promise.all(files.map(api.extractProblems));
+    const extractions = await Promise.all(
+      files.map((file) => api.extractProblems(file)),
+    );
     const problems = extractions.flatMap((e) => e.problems);
 
     const sheetId = crypto.randomUUID();
 
-    await localDb.insertSheet({
+    await api.createSheet({
       id: sheetId,
       name: files[0].name.replace(/\.[^/.]+$/, ""),
       createdAt: Date.now(),
     });
 
-    await localDb.insertProblems(
+    await api.createProblems(
       problems.map((p) => ({
-        ...p,
+        id: p.id,
         sheetId: sheetId,
+        statement: p.statement,
         state: "processing",
+        userSolution: null,
+        agentSolution: null,
+        hintSteps: null,
         createdAt: Date.now(),
       })),
     );
@@ -36,13 +37,16 @@
     await Promise.all(
       problems.map(async (p) => {
         const solution = await api.solveProblem({ statement: p.statement });
-        await localDb.updateProblemAgentSolutionAndHints(
+        await api.updateProblemAgentSolutionAndHints(
           p.id,
           solution.solution,
           JSON.stringify(solution.hintSteps),
         );
       }),
     );
+
+    // Invalidate all data to refresh the sheet list
+    await invalidateAll();
   }
 
   let fileInput = $state<HTMLInputElement>();
@@ -60,13 +64,11 @@
     await handleUpload(files);
     uploading = false;
   }
-
-  const sheets = $derived(await listSheets());
 </script>
 
 <DropZone onUpload={upload} class="h-screen">
   <div class="max-w-xl mx-auto flex flex-col gap-4 mt-16">
-    {#each sheets as sheet (sheet.id)}
+    {#each data.sheets as sheet (sheet.id)}
       <a
         href="/{sheet.id}"
         class="group flex items-baseline justify-between gap-2"
@@ -78,23 +80,21 @@
       </a>
     {/each}
 
-    {#if localDb.state === "ready"}
-      <div>
-        <Button
-          onclick={() => fileInput?.click()}
-          disabled={uploading}
-          class="w-full"
-        >
-          {uploading ? "Uploading..." : "Upload new"}
-        </Button>
-        <input
-          bind:this={fileInput}
-          type="file"
-          class="hidden"
-          onchange={onFileChange}
-          accept=".pdf,image/*"
-        />
-      </div>
-    {/if}
+    <div>
+      <Button
+        onclick={() => fileInput?.click()}
+        disabled={uploading}
+        class="w-full"
+      >
+        {uploading ? "Uploading..." : "Upload new"}
+      </Button>
+      <input
+        bind:this={fileInput}
+        type="file"
+        class="hidden"
+        onchange={onFileChange}
+        accept=".pdf,image/*"
+      />
+    </div>
   </div>
 </DropZone>

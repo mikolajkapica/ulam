@@ -5,15 +5,18 @@
   import ProblemList from "$lib/components/ProblemList.svelte";
   import ProblemDetail from "$lib/components/ProblemDetail.svelte";
   import { page } from "$app/state";
-  import { localDb } from "@/local-db";
+  import type { Problem } from "$lib/db";
   import { List } from "@lucide/svelte";
   import { onMount } from "svelte";
+
+  const { data } = $props<{ data: { problems: Problem[] } }>();
 
   const sheetId = $derived(page.params.sheetId!);
   const problemId = $derived(page.params.problemId);
 
-  const problems = $derived(await localDb.getProblemsBySheetId(sheetId));
-  const problem = $derived(problems?.find((p) => p.id === problemId));
+  const problem = $derived(
+    data.problems?.find((p: Problem) => p.id === problemId),
+  );
 
   let isDesktop = $state(true);
   let isDrawerOpen = $state(false);
@@ -39,8 +42,8 @@
 </script>
 
 {#snippet listSnippet()}
-  {#if problems}
-    <ProblemList {sheetId} {problemId} {problems} />
+  {#if data.problems}
+    <ProblemList {sheetId} {problemId} problems={data.problems} />
   {/if}
 {/snippet}
 

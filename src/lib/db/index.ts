@@ -1,0 +1,71 @@
+import { drizzle } from "drizzle-orm/d1";
+import { eq, desc, asc } from "drizzle-orm";
+import * as schema from "./schema";
+import type { Sheet, Problem, NewSheet, NewProblem } from "./schema";
+
+export type { Sheet, Problem };
+
+class DatabaseService {
+  private db: ReturnType<typeof drizzle<typeof schema>> | null = null;
+
+  init(d1Database: D1Database) {
+    this.db = drizzle(d1Database, { schema });
+  }
+
+  private getDb() {
+    if (!this.db) throw new Error("Database not initialized");
+    return this.db;
+  }
+
+  async insertSheet(sheet: NewSheet) {
+    await this.getDb().insert(schema.sheets).values(sheet);
+  }
+
+  async getSheets(): Promise<Sheet[]> {
+    return this.getDb()
+      .select()
+      .from(schema.sheets)
+      .orderBy(desc(schema.sheets.createdAt));
+  }
+
+  async getSheetById(sheetId: string): Promise<Sheet | null> {
+    const results = await this.getDb()
+      .select()
+      .from(schema.sheets)
+      .where(eq(schema.sheets.id, sheetId));
+    return results[0] ?? null;
+  }
+
+  async insertProblems(problems: NewProblem[]) {
+    if (problems.length === 0) return;
+    await this.getDb().insert(schema.problems).values(problems);
+  }
+
+  async updateProblemAgentSolutionAndHints(
+    id: string,
+    agentSolution: string,
+    hintSteps: string,
+  ) {
+    await this.getDb()
+      .update(schema.problems)
+      .set({ agentSolution, hintSteps, state: "solved" })
+      .where(eq(schema.problems.id, id));
+  }
+
+  async updateProblemUserSolution(id: string, userSolution: string) {
+    await this.getDb()
+      .update(schema.problems)
+      .set({ userSolution })
+      .where(eq(schema.problems.id, id));
+  }
+
+  async getProblemsBySheetId(sheetId: string): Promise<Problem[]> {
+    return this.getDb()
+      .select()
+      .from(schema.problems)
+      .where(eq(schema.problems.sheetId, sheetId))
+      .orderBy(asc(schema.problems.createdAt));
+  }
+}
+
+export const dbService = new DatabaseService();
