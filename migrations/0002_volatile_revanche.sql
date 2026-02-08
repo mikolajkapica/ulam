@@ -1,0 +1,1 @@
+ALTER TABLE `collections` ADD `color` text NOT NULL DEFAULT 'rose';

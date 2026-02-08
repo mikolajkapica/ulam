@@ -48,7 +48,13 @@ export const PUT: RequestHandler = async ({ request }) => {
       );
     }
 
-    await dbService.updateSheetName(result.output.id, result.output.name);
+    const { id, name, collectionId } = result.output;
+    if (name !== undefined) {
+      await dbService.updateSheetName(id, name);
+    }
+    if (collectionId !== undefined) {
+      await dbService.updateSheetCollection(id, collectionId);
+    }
     return json({ ok: true });
   } catch (error) {
     console.error("Update sheet error:", error);

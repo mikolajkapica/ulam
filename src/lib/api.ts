@@ -1,6 +1,8 @@
 import type { CheckRequest } from "../routes/api/check/schema";
 import type { SolveRequest } from "../routes/api/solve/schema";
-import type { Problem, Sheet } from "$lib/db/schema";
+import type { Problem, Sheet, Collection } from "$lib/db/schema";
+
+export type { Collection };
 import type {
   CreateProblemsRequest,
   UpdateProblemRequest,
@@ -10,6 +12,11 @@ import type {
   UpdateSheetRequest,
   DeleteSheetRequest,
 } from "../routes/api/sheets/schema";
+import type {
+  CreateCollectionRequest,
+  UpdateCollectionRequest,
+  DeleteCollectionRequest,
+} from "../routes/api/collections/schema";
 
 export interface ExtractResponse {
   problems: { id: string; statement: string }[];
@@ -25,6 +32,15 @@ export interface CheckResponse {
   verdict: string;
   details: string;
 }
+
+export type CollectionWithCounts = Collection & {
+  sheetCount: number;
+  problemCount: number;
+};
+
+export type SheetWithCount = Sheet & { problemCount: number };
+
+export { ApiClient };
 
 class ApiClient {
   private async requestJson<T>(url: string, options?: RequestInit): Promise<T> {
@@ -90,6 +106,26 @@ class ApiClient {
     return this.postJson<CheckResponse>("/api/check", body);
   }
 
+  // ── Collections ──────────────────────────────────────────
+
+  async getCollections(): Promise<CollectionWithCounts[]> {
+    return this.requestJson<CollectionWithCounts[]>("/api/collections");
+  }
+
+  async createCollection(collection: CreateCollectionRequest): Promise<void> {
+    await this.postJson("/api/collections", collection);
+  }
+
+  async updateCollection(collection: UpdateCollectionRequest): Promise<void> {
+    await this.putJson("/api/collections", collection);
+  }
+
+  async deleteCollection(collection: DeleteCollectionRequest): Promise<void> {
+    await this.deleteJson("/api/collections", collection);
+  }
+
+  // ── Sheets ───────────────────────────────────────────────
+
   async getSheets(): Promise<Sheet[]> {
     return this.requestJson<Sheet[]>("/api/sheets");
   }
@@ -105,6 +141,8 @@ class ApiClient {
   async deleteSheet(sheet: DeleteSheetRequest): Promise<void> {
     await this.deleteJson("/api/sheets", sheet);
   }
+
+  // ── Problems ─────────────────────────────────────────────
 
   async getProblemsBySheetId(sheetId: string): Promise<Problem[]> {
     const params = new URLSearchParams({ sheetId });

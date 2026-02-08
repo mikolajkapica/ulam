@@ -5,14 +5,15 @@
   import ProblemList from "$lib/components/ProblemList.svelte";
   import ProblemDetail from "$lib/components/ProblemDetail.svelte";
   import { page } from "$app/state";
-  import type { Problem } from "$lib/db";
+  import type { Problem, Sheet } from "$lib/db";
   import { List } from "@lucide/svelte";
   import { onMount } from "svelte";
 
-  const { data } = $props<{ data: { problems: Problem[] } }>();
+  const { data } = $props<{ data: { sheet: Sheet; problems: Problem[] } }>();
 
   const sheetId = $derived(page.params.sheetId!);
   const problemId = $derived(page.params.problemId);
+  const collectionId = $derived(data.sheet?.collectionId ?? null);
 
   const problem = $derived(
     data.problems?.find((p: Problem) => p.id === problemId),
@@ -43,7 +44,12 @@
 
 {#snippet listSnippet()}
   {#if data.problems}
-    <ProblemList {sheetId} {problemId} problems={data.problems} />
+    <ProblemList
+      {sheetId}
+      {problemId}
+      {collectionId}
+      problems={data.problems}
+    />
   {/if}
 {/snippet}
 

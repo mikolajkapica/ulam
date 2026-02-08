@@ -1,6 +1,9 @@
 import { dbService } from "$lib/db";
 
 export async function load() {
-  const sheets = await dbService.getSheetsWithCounts();
-  return { sheets };
+  const [collections, sheets] = await Promise.all([
+    dbService.getCollectionsWithCounts(),
+    dbService.getStandaloneSheetsWithCounts(),
+  ]);
+  return { collections, sheets };
 }

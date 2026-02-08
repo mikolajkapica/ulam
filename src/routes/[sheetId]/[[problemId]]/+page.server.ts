@@ -1,6 +1,15 @@
 import { dbService } from "$lib/db";
+import { error } from "@sveltejs/kit";
 
 export async function load({ params }: { params: { sheetId: string } }) {
-  const problems = await dbService.getProblemsBySheetId(params.sheetId);
-  return { problems };
+  const [sheet, problems] = await Promise.all([
+    dbService.getSheetById(params.sheetId),
+    dbService.getProblemsBySheetId(params.sheetId),
+  ]);
+
+  if (!sheet) {
+    throw error(404, "Sheet not found");
+  }
+
+  return { sheet, problems };
 }

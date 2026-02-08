@@ -5,17 +5,21 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import type { Problem } from "$lib/db";
 
-  const { sheetId, problemId, problems } = $props<{
+  const { sheetId, problemId, collectionId, problems } = $props<{
     sheetId: string;
     problemId: string | undefined;
+    collectionId: string | null;
     problems: Problem[];
   }>();
+
+  // Navigate back to collection if sheet is in one, otherwise to home
+  const backHref = $derived(collectionId ? `/collection/${collectionId}` : "/");
 </script>
 
 <div class="flex flex-col h-full">
   <div class="p-2 border-b flex items-center gap-2">
     <a
-      href="/"
+      href={backHref}
       class={cn(
         buttonVariants({ variant: "ghost", size: "icon" }),
         "h-8 w-8 shrink-0",
