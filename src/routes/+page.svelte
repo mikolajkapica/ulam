@@ -2,7 +2,6 @@
   import DropZone from "$lib/components/DropZone.svelte";
   import SheetPreview from "$lib/components/SheetPreview.svelte";
   import { api } from "$lib/api";
-  import { Button } from "$lib/components/ui/button";
   import { invalidateAll } from "$app/navigation";
   import type { SheetWithCount } from "$lib/db";
 
@@ -96,46 +95,94 @@
     const target = e.target as HTMLInputElement;
     if (target.files && target.files.length > 0) {
       await upload(Array.from(target.files));
+      // Reset the input value so the same file can be selected again
+      target.value = "";
     }
   }
 </script>
 
 <DropZone onUpload={upload} class="h-screen">
-  <div class="max-w-xl mx-auto flex flex-col gap-4 mt-16">
-    {#each data.sheets as sheet (sheet.id)}
-      <a
-        href="/{sheet.id}"
-        class="group flex items-baseline justify-between gap-2"
-      >
-        <div class="flex items-baseline gap-2 flex-1 min-w-0">
-          <span class="group-hover:underline truncate">{sheet.name}</span>
-          <span class="text-xs text-muted-foreground shrink-0">
-            {sheet.problemCount}
-            {sheet.problemCount === 1 ? "problem" : "problems"}
-          </span>
-        </div>
-        <span class="text-xs text-gray-400 shrink-0">
-          {new Date(sheet.createdAt).toLocaleDateString()}
-        </span>
-      </a>
-    {/each}
+  <div class="max-w-2xl mx-auto px-4 mt-16">
+    <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {#each data.sheets as sheet (sheet.id)}
+        <a
+          href="/{sheet.id}"
+          class="group relative flex flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50"
+        >
+          <!-- Notebook spine -->
+          <div
+            class="absolute inset-y-0 left-0 w-1.5 bg-muted-foreground/20 group-hover:bg-muted-foreground/30 transition-colors"
+          ></div>
 
-    <div>
-      <Button
+          <!-- Ruled lines + content -->
+          <div
+            class="ruled-lines min-h-[280px] pl-5 pr-3.5 pt-4 pb-4 flex flex-col justify-between"
+          >
+            <span class="text-sm font-semibold leading-snug line-clamp-3">
+              {sheet.name}
+            </span>
+            <span class="text-xs text-muted-foreground mt-auto pt-2">
+              {new Date(sheet.createdAt).toLocaleDateString()}
+            </span>
+          </div>
+        </a>
+      {/each}
+
+      <!-- Upload card -->
+      <button
         onclick={() => fileInput?.click()}
         disabled={uploading}
-        class="w-full"
+        class="group flex flex-col items-center justify-center rounded-lg border border-dashed bg-card text-muted-foreground min-h-[280px] transition-colors hover:bg-accent/50 hover:text-foreground hover:border-solid disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
       >
-        {uploading ? "Uploading..." : "Upload new"}
-      </Button>
-      <input
-        bind:this={fileInput}
-        type="file"
-        class="hidden"
-        onchange={onFileChange}
-        accept=".pdf,image/*"
-      />
+        {#if uploading}
+          <svg
+            class="size-5 animate-spin"
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"
+            ></circle>
+            <path
+              class="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+            ></path>
+          </svg>
+          <span class="text-xs mt-2">Uploading...</span>
+        {:else}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="size-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M12 4.5v15m7.5-7.5h-15"
+            />
+          </svg>
+          <span class="text-xs mt-2">Upload new</span>
+        {/if}
+      </button>
     </div>
+
+    <input
+      bind:this={fileInput}
+      type="file"
+      class="hidden"
+      onchange={onFileChange}
+      accept=".pdf,image/*"
+    />
   </div>
 </DropZone>
 
@@ -147,3 +194,15 @@
   onConfirm={createSheet}
   onCancel={cancelPreview}
 />
+
+<style>
+  .ruled-lines {
+    background-image: repeating-linear-gradient(
+      transparent,
+      transparent 23px,
+      var(--border) 23px,
+      var(--border) 24px
+    );
+    background-position: 0 11px;
+  }
+</style>
