@@ -84,6 +84,24 @@ class DatabaseService {
       .where(eq(schema.problems.sheetId, sheetId))
       .orderBy(asc(schema.problems.createdAt));
   }
+
+  async updateSheetName(sheetId: string, newName: string) {
+    await this.getDb()
+      .update(schema.sheets)
+      .set({ name: newName })
+      .where(eq(schema.sheets.id, sheetId));
+  }
+
+  async deleteSheet(sheetId: string) {
+    // Delete all problems first
+    await this.getDb()
+      .delete(schema.problems)
+      .where(eq(schema.problems.sheetId, sheetId));
+    // Then delete the sheet
+    await this.getDb()
+      .delete(schema.sheets)
+      .where(eq(schema.sheets.id, sheetId));
+  }
 }
 
 export const dbService = new DatabaseService();

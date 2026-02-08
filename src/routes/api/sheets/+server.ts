@@ -2,7 +2,11 @@ import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import * as v from "valibot";
 import { dbService } from "$lib/db";
-import { CreateSheetSchema } from "./schema";
+import {
+  CreateSheetSchema,
+  UpdateSheetSchema,
+  DeleteSheetSchema,
+} from "./schema";
 
 export const GET: RequestHandler = async () => {
   try {
@@ -30,5 +34,43 @@ export const POST: RequestHandler = async ({ request }) => {
   } catch (error) {
     console.error("Create sheet error:", error);
     return json({ error: "Failed to create sheet" }, { status: 500 });
+  }
+};
+
+export const PUT: RequestHandler = async ({ request }) => {
+  try {
+    const body = await request.json();
+    const result = v.safeParse(UpdateSheetSchema, body);
+    if (!result.success) {
+      return json(
+        { error: "Invalid request data", details: result.issues },
+        { status: 400 },
+      );
+    }
+
+    await dbService.updateSheetName(result.output.id, result.output.name);
+    return json({ ok: true });
+  } catch (error) {
+    console.error("Update sheet error:", error);
+    return json({ error: "Failed to update sheet" }, { status: 500 });
+  }
+};
+
+export const DELETE: RequestHandler = async ({ request }) => {
+  try {
+    const body = await request.json();
+    const result = v.safeParse(DeleteSheetSchema, body);
+    if (!result.success) {
+      return json(
+        { error: "Invalid request data", details: result.issues },
+        { status: 400 },
+      );
+    }
+
+    await dbService.deleteSheet(result.output.id);
+    return json({ ok: true });
+  } catch (error) {
+    console.error("Delete sheet error:", error);
+    return json({ error: "Failed to delete sheet" }, { status: 500 });
   }
 };

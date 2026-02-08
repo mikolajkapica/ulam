@@ -5,7 +5,11 @@ import type {
   CreateProblemsRequest,
   UpdateProblemRequest,
 } from "../routes/api/problems/schema";
-import type { CreateSheetRequest } from "../routes/api/sheets/schema";
+import type {
+  CreateSheetRequest,
+  UpdateSheetRequest,
+  DeleteSheetRequest,
+} from "../routes/api/sheets/schema";
 
 export interface ExtractResponse {
   problems: { id: string; statement: string }[];
@@ -47,6 +51,22 @@ class ApiClient {
     });
   }
 
+  private async putJson<T>(url: string, body: unknown): Promise<T> {
+    return this.requestJson<T>(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  private async deleteJson<T>(url: string, body: unknown): Promise<T> {
+    return this.requestJson<T>(url, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
   private fileToBase64(file: File): Promise<string> {
     return new Promise((resolve) => {
       const reader = new FileReader();
@@ -76,6 +96,14 @@ class ApiClient {
 
   async createSheet(sheet: CreateSheetRequest): Promise<void> {
     await this.postJson("/api/sheets", sheet);
+  }
+
+  async updateSheet(sheet: UpdateSheetRequest): Promise<void> {
+    await this.putJson("/api/sheets", sheet);
+  }
+
+  async deleteSheet(sheet: DeleteSheetRequest): Promise<void> {
+    await this.deleteJson("/api/sheets", sheet);
   }
 
   async getProblemsBySheetId(sheetId: string): Promise<Problem[]> {
