@@ -385,7 +385,7 @@
                 <div
                   class="textbook-cover {isCustomColor
                     ? ''
-                    : `bg-gradient-to-br ${colors.bg}`}"
+                    : `bg-linear-to-br ${colors.bg}`}"
                   style={isCustomColor
                     ? `background: linear-gradient(to bottom right, ${colors.bg.split(",")[0]}, ${colors.bg.split(",")[1]})`
                     : ""}
@@ -482,7 +482,7 @@
 
               <!-- Ruled lines + content -->
               <div
-                class="ruled-lines min-h-[360px] pl-5 pr-3.5 pt-4 pb-4 flex flex-col justify-between"
+                class="ruled-lines min-h-90 pl-5 pr-3.5 pt-4 pb-4 flex flex-col justify-between"
               >
                 <span class="text-sm font-semibold leading-snug line-clamp-3">
                   {sheet.name}
@@ -527,7 +527,7 @@
         <button
           onclick={() => fileInput?.click()}
           disabled={uploading}
-          class="group flex flex-col items-center justify-center rounded-lg border border-dashed bg-card text-muted-foreground min-h-[360px] transition-colors hover:bg-accent/50 hover:text-foreground hover:border-solid disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+          class="group flex flex-col items-center justify-center rounded-lg border border-dashed bg-card text-muted-foreground min-h-90 transition-colors hover:bg-accent/50 hover:text-foreground hover:border-solid disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
         >
           {#if uploading}
             <svg

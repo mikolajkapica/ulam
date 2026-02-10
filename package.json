@@ -6,12 +6,11 @@
   "scripts": {
     "dev": "vite dev",
     "dev:wrangler": "wrangler dev",
-    "build": "vite build",
+    "build": "svelte-kit sync && vite build",
     "preview": "vite preview",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint . --ext .js,.ts,.svelte",
     "format": "prettier --write .",
-    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
