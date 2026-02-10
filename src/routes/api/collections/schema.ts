@@ -13,7 +13,8 @@ export type CreateCollectionRequest = v.InferOutput<
 
 export const UpdateCollectionSchema = v.object({
   id: v.string(),
-  name: v.string(),
+  name: v.optional(v.string()),
+  color: v.optional(v.string()),
 });
 
 export type UpdateCollectionRequest = v.InferOutput<

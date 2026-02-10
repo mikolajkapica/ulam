@@ -73,6 +73,13 @@ class DatabaseService {
       .where(eq(schema.collections.id, id));
   }
 
+  async updateCollectionColor(id: string, color: string) {
+    await this.getDb()
+      .update(schema.collections)
+      .set({ color })
+      .where(eq(schema.collections.id, id));
+  }
+
   async deleteCollection(id: string) {
     // Get all sheets in this collection
     const sheetsInCollection = await this.getDb()

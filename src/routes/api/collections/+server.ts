@@ -48,7 +48,13 @@ export const PUT: RequestHandler = async ({ request }) => {
       );
     }
 
-    await dbService.updateCollectionName(result.output.id, result.output.name);
+    const { id, name, color } = result.output;
+    if (name) {
+      await dbService.updateCollectionName(id, name);
+    }
+    if (color) {
+      await dbService.updateCollectionColor(id, color);
+    }
     return json({ ok: true });
   } catch (error) {
     console.error("Update collection error:", error);

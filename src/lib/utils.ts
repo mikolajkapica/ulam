@@ -61,22 +61,49 @@ export const TEXTBOOK_COLORS = [
     id: "violet",
   },
   {
-    bg: "from-stone-800 to-stone-900",
-    spine: "bg-stone-700",
-    accent: "text-stone-300",
-    line: "#78716c", // stone-600
-    id: "stone",
-  },
-  {
-    bg: "from-teal-900 to-teal-950",
-    spine: "bg-teal-800",
-    accent: "text-teal-200",
-    line: "#0d9488", // teal-600
-    id: "teal",
+    bg: "from-orange-900 to-orange-950",
+    spine: "bg-orange-800",
+    accent: "text-orange-200",
+    line: "#ea580c", // orange-600
+    id: "orange",
   },
 ];
 
+// Convert HSL to hex color
+function hslToHex(h: number, s: number, l: number): string {
+  l /= 100;
+  const a = (s * Math.min(l, 1 - l)) / 100;
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
 export function getTextbookColorById(colorId: string) {
+  // Handle custom hue colors stored as "custom:240" (hue value 0-360)
+  if (colorId.startsWith("custom:")) {
+    const hue = parseInt(colorId.substring(7));
+
+    // Generate colors with consistent saturation and lightness
+    const mainColor = hslToHex(hue, 70, 50); // Main color
+    const darkColor1 = hslToHex(hue, 75, 20); // Gradient start (darker)
+    const darkColor2 = hslToHex(hue, 80, 15); // Gradient end (darkest)
+    const spineColor = hslToHex(hue, 70, 25); // Spine color
+    const accentColor = hslToHex(hue, 60, 75); // Accent/text color (lighter)
+
+    return {
+      bg: `${darkColor1},${darkColor2}`, // Gradient colors as comma-separated
+      spine: spineColor,
+      accent: accentColor,
+      line: mainColor,
+      id: colorId,
+      isCustom: true, // Flag to indicate this is a custom color
+    };
+  }
   return TEXTBOOK_COLORS.find((c) => c.id === colorId) || TEXTBOOK_COLORS[0];
 }
 

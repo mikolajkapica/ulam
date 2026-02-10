@@ -6,11 +6,7 @@
     type SheetWithCount,
     type CollectionWithCounts,
   } from "$lib/api";
-  import {
-    TEXTBOOK_COLORS,
-    getTextbookColorById,
-    getTextbookColorByIndex,
-  } from "$lib/utils";
+  import { getTextbookColorById, getTextbookColorByIndex } from "$lib/utils";
   import { invalidateAll } from "$app/navigation";
   import * as ContextMenu from "$lib/components/ui/context-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -40,8 +36,10 @@
   let createCollectionDialogOpen = $state(false);
   let renameCollectionDialogOpen = $state(false);
   let deleteCollectionDialogOpen = $state(false);
+  let changeColorDialogOpen = $state(false);
   let selectedCollection = $state<CollectionWithCounts | null>(null);
   let newCollectionName = $state("");
+  let customHue = $state<number>(210); // Default to a nice blue hue
 
   // Move to collection state
   let moveToCollectionDialogOpen = $state(false);
@@ -54,6 +52,29 @@
       (c: CollectionWithCounts) => c.id === id,
     );
     return collection?.name ?? "Select a collection";
+  }
+
+  // Convert hue to hex color for preview
+  function hueToHex(hue: number): string {
+    const h = hue / 60;
+    const c = 1;
+    const x = 1 - Math.abs((h % 2) - 1);
+
+    let r = 0,
+      g = 0,
+      b = 0;
+    if (h >= 0 && h < 1) [r, g, b] = [c, x, 0];
+    else if (h >= 1 && h < 2) [r, g, b] = [x, c, 0];
+    else if (h >= 2 && h < 3) [r, g, b] = [0, c, x];
+    else if (h >= 3 && h < 4) [r, g, b] = [0, x, c];
+    else if (h >= 4 && h < 5) [r, g, b] = [x, 0, c];
+    else [r, g, b] = [c, 0, x];
+
+    const toHex = (n: number) =>
+      Math.round(n * 255)
+        .toString(16)
+        .padStart(2, "0");
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
   }
 
   async function upload(files: File[]) {
@@ -273,6 +294,39 @@
     }
   }
 
+  function openChangeColorDialog(collection: CollectionWithCounts) {
+    selectedCollection = collection;
+
+    // If the collection has a custom color, load the hue value
+    if (collection.color.startsWith("custom:")) {
+      customHue = parseInt(collection.color.substring(7)); // Extract hue value
+    } else {
+      // For old preset colors, start with a default hue
+      customHue = 210; // Default blue
+    }
+
+    changeColorDialogOpen = true;
+  }
+
+  async function changeCollectionColor() {
+    if (!selectedCollection) return;
+
+    // Always store as custom hue
+    const colorToUse = `custom:${customHue}`;
+
+    try {
+      await api.updateCollection({
+        id: selectedCollection.id,
+        color: colorToUse,
+      });
+      changeColorDialogOpen = false;
+      await invalidateAll();
+    } catch (error) {
+      console.error("Error changing collection color:", error);
+      alert("Failed to change collection color");
+    }
+  }
+
   function navigateToSheet(sheetId: string) {
     window.location.href = `/${sheetId}`;
   }
@@ -311,27 +365,48 @@
         >
           {#each data.collections as collection (collection.id)}
             {@const colors = getTextbookColorById(collection.color)}
+            {@const isCustomColor = colors.isCustom || false}
             <ContextMenu.Root>
               <ContextMenu.Trigger
                 class="textbook group cursor-pointer"
                 onclick={() => navigateToCollection(collection.id)}
               >
                 <!-- Textbook spine -->
-                <div class="textbook-spine {colors.spine}">
+                <div
+                  class="textbook-spine {isCustomColor ? '' : colors.spine}"
+                  style={isCustomColor
+                    ? `background-color: ${colors.spine}`
+                    : ""}
+                >
                   <span class="textbook-spine-text">{collection.name}</span>
                 </div>
 
                 <!-- Textbook cover -->
-                <div class="textbook-cover bg-gradient-to-br {colors.bg}">
+                <div
+                  class="textbook-cover {isCustomColor
+                    ? ''
+                    : `bg-gradient-to-br ${colors.bg}`}"
+                  style={isCustomColor
+                    ? `background: linear-gradient(to bottom right, ${colors.bg.split(",")[0]}, ${colors.bg.split(",")[1]})`
+                    : ""}
+                >
                   <!-- Embossed border -->
                   <div class="textbook-border"></div>
 
                   <!-- Title area -->
                   <div class="textbook-content">
-                    <h3 class="textbook-title {colors.accent}">
+                    <h3
+                      class="textbook-title {isCustomColor
+                        ? ''
+                        : colors.accent}"
+                      style={isCustomColor ? `color: ${colors.accent}` : ""}
+                    >
                       {collection.name}
                     </h3>
-                    <div class="textbook-meta {colors.accent}">
+                    <div
+                      class="textbook-meta {isCustomColor ? '' : colors.accent}"
+                      style={isCustomColor ? `color: ${colors.accent}` : ""}
+                    >
                       {collection.sheetCount} sheet{collection.sheetCount !== 1
                         ? "s"
                         : ""}
@@ -339,7 +414,12 @@
                   </div>
 
                   <!-- Decorative bottom stripe -->
-                  <div class="textbook-stripe {colors.spine}"></div>
+                  <div
+                    class="textbook-stripe {isCustomColor ? '' : colors.spine}"
+                    style={isCustomColor
+                      ? `background-color: ${colors.spine}`
+                      : ""}
+                  ></div>
                 </div>
 
                 <!-- Page edges -->
@@ -354,6 +434,14 @@
                   }}
                 >
                   Rename
+                </ContextMenu.Item>
+                <ContextMenu.Item
+                  onclick={() => openChangeColorDialog(collection)}
+                  onkeydown={(e) => {
+                    if (e.key === "Enter") openChangeColorDialog(collection);
+                  }}
+                >
+                  Change color
                 </ContextMenu.Item>
                 <ContextMenu.Item
                   onclick={() => openDeleteCollectionDialog(collection)}
@@ -569,6 +657,67 @@
         Cancel
       </Button>
       <Button variant="destructive" onclick={deleteCollection}>Delete</Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<!-- Change Collection Color Dialog -->
+<Dialog.Root bind:open={changeColorDialogOpen}>
+  <Dialog.Content>
+    <Dialog.Header>
+      <Dialog.Title>Change Collection Color</Dialog.Title>
+      <Dialog.Description>
+        Select a new color for "{selectedCollection?.name}".
+      </Dialog.Description>
+    </Dialog.Header>
+    <div class="space-y-4">
+      <!-- Hue Slider -->
+      <div class="space-y-3">
+        <label for="customHue" class="text-sm font-medium">
+          Choose Collection Color
+        </label>
+
+        <div class="space-y-3">
+          <div class="relative">
+            <input
+              id="customHue"
+              type="range"
+              min="0"
+              max="360"
+              bind:value={customHue}
+              class="hue-slider w-full h-10 rounded-lg appearance-none cursor-pointer"
+              style="background: linear-gradient(to right, 
+                #ff0000 0%, 
+                #ffff00 16.67%, 
+                #00ff00 33.33%, 
+                #00ffff 50%, 
+                #0000ff 66.67%, 
+                #ff00ff 83.33%, 
+                #ff0000 100%); --thumb-color: {hueToHex(customHue)}"
+            />
+          </div>
+
+          <!-- Color Information -->
+          <div class="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+            <div
+              class="w-12 h-12 rounded-lg border-2 border-border shadow-sm"
+              style="background-color: {hueToHex(customHue)}"
+            ></div>
+            <div class="flex-1">
+              <p class="text-sm font-medium">Hue: {customHue}°</p>
+              <p class="text-xs text-muted-foreground">
+                This color will be applied to "{selectedCollection?.name}"
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <Dialog.Footer>
+      <Button variant="outline" onclick={() => (changeColorDialogOpen = false)}>
+        Cancel
+      </Button>
+      <Button onclick={changeCollectionColor}>Change Color</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
@@ -818,5 +967,100 @@
       #292524 1px,
       #292524 2px
     );
+  }
+
+  /* Custom hue slider styling */
+  .hue-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--thumb-color, #3b82f6);
+    border: 3px solid white;
+    cursor: pointer;
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.4),
+      0 0 0 1px rgba(0, 0, 0, 0.1);
+    transition: transform 0.1s ease;
+  }
+
+  .hue-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  .hue-slider::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--thumb-color, #3b82f6);
+    border: 3px solid white;
+    cursor: pointer;
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.4),
+      0 0 0 1px rgba(0, 0, 0, 0.1);
+    transition: transform 0.1s ease;
+  }
+
+  .hue-slider::-moz-range-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  .hue-slider::-webkit-slider-runnable-track {
+    height: 40px;
+    border-radius: 8px;
+    border: 2px solid rgba(0, 0, 0, 0.1);
+  }
+
+  .hue-slider::-moz-range-track {
+    height: 40px;
+    border-radius: 8px;
+    border: 2px solid rgba(0, 0, 0, 0.1);
+  }
+
+  .hue-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--thumb-color);
+    border: 3px solid white;
+    cursor: pointer;
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.4),
+      0 0 0 1px rgba(0, 0, 0, 0.1);
+    transition: transform 0.1s ease;
+  }
+
+  .hue-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  .hue-slider::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--thumb-color);
+    border: 3px solid white;
+    cursor: pointer;
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.4),
+      0 0 0 1px rgba(0, 0, 0, 0.1);
+    transition: transform 0.1s ease;
+  }
+
+  .hue-slider::-moz-range-thumb:hover {
+    transform: scale(1.15);
+  }
+
+  .hue-slider::-webkit-slider-runnable-track {
+    height: 40px;
+    border-radius: 8px;
+    border: 2px solid rgba(0, 0, 0, 0.1);
+  }
+
+  .hue-slider::-moz-range-track {
+    height: 40px;
+    border-radius: 8px;
+    border: 2px solid rgba(0, 0, 0, 0.1);
   }
 </style>
