@@ -920,6 +920,7 @@
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 4;
+    line-clamp: 4;
     -webkit-box-orient: vertical;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   }

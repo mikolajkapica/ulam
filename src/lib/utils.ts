@@ -83,7 +83,16 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
-export function getTextbookColorById(colorId: string) {
+export type TextbookColor = {
+  bg: string;
+  spine: string;
+  accent: string;
+  line: string;
+  id: string;
+  isCustom?: boolean;
+};
+
+export function getTextbookColorById(colorId: string): TextbookColor {
   // Handle custom hue colors stored as "custom:240" (hue value 0-360)
   if (colorId.startsWith("custom:")) {
     const hue = parseInt(colorId.substring(7));
