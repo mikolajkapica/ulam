@@ -64,8 +64,3 @@ bun x shadcn-svelte@latest add <component-name> -y
 - **AI**: OpenAI & Google Gemini APIs with structured LLM calls
 - **Math**: KaTeX for rendering, marked for Markdown
 - **Deployment**: Cloudflare Pages with SvelteKit adapter
-- **Git**: Husky pre-commit hooks run format/lint
-
-## Available Tools
-
-- **Chrome DevTools**: Use `chrome-devtools` MCP server for browser automation, performance analysis, and debugging. Includes tools like `take_screenshot`, `performance_analyze_insight`, `navigate_page`, `click`, `fill`, and more.
