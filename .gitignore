@@ -26,3 +26,6 @@ vite.config.ts.timestamp-*
 # Development logs
 server.log
 *.log
+
+# Localflare generated files
+.localflare/
