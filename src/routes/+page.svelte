@@ -6,13 +6,13 @@
     type SheetWithCount,
     type CollectionWithCounts,
   } from "$lib/api";
-  import { getTextbookColorById, getTextbookColorByIndex } from "$lib/utils";
+  import { getTextbookColorById, TEXTBOOK_COLORS } from "$lib/utils";
   import { invalidateAll } from "$app/navigation";
   import * as ContextMenu from "$lib/components/ui/context-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { Plus, BookOpen, FileText, FolderInput } from "@lucide/svelte";
+  import { Plus, BookOpen, FileText } from "@lucide/svelte";
   import * as Select from "$lib/components/ui/select/index.js";
 
   const { data } = $props<{
@@ -686,13 +686,13 @@
               max="360"
               bind:value={customHue}
               class="hue-slider w-full h-10 rounded-lg appearance-none cursor-pointer"
-              style="background: linear-gradient(to right, 
-                #ff0000 0%, 
-                #ffff00 16.67%, 
-                #00ff00 33.33%, 
-                #00ffff 50%, 
-                #0000ff 66.67%, 
-                #ff00ff 83.33%, 
+              style="background: linear-gradient(to right,
+                #ff0000 0%,
+                #ffff00 16.67%,
+                #00ff00 33.33%,
+                #00ffff 50%,
+                #0000ff 66.67%,
+                #ff00ff 83.33%,
                 #ff0000 100%); --thumb-color: {hueToHex(customHue)}"
             />
           </div>
