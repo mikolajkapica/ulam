@@ -100,15 +100,17 @@ export const getSheetsByCollectionId = query(
 );
 
 export const getSheetBySlug = query(
-  v.object({ collectionSlug: v.nullable(v.string()), sheetSlug: v.string() }),
-  async ({ collectionSlug, sheetSlug }) => {
+  v.object({ collectionId: v.nullable(v.string()), sheetSlug: v.string() }),
+  async ({ collectionId, sheetSlug }) => {
     const db = getDb();
     const results = await db
       .select()
       .from(schema.sheets)
       .where(
         and(
-          eq(schema.sheets.collectionId, collectionSlug),
+          collectionId === null
+            ? isNull(schema.sheets.collectionId)
+            : eq(schema.sheets.collectionId, collectionId),
           eq(schema.sheets.slug, sheetSlug),
         ),
       );

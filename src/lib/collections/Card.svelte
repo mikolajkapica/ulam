@@ -18,7 +18,7 @@
 <ContextMenu.Root>
   <ContextMenu.Trigger
     class="group relative cursor-pointer w-full h-70 perspective-midrange hover:[&_.textbook-body]:-rotate-y-6 hover:[&_.textbook-body]:shadow-[8px_8px_20px_rgba(0,0,0,0.3)] block"
-    onclick={() => (window.location.href = `/${collection.slug}`)}
+    onclick={() => (window.location.href = `/c-${collection.slug}`)}
   >
     <div
       class="textbook-body absolute inset-0 origin-left transition-all duration-300 ease-out transform-3d shadow-[4px_4px_12px_rgba(0,0,0,0.2)]"

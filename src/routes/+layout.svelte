@@ -5,11 +5,7 @@
   import { marked } from "marked";
   import markedKatex from "marked-katex-extension";
 
-  marked.use(
-    markedKatex({
-      throwOnError: false,
-    }),
-  );
+  marked.use(markedKatex());
 
   const { children } = $props();
 </script>

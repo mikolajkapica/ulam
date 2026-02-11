@@ -8,24 +8,29 @@
   const { problemId, problems, collectionSlug, sheetSlug } = $props<{
     problemId: string | undefined;
     problems: Problem[];
-    collectionSlug: string;
+    collectionSlug: string | undefined;
     sheetSlug: string;
   }>();
 
-  const backHref = $derived(`/${collectionSlug}`);
+  const href = (id: string) => {
+    if (collectionSlug) {
+      return `/${collectionSlug}/${sheetSlug}/${id}`;
+    }
+    return `/${sheetSlug}/${id}`;
+  };
 </script>
 
 <div class="flex flex-col h-full">
   <div class="p-2 border-b flex items-center gap-2">
-    <a
-      href={backHref}
+    <button
+      onclick={() => history.back()}
       class={cn(
         buttonVariants({ variant: "ghost", size: "icon" }),
         "h-8 w-8 shrink-0",
       )}
     >
       <ChevronLeft class="h-4 w-4" />
-    </a>
+    </button>
     <h2 class="font-semibold text-sm truncate">Problems</h2>
   </div>
 
@@ -33,7 +38,7 @@
     <div class="divide-y">
       {#each problems as p (p.id)}
         <a
-          href="/{collectionSlug}/{sheetSlug}/{p.id}"
+          href={href(p.id)}
           class={cn(
             "block w-full text-left p-4 hover:bg-accent/50",
             problemId === p.id && "bg-accent",

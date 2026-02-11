@@ -19,7 +19,9 @@
 </script>
 
 <a
-  href={collectionSlug ? `/${collectionSlug}/${sheet.slug}` : `/${sheet.slug}`}
+  href={collectionSlug
+    ? `/c-${collectionSlug}/s-${sheet.slug}`
+    : `/s-${sheet.slug}`}
 >
   <ContextMenu.Root>
     <ContextMenu.Trigger

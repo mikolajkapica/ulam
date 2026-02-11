@@ -6,7 +6,9 @@
   import { ChevronLeft } from "@lucide/svelte";
   import { textBookColors } from "@/collections/utils";
 
-  const collectionSlug = page.params.collectionSlug!;
+  const { collectionSlug } = $props<{
+    collectionSlug: string;
+  }>();
 
   const collections = await getCollections();
   const collection = collections.find((c) => c.slug === collectionSlug)!;

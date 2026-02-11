@@ -4,35 +4,33 @@
   import { Button } from "$lib/components/ui/button";
   import ProblemList from "$lib/problems/List.svelte";
   import ProblemDetail from "$lib/problems/Detail.svelte";
-  import { page } from "$app/state";
   import type { Problem } from "$lib/server/db/schema";
   import { List } from "@lucide/svelte";
   import { createMediaQuery } from "$lib/utils/media";
-  import { getProblemsForSheet } from "$lib/problems/api.remote";
-  import { getSheetBySlug } from "$lib/sheets/api.remote";
+  import { getCollectionBySlug } from "@/collections/api.remote";
+  import { getSheetBySlug } from "@/sheets/api.remote";
+  import { getProblemsForSheet } from "@/problems/api.remote";
 
-  const collectionSlug = page.params.collectionSlug;
-  const sheetSlug = page.params.sheetSlug!;
-  const problemId = page.params.problemId;
+  const { collectionSlug, sheetSlug, problemId } = $props<{
+    collectionSlug: string | undefined;
+    sheetSlug: string;
+    problemId: string | undefined;
+  }>();
 
+  const collection = await getCollectionBySlug(collectionSlug);
   const sheet = await getSheetBySlug({
-    collectionSlug: collectionSlug ?? null,
+    collectionId: collection.id,
     sheetSlug: sheetSlug,
   });
-
   const problems = sheet ? await getProblemsForSheet(sheet.id) : [];
+
   const problem = problems?.find((p: Problem) => p.id === problemId);
 
   let isDrawerOpen = $state(false);
-  let isDesktop = $state(true);
 
-  $effect(() => {
-    const desktopQuery = createMediaQuery("(min-width: 768px)");
-    const unsubscribe = desktopQuery.subscribe((matches) => {
-      isDesktop = matches;
-    });
-    return unsubscribe;
-  });
+  const desktopQuery = createMediaQuery("(min-width: 768px)");
+  let isDesktop = $state(desktopQuery.matches);
+  $effect(() => desktopQuery.subscribe((matches) => (isDesktop = matches)));
 </script>
 
 {#snippet desktop()}
