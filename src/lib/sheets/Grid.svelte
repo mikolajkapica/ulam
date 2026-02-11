@@ -11,7 +11,6 @@
     solveProblem as solveProblemCommand,
   } from "./api.remote";
   import { createProblems } from "../problems/api.remote";
-  import { invalidateAll } from "$app/navigation";
 
   type ExtractResponse = Awaited<ReturnType<typeof extractProblems>>;
   type SheetWithCount = Sheet & { problemCount: number };
@@ -220,10 +219,6 @@
           const collection = this.config.collections.find((c) => c.id === id);
           return collection?.name ?? "Select a collection";
         },
-        navigateToSheet: async (sheetId: string) => {
-          await invalidateAll();
-          window.location.href = `/${sheetId}`;
-        },
       };
     }
   }
@@ -268,7 +263,6 @@
         {showRemoveFromCollection}
         {minHeightClass}
         isProcessing={true}
-        onNavigate={() => {}}
         onRename={() => {}}
         onMoveToCollection={() => {}}
         onRemoveFromCollection={() => {}}
@@ -281,7 +275,6 @@
         showMoveToCollection={collections.length > 0}
         {showRemoveFromCollection}
         {minHeightClass}
-        onNavigate={(sheet) => actions.utils.navigateToSheet(sheet)}
         onRename={(sheet) => actions.openRenameDialog(sheet)}
         onMoveToCollection={(sheet) =>
           actions.openMoveToCollectionDialog(sheet)}
