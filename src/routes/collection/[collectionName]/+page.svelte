@@ -1,7 +1,7 @@
 <script lang="ts">
   import SheetsGrid from "$lib/components/sections/SheetsGrid.svelte";
   import SheetsHeader from "$lib/components/sections/SheetsHeader.svelte";
-  import type { Collection } from "$lib/db";
+  import type { Collection } from "$lib/db/schema";
   import { getSheetsInCollection } from "$lib/remote/sheets.remote";
   import { getCollections } from "$lib/remote/collections.remote";
 

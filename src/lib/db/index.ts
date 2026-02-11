@@ -10,13 +10,8 @@ import type {
   NewCollection,
 } from "./schema";
 
-export type { Sheet, Problem, Collection };
-
+export type CollectionWithCounts = Collection & { sheetCount: number; problemCount: number };
 export type SheetWithCount = Sheet & { problemCount: number };
-export type CollectionWithCounts = Collection & {
-  sheetCount: number;
-  problemCount: number;
-};
 
 class DatabaseService {
   private db: ReturnType<typeof drizzle<typeof schema>> | null = null;

@@ -2,11 +2,22 @@
   import SheetCard from "$lib/components/SheetCard.svelte";
   import UploadCard from "$lib/components/UploadCard.svelte";
   import SheetDialogs from "$lib/components/dialogs/SheetDialogs.svelte";
+  import type { Sheet, Collection } from "@/db/schema";
   import {
-    SheetActions,
-    type SheetState,
-  } from "$lib/composables/sheets.actions";
-  import { type SheetWithCount, type CollectionWithCounts } from "$lib/db";
+    createSheet as createSheetCommand,
+    updateSheet as updateSheetCommand,
+    deleteSheet as deleteSheetCommand,
+  } from "$lib/remote/sheets.remote";
+  import { extractProblems } from "$lib/remote/extract.remote";
+  import { solveProblem as solveProblemCommand } from "$lib/remote/solve.remote";
+  import { createProblems } from "$lib/remote/problems.remote";
+
+  type ExtractResponse = Awaited<ReturnType<typeof extractProblems>>;
+  type SheetWithCount = Sheet & { problemCount: number };
+  type CollectionWithCounts = Collection & {
+    sheetCount: number;
+    problemCount: number;
+  };
 
   const {
     sheets,
@@ -19,8 +30,8 @@
     processingSheets = [],
     onDrop,
   } = $props<{
-    sheets: SheetWithCount[];
-    collections: CollectionWithCounts[];
+    sheets: (Sheet & { problemCount: number })[];
+    collections: (Collection & { sheetCount: number; problemCount: number })[];
     collectionId?: string | null;
     showRemoveFromCollection?: boolean;
     uploadLabel?: string;
@@ -29,6 +40,191 @@
     processingSheets?: Array<{ id: string; name: string }>;
     onDrop?: (upload: (files: File[]) => Promise<void>) => void;
   }>();
+
+  interface SheetState {
+    uploading: boolean;
+    renameDialogOpen: boolean;
+    deleteDialogOpen: boolean;
+    moveToCollectionDialogOpen: boolean;
+    selectedSheet: SheetWithCount | null;
+    newSheetName: string;
+    selectedCollectionIdForMove: string | undefined;
+    fileInput: HTMLInputElement | undefined;
+  }
+
+  interface SheetConfig {
+    collections: CollectionWithCounts[];
+    collectionId: string | null;
+  }
+
+  class SheetActions {
+    state: SheetState;
+    config: SheetConfig;
+
+    constructor(state: SheetState, config: SheetConfig) {
+      this.state = state;
+      this.config = config;
+    }
+
+    async upload(files: File[]): Promise<void> {
+      this.state.uploading = true;
+
+      try {
+        const extractions: ExtractResponse[] = await Promise.all(
+          files.map((file) => this.extractFromFile(file)),
+        );
+        const problems = extractions.flatMap((e) => e.problems);
+        const sheetName = files[0].name.replace(/\.[^/.]+$/, "");
+        const sheetId = crypto.randomUUID();
+
+        await createSheetCommand({
+          id: sheetId,
+          name: sheetName,
+          collectionId: this.config.collectionId,
+          createdAt: Date.now(),
+        });
+
+        await createProblems(
+          problems.map((p) => ({
+            id: p.id,
+            sheetId,
+            statement: p.statement,
+          })),
+        );
+
+        void Promise.all(
+          problems.map(async (p) => {
+            await solveProblemCommand({
+              problemId: p.id,
+              statement: p.statement,
+            });
+          }),
+        );
+
+        const input = this.state.fileInput;
+        if (input) input.value = "";
+      } catch (error) {
+        console.error("Error extracting problems:", error);
+        alert("Failed to extract problems from file");
+      } finally {
+        this.state.uploading = false;
+      }
+    }
+
+    private async extractFromFile(file: File): Promise<ExtractResponse> {
+      const text = await file.text();
+      return extractProblems({
+        fileData: text,
+        mimeType: file.type,
+        fileName: file.name,
+      });
+    }
+
+    async onFileChange(e: Event): Promise<void> {
+      const target = e.target as HTMLInputElement;
+      if (target.files && target.files.length > 0) {
+        await this.upload(Array.from(target.files));
+      }
+    }
+
+    openRenameDialog(sheet: SheetWithCount): void {
+      this.state.selectedSheet = sheet;
+      this.state.newSheetName = sheet.name;
+      this.state.renameDialogOpen = true;
+    }
+
+    openDeleteDialog(sheet: SheetWithCount): void {
+      this.state.selectedSheet = sheet;
+      this.state.deleteDialogOpen = true;
+    }
+
+    openMoveToCollectionDialog(sheet: SheetWithCount): void {
+      this.state.selectedSheet = sheet;
+      this.state.selectedCollectionIdForMove = undefined;
+      this.state.moveToCollectionDialogOpen = true;
+    }
+
+    async renameSheet(): Promise<void> {
+      if (!this.state.selectedSheet) return;
+
+      try {
+        await updateSheetCommand({
+          id: this.state.selectedSheet.id,
+          name: this.state.newSheetName,
+          prevCollectionId: this.config.collectionId,
+        });
+        this.state.renameDialogOpen = false;
+      } catch (error) {
+        console.error("Error renaming sheet:", error);
+        alert("Failed to rename sheet");
+        throw error;
+      }
+    }
+
+    async deleteSheet(): Promise<void> {
+      if (!this.state.selectedSheet) return;
+
+      try {
+        await deleteSheetCommand({
+          id: this.state.selectedSheet.id,
+          collectionId: this.config.collectionId,
+        });
+        this.state.deleteDialogOpen = false;
+      } catch (error) {
+        console.error("Error deleting sheet:", error);
+        alert("Failed to delete sheet");
+        throw error;
+      }
+    }
+
+    async removeFromCollection(): Promise<void> {
+      if (!this.state.selectedSheet) return;
+
+      try {
+        await updateSheetCommand({
+          id: this.state.selectedSheet.id,
+          collectionId: null,
+          prevCollectionId: this.config.collectionId,
+        });
+        this.state.deleteDialogOpen = false;
+      } catch (error) {
+        console.error("Error removing sheet from collection:", error);
+        alert("Failed to remove sheet from collection");
+        throw error;
+      }
+    }
+
+    async moveSheetToCollection(): Promise<void> {
+      if (!this.state.selectedSheet || !this.state.selectedCollectionIdForMove)
+        return;
+
+      try {
+        await updateSheetCommand({
+          id: this.state.selectedSheet.id,
+          collectionId: this.state.selectedCollectionIdForMove,
+          prevCollectionId: this.config.collectionId,
+        });
+        this.state.moveToCollectionDialogOpen = false;
+      } catch (error) {
+        console.error("Error moving sheet to collection:", error);
+        alert("Failed to move sheet to collection");
+        throw error;
+      }
+    }
+
+    get utils() {
+      return {
+        getCollectionName: (id: string | undefined) => {
+          if (!id) return "Select a collection";
+          const collection = this.config.collections.find((c) => c.id === id);
+          return collection?.name ?? "Select a collection";
+        },
+        navigateToSheet: (sheetId: string) => {
+          window.location.href = `/${sheetId}`;
+        },
+      };
+    }
+  }
 
   let fileInput: HTMLInputElement | undefined;
 

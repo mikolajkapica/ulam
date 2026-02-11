@@ -3,7 +3,7 @@
   import * as Select from "$lib/components/ui/select/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import type { SheetWithCount, CollectionWithCounts } from "$lib/api";
+  import type { Sheet, Collection } from "@/db/schema";
 
   let {
     renameDialogOpen = $bindable(false),
@@ -21,10 +21,10 @@
     renameDialogOpen?: boolean;
     deleteDialogOpen?: boolean;
     moveToCollectionDialogOpen?: boolean;
-    selectedSheet: SheetWithCount | null;
+    selectedSheet: (Sheet & { problemCount: number }) | null;
     newSheetName?: string;
     selectedCollectionIdForMove?: string | undefined;
-    collections?: CollectionWithCounts[];
+    collections?: (Collection & { sheetCount: number; problemCount: number })[];
     onRename: () => void;
     onDelete: () => void;
     onMoveToCollection: () => void;

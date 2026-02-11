@@ -3,7 +3,8 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import HueSlider from "$lib/components/HueSlider.svelte";
-  import type { CollectionWithCounts } from "$lib/api";
+  import { hueToHex } from "@/utils";
+  import type { Collection } from "@/db/schema";
 
   let {
     createDialogOpen = $bindable(false),
@@ -17,20 +18,20 @@
     onRename,
     onDelete,
     onChangeColor,
-    hueToHex,
   }: {
     createDialogOpen?: boolean;
     renameDialogOpen?: boolean;
     deleteDialogOpen?: boolean;
     changeColorDialogOpen?: boolean;
-    selectedCollection: CollectionWithCounts | null;
+    selectedCollection:
+      | (Collection & { sheetCount: number; problemCount: number })
+      | null;
     newCollectionName?: string;
     customHue?: number;
     onCreate: () => void;
     onRename: () => void;
     onDelete: () => void;
     onChangeColor: () => void;
-    hueToHex: (hue: number) => string;
   } = $props();
 </script>
 

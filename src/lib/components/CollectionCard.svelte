@@ -1,7 +1,36 @@
 <script lang="ts">
   import * as ContextMenu from "$lib/components/ui/context-menu/index.js";
-  import { getTextbookColorById } from "$lib/utils/colors";
-  import type { CollectionWithCounts } from "@/db";
+  import type { Collection } from "@/db/schema";
+  import { hslColors } from "@/utils";
+
+  type TextbookColor = {
+    bgFrom: string;
+    bgTo: string;
+    spine: string;
+    accent: string;
+    line: string;
+    id: string;
+  };
+
+  const TEXTBOOK_COLORS: readonly TextbookColor[] = [
+    { ...hslColors(346), id: "rose", line: "#be185d" },
+    { ...hslColors(160), id: "emerald", line: "#059669" },
+    { ...hslColors(239), id: "indigo", line: "#4f46e5" },
+    { ...hslColors(38), id: "amber", line: "#d97706" },
+    { ...hslColors(199), id: "sky", line: "#0284c7" },
+    { ...hslColors(263), id: "violet", line: "#7c3aed" },
+    { ...hslColors(25), id: "orange", line: "#ea580c" },
+  ];
+
+  function getTextbookColorById(colorId: string): TextbookColor {
+    if (colorId.startsWith("custom:")) {
+      const hue = parseInt(colorId.substring(7));
+      return { ...hslColors(hue), id: colorId };
+    }
+    return TEXTBOOK_COLORS.find((c) => c.id === colorId) || TEXTBOOK_COLORS[0];
+  }
+
+  type CollectionWithCounts = Collection & { sheetCount: number; problemCount: number };
 
   const {
     collection,
@@ -10,7 +39,7 @@
     onChangeColor = () => {},
     onDelete = () => {},
   } = $props<{
-    collection: CollectionWithCounts;
+    collection: Collection & { sheetCount: number };
     onNavigate?: (collectionName: string) => void;
     onRename?: (collection: CollectionWithCounts) => void;
     onChangeColor?: (collection: CollectionWithCounts) => void;
