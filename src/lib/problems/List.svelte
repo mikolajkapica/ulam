@@ -12,12 +12,12 @@
     sheetSlug: string;
   }>();
 
-  const href = (id: string) => {
+  const href = $derived((id: string) => {
     if (collectionSlug) {
       return `/${collectionSlug}/${sheetSlug}/${id}`;
     }
     return `/${sheetSlug}/${id}`;
-  };
+  });
 </script>
 
 <div class="flex flex-col h-full">

@@ -17,14 +17,15 @@
     problemId: string | undefined;
   }>();
 
-  const collection = await getCollectionBySlug(collectionSlug);
-  const sheet = await getSheetBySlug({
-    collectionId: collection.id,
-    sheetSlug: sheetSlug,
-  });
-  const problems = sheet ? await getProblemsForSheet(sheet.id) : [];
-
-  const problem = problems?.find((p: Problem) => p.id === problemId);
+  const collection = $derived(await getCollectionBySlug(collectionSlug));
+  const sheet = $derived(
+    await getSheetBySlug({
+      collectionId: collection.id,
+      sheetSlug: sheetSlug,
+    }),
+  );
+  const problems = $derived(sheet ? await getProblemsForSheet(sheet.id) : []);
+  const problem = $derived(problems?.find((p: Problem) => p.id === problemId));
 
   let isDrawerOpen = $state(false);
 

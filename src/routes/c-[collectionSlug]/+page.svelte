@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import CollectionView from "@/collections/CollectionView.svelte";
+  import CollectionView from "@/views/CollectionView.svelte";
 
   const collectionSlug = page.params.collectionSlug!;
 </script>

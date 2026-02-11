@@ -1,93 +1,47 @@
 <script lang="ts">
-  import CollectionsSection from "$lib/collections/Section.svelte";
+  import CollectionsGrid from "$lib/collections/Section.svelte";
   import DropZone from "$lib/components/DropZone.svelte";
   import SheetsGrid from "$lib/sheets/Grid.svelte";
   import { BookOpen, FileText, Plus } from "@lucide/svelte";
   import { createSheet, getStandaloneSheets } from "$lib/sheets/api.remote";
   import { getCollections } from "$lib/collections/api.remote";
-  import { createProblems } from "$lib/problems/api.remote";
   import { Button } from "@/components/ui/button";
-  import { extractProblems, solveProblem } from "@/solver/api.remote";
+  import { handleUpload } from "@/sheets/upload";
+  import CreateCollection from "@/collections/dialogs/CreateCollection.svelte";
 
-  const dataPromise = Promise.all([getStandaloneSheets(), getCollections()]);
+  const sheets = await getStandaloneSheets();
+  const collections = await getCollections();
 
-  // TODO we should just send a command to the backend
-  // and it should just handle extraction, sheet creation and problem creation
-  // problem creation should happen progressively meaning sheet should have
-  // ready and processing/pending problems
-  async function handleUpload(files: File[]): Promise<void> {
-    try {
-      const extractions = await Promise.all(
-        files.map(async (file) => {
-          const text = await file.text();
-          return extractProblems({
-            fileData: text,
-            mimeType: file.type,
-            fileName: file.name,
-          });
-        }),
-      );
-      const problems = extractions.flatMap((e) => e.problems);
-      const sheetName = files[0].name.replace(/\.[^/.]+$/, "");
-      const sheetId = crypto.randomUUID();
-
-      await createSheet({
-        id: sheetId,
-        name: sheetName,
-        collectionId: null,
-        createdAt: Date.now(),
-      });
-
-      await createProblems(
-        problems.map((p) => ({
-          id: p.id,
-          sheetId,
-          statement: p.statement,
-        })),
-      );
-
-      void Promise.all(
-        problems.map(async (p) => {
-          await solveProblem({
-            problemId: p.id,
-            statement: p.statement,
-          });
-        }),
-      );
-    } catch (error) {
-      console.error("Error extracting problems:", error);
-      alert("Failed to extract problems from file");
-    }
-  }
+  let createCollectionDialog: any;
 </script>
 
-{#await dataPromise then [sheets, collections]}
-  <DropZone onUpload={handleUpload} class="relative min-h-screen">
-    <div class="mx-auto px-4 pt-12 pb-16 max-w-7xl">
-      <div class="flex items-center justify-between mb-6">
-        <div class="flex items-center gap-3">
-          <BookOpen class="w-5 h-5 text-muted-foreground" />
-          <h2 class="text-lg font-semibold tracking-tight">Collections</h2>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onclick={() =>
-            // actions.openCreateDialog()
-            null}
-          class="gap-2"
-        >
-          <Plus class="w-4 h-4" />
-          New collection
-        </Button>
+<DropZone onUpload={handleUpload} class="relative min-h-screen">
+  <div class="mx-auto px-4 pt-12 pb-16 max-w-7xl">
+    <!-- Collections -->
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-3">
+        <BookOpen class="w-5 h-5 text-muted-foreground" />
+        <h2 class="text-lg font-semibold tracking-tight">Collections</h2>
       </div>
-
-      <CollectionsSection {collections} />
-      <div class="flex items-center gap-3 mb-6">
-        <FileText class="w-5 h-5 text-muted-foreground" />
-        <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
-      </div>
-      <SheetsGrid {sheets} {collections} collectionSlug={null} />
+      <Button
+        variant="ghost"
+        size="sm"
+        onclick={() => createCollectionDialog?.open()}
+        class="gap-2"
+      >
+        <Plus class="w-4 h-4" />
+        New collection
+      </Button>
     </div>
-  </DropZone>
-{/await}
+    <CollectionsGrid {collections} />
+
+    <!-- Sheets -->
+    <div class="flex items-center gap-3 mb-6">
+      <FileText class="w-5 h-5 text-muted-foreground" />
+      <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
+    </div>
+    <SheetsGrid {sheets} {collections} collectionSlug={null} />
+  </div>
+</DropZone>
+
+<CreateCollection bind:this={createCollectionDialog} />

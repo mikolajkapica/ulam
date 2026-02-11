@@ -1,17 +1,15 @@
 <script lang="ts">
-  import Card from "./Card.svelte";
-  import { createCollection } from "./api.remote";
-  import type { Collection } from "$lib/server/db/schema";
   import * as Dialog from "@/components/ui/dialog";
   import { Input } from "@/components/ui/input";
   import { Button } from "@/components/ui/button";
-
-  const { collections } = $props<{
-    collections: Collection[];
-  }>();
+  import { createCollection } from "$lib/collections/api.remote";
 
   let createDialogOpen = $state(false);
   let newCollectionName = $state("");
+
+  export function open(): void {
+    createDialogOpen = true;
+  }
 
   async function onCreate(): Promise<void> {
     try {
@@ -28,14 +26,6 @@
     }
   }
 </script>
-
-<div
-  class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
->
-  {#each collections as collection (collection.id)}
-    <Card {collection} />
-  {/each}
-</div>
 
 <Dialog.Root bind:open={createDialogOpen}>
   <Dialog.Content>
