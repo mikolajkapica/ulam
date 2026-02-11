@@ -5,9 +5,9 @@ import { dev } from "$app/environment";
 // For development: create a mock D1 database that returns empty results
 function initializeMockDatabase() {
   const mockD1Database: D1Database = {
-    prepare: (sql: string) => {
+    prepare: (_sql: string) => {
       return {
-        bind: (...params: any[]) => ({
+        bind: (..._params: unknown[]) => ({
           first: async () => null,
           all: async () => [],
           run: async () => ({ success: true }),
@@ -15,7 +15,7 @@ function initializeMockDatabase() {
         first: async () => null,
         all: async () => [],
         run: async () => ({ success: true }),
-      } as any;
+      } as unknown as D1PreparedStatement;
     },
   } as D1Database;
 

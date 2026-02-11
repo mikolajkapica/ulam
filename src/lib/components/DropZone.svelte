@@ -32,14 +32,14 @@
 </script>
 
 <div
-  class="relative {className}"
+  class={className}
   ondragover={handleDragOver}
   role="region"
   aria-label="File drop zone"
 >
   {#if isDragging}
     <div
-      class="absolute inset-0 z-50 flex items-center justify-center bg-white/80 backdrop-blur-sm"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-white/80 backdrop-blur-sm"
       ondragover={(e) => e.preventDefault()}
       ondragleave={handleDragLeave}
       ondrop={handleDrop}
