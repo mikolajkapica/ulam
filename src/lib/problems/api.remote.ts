@@ -5,16 +5,6 @@ import { eq, asc } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 
-// Problems
-export const getProblemsForSheet = query(v.string(), async (sheetId) => {
-  const db = getDb();
-  return await db
-    .select()
-    .from(schema.problems)
-    .where(eq(schema.problems.sheetId, sheetId))
-    .orderBy(asc(schema.problems.createdAt));
-});
-
 export const createProblems = command(
   v.array(
     v.object({
@@ -26,7 +16,6 @@ export const createProblems = command(
   ),
   async (problems) => {
     const db = getDb();
-    if (problems.length === 0) return;
     await db.insert(schema.problems).values(
       problems.map((p) => ({
         id: p.id,
@@ -42,6 +31,15 @@ export const createProblems = command(
   },
 );
 
+export const getProblemsForSheet = query(v.string(), async (sheetId) => {
+  const db = getDb();
+  return await db
+    .select()
+    .from(schema.problems)
+    .where(eq(schema.problems.sheetId, sheetId))
+    .orderBy(asc(schema.problems.createdAt));
+});
+
 export const updateProblemUserSolution = command(
   v.object({
     id: v.string(),
@@ -56,22 +54,111 @@ export const updateProblemUserSolution = command(
   },
 );
 
-export const updateProblemAgentSolutionAndHints = command(
+const EXTRACT_PROMPT = (name: string) =>
+  `Extract all exercises from "${name}".`;
+
+export const extractProblems = command(
   v.object({
-    id: v.string(),
-    agentSolution: v.string(),
-    hintSteps: v.string(),
+    fileData: v.string(),
+    mimeType: v.string(),
+    fileName: v.optional(v.string()),
   }),
-  async ({ id, agentSolution, hintSteps }) => {
-    const db = getDb();
-    await db
-      .update(schema.problems)
-      .set({ agentSolution, hintSteps, state: "solved" })
-      .where(eq(schema.problems.id, id));
+  async ({ fileData, mimeType, fileName }) => {
+    if (env.MOCK_AI === "true") {
+      return {
+        problems: [
+          {
+            id: `mock-${crypto.randomUUID()}`,
+            statement: "What is $2+2$?",
+          },
+          {
+            id: `mock-${crypto.randomUUID()}`,
+            statement: "Solve for $x$: $x^2 - 4 = 0$",
+          },
+        ],
+      };
+    }
+
+    const base64Data = fileData.includes(",")
+      ? fileData.split(",")[1]
+      : fileData;
+
+    const validated = await structuredLLMCall({
+      prompt: EXTRACT_PROMPT(fileName || "document"),
+      imageData: base64Data,
+      mimeType,
+      schema: v.object({
+        problems: v.array(
+          v.object({
+            id: v.string(),
+            statement: v.string(),
+          }),
+        ),
+      }),
+    });
+
+    return validated;
   },
 );
 
-// Check
+const SOLVE_PROMPT = (statement: string) => `
+Provide a detailed solution and progressive hints for this problem.
+Problem: ${statement}`;
+
+export const solveProblem = command(
+  v.object({
+    problemId: v.string(),
+    statement: v.string(),
+  }),
+  async ({ problemId, statement }) => {
+    const db = getDb();
+    if (env.MOCK_AI === "true") {
+      const mockSolution = `Mock solution for: ${statement.slice(0, 50)}${statement.length > 50 ? "..." : ""}`;
+      const mockHintSteps = [
+        "First, consider the basic principles involved.",
+        "Then, apply the relevant formulas.",
+        "Finally, verify your result.",
+      ];
+      await db
+        .update(schema.problems)
+        .set({
+          agentSolution: mockSolution,
+          hintSteps: JSON.stringify(mockHintSteps),
+          state: "solved",
+        })
+        .where(eq(schema.problems.id, problemId));
+      return { solution: mockSolution, hintSteps: mockHintSteps };
+    }
+
+    const validated = await structuredLLMCall({
+      prompt: SOLVE_PROMPT(statement),
+      schema: v.object({
+        solution: v.string(),
+        hintSteps: v.array(v.string()),
+      }),
+    });
+
+    await db
+      .update(schema.problems)
+      .set({
+        agentSolution: validated.solution,
+        hintSteps: JSON.stringify(validated.hintSteps),
+        state: "solved",
+      })
+      .where(eq(schema.problems.id, problemId));
+
+    return validated;
+  },
+);
+
+const CHECK_ANSWER_PROMPT = (
+  statement: string,
+  agentSolution: string,
+  userSolution: string,
+) => `Compare student solution to model answer.Problem: ${statement}
+Model: ${agentSolution}
+Student: ${userSolution}`;
+
 export const checkAnswer = command(
   v.object({
     statement: v.string(),
@@ -90,10 +177,7 @@ export const checkAnswer = command(
     }
 
     const validated = await structuredLLMCall({
-      prompt: `Compare student solution to model answer.
-Problem: ${statement}
-Model: ${agentSolution}
-Student: ${userSolution}`,
+      prompt: CHECK_ANSWER_PROMPT(statement, agentSolution, userSolution),
       temperature: 0.1,
       schema: v.object({
         verdict: v.picklist(["correct", "incorrect", "partially_correct"]),

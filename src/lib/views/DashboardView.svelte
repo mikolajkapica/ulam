@@ -1,18 +1,18 @@
 <script lang="ts">
-  import CollectionsGrid from "$lib/collections/Section.svelte";
+  import CollectionsGrid from "$lib/collections/Grid.svelte";
   import DropZone from "$lib/components/DropZone.svelte";
   import SheetsGrid from "$lib/sheets/Grid.svelte";
   import { BookOpen, FileText, Plus } from "@lucide/svelte";
-  import { createSheet, getStandaloneSheets } from "$lib/sheets/api.remote";
+  import { getStandaloneSheets } from "$lib/sheets/api.remote";
   import { getCollections } from "$lib/collections/api.remote";
   import { Button } from "@/components/ui/button";
   import { handleUpload } from "@/sheets/upload";
-  import CreateCollection from "@/collections/dialogs/CreateCollection.svelte";
+  import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
 
   const sheets = await getStandaloneSheets();
   const collections = await getCollections();
 
-  let createCollectionDialog: any;
+  let createCollectionDialog: { open(): void } | undefined;
 </script>
 
 <DropZone onUpload={handleUpload} class="relative min-h-screen">
@@ -44,4 +44,4 @@
   </div>
 </DropZone>
 
-<CreateCollection bind:this={createCollectionDialog} />
+<CreateCollectionDialog bind:this={createCollectionDialog} />

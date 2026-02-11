@@ -2,9 +2,12 @@
 // and it should just handle extraction, sheet creation and problem creation
 // problem creation should happen progressively meaning sheet should have
 
-import { extractProblems, solveProblem } from "@/solver/api.remote";
 import { createSheet } from "./api.remote";
-import { createProblems } from "@/problems/api.remote";
+import {
+  createProblems,
+  extractProblems,
+  solveProblem,
+} from "@/problems/api.remote";
 
 // ready and processing/pending problems
 export async function handleUpload(files: File[]): Promise<void> {

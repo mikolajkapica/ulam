@@ -1,14 +1,15 @@
 <script lang="ts">
-  import * as Dialog from "@radix-ui/svelte-dialog";
-  import { Button } from "@ulam/ui/button";
-  import { deleteCollection } from "../collections.service";
-  import type { Collection } from "../collections.types";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import { Button } from "$lib/components/ui/button";
+  import type { Collection } from "$lib/server/db/schema";
+  import { deleteCollection } from "$lib/collections/api.remote";
+  import { toast } from "svelte-sonner";
 
   const { collection } = $props<{
     collection: Collection;
   }>();
 
-  let deleteDialogOpen = false;
+  let deleteDialogOpen = $state(false);
 
   export function open(): void {
     deleteDialogOpen = true;

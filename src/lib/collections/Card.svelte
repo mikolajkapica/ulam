@@ -12,9 +12,9 @@
 
   const colors = $derived(textBookColors(collection.colorHue));
 
-  let renameDialogOpen: any;
-  let changeColorDialogOpen: any;
-  let deleteDialogOpen: unknown;
+  let renameDialogOpen: { open(): void } | undefined;
+  let changeColorDialogOpen: { open(): void } | undefined;
+  let deleteDialogOpen: { open(): void } | undefined;
 </script>
 
 <ContextMenu.Root>
@@ -56,25 +56,25 @@
   </ContextMenu.Trigger>
   <ContextMenu.Content class="w-48">
     <ContextMenu.Item
-      onclick={() => renameDialogOpen?.()}
+      onclick={() => renameDialogOpen?.open()}
       onkeydown={(e) => {
-        if (e.key === "Enter") renameDialogOpen = true;
+        if (e.key === "Enter") renameDialogOpen?.open();
       }}
     >
       Rename
     </ContextMenu.Item>
     <ContextMenu.Item
-      onclick={() => (changeColorDialogOpen = true)}
+      onclick={() => changeColorDialogOpen?.open()}
       onkeydown={(e) => {
-        if (e.key === "Enter") changeColorDialogOpen = true;
+        if (e.key === "Enter") changeColorDialogOpen?.open();
       }}
     >
       Change color
     </ContextMenu.Item>
     <ContextMenu.Item
-      onclick={() => (deleteDialogOpen = true)}
+      onclick={() => deleteDialogOpen?.open()}
       onkeydown={(e) => {
-        if (e.key === "Enter") deleteDialogOpen = true;
+        if (e.key === "Enter") deleteDialogOpen?.open();
       }}
     >
       Delete

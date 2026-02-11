@@ -4,17 +4,12 @@
   import { Button } from "@/components/ui/button";
   import { createCollection } from "$lib/collections/api.remote";
   import { toast } from "svelte-sonner";
-  import type { Collection } from "@/server/db/schema";
-
-  const { collection } = $props<{
-    collection: Collection;
-  }>();
 
   let dialogOpen = $state(false);
-  let newCollectionName = $derived(collection.name);
+  let newCollectionName = $state("");
 
   export function open(): void {
-    newCollectionName = collection.name;
+    newCollectionName = "";
     dialogOpen = true;
   }
 

@@ -9,10 +9,9 @@
   import { cn } from "$lib/utils";
 
   const { problem }: { problem: Problem } = $props();
-  const hints = $derived(JSON.parse(problem.hintSteps || "[]") as string[]);
 
   let isChecking = $state(false);
-  let userSolution = $derived.by(() => problem.userSolution ?? "");
+  let userSolution = $derived(problem.userSolution || "");
   let feedback = $state<{
     isCorrect: boolean;
     verdict: string;
@@ -20,7 +19,7 @@
   } | null>(null);
 
   async function handleCheckAnswer() {
-    if (!userSolution || !problem.agentSolution || isChecking) {
+    if (!problem.userSolution || !problem.agentSolution || isChecking) {
       return;
     }
 
@@ -52,8 +51,7 @@
 
     <Textarea
       value={userSolution}
-      oninput={(e: Event) =>
-        handleInput((e.currentTarget as HTMLTextAreaElement).value)}
+      oninput={(e) => handleInput(e.currentTarget.value)}
       placeholder="Your solution..."
       class="min-h-37.5 font-mono"
     />
@@ -82,7 +80,7 @@
     {/if}
 
     <Accordion.Root type="multiple" class="w-full">
-      {#each hints as step, index (step)}
+      {#each problem.hintSteps as step, index (step)}
         <Accordion.Item value="step-{index}">
           <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
           <Accordion.Content>

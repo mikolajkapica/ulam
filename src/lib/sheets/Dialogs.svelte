@@ -30,8 +30,8 @@
 
   let selectedCollectionId: string | undefined = $state(undefined);
   const selectedCollectionName = $derived.by(() => {
-    const collection = collections.find((c) => c.id === sheet.collectionId)!;
-    return collection.name;
+    const collection = collections.find((c) => c.id === sheet.collectionId);
+    return collection?.name;
   });
   $effect(() => {
     if (moveDialogOpen) {
