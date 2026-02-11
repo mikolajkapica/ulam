@@ -1,5 +1,5 @@
 import type { Handle } from "@sveltejs/kit";
-import { dbService } from "$lib/db";
+import { dbService } from "$lib/server/db";
 import { dev } from "$app/environment";
 
 // For development: create a mock D1 database that returns empty results

@@ -1,4 +1,4 @@
-import { dbService } from "$lib/db";
+import { dbService } from "$lib/server/db";
 import { error } from "@sveltejs/kit";
 
 export async function load({ params }: { params: { sheetId: string } }) {

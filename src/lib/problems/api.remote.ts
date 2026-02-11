@@ -1,7 +1,10 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
-import { dbService } from "$lib/db";
+import { dbService } from "$lib/server/db";
+import { structuredLLMCall } from "$lib/server/llm";
+import { env } from "$env/dynamic/private";
 
+// Problems
 export const getProblemsForSheet = query(v.string(), async (sheetId) => {
   return dbService.getProblemsBySheetId(sheetId);
 });
@@ -53,5 +56,41 @@ export const updateProblemAgentSolutionAndHints = command(
       agentSolution,
       hintSteps,
     );
+  },
+);
+
+// Check
+export const checkAnswer = command(
+  v.object({
+    statement: v.string(),
+    agentSolution: v.string(),
+    userSolution: v.string(),
+  }),
+  async ({ statement, agentSolution, userSolution }) => {
+    if (env.MOCK_AI === "true") {
+      return {
+        verdict: "correct" as const,
+        details:
+          "Mock feedback: Your solution matches the expected logic perfectly.",
+        confidence: "high" as const,
+        isCorrect: true,
+      };
+    }
+
+    const validated = await structuredLLMCall({
+      prompt: `Compare student solution to model answer.
+Problem: ${statement}
+Model: ${agentSolution}
+Student: ${userSolution}`,
+      temperature: 0.1,
+      schema: v.object({
+        verdict: v.picklist(["correct", "incorrect", "partially_correct"]),
+        details: v.string(),
+        confidence: v.picklist(["high", "medium", "low"]),
+        isCorrect: v.boolean(),
+      }),
+    });
+
+    return validated;
   },
 );

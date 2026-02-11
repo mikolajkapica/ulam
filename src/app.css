@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/instrument-sans";
+@import "katex/dist/katex.min.css";
 
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";

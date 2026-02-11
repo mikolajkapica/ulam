@@ -1,19 +1,18 @@
 <script lang="ts">
   import { marked } from "marked";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import { Textarea } from "$lib/components/ui/textarea/index.js";
-  import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
-  import * as Accordion from "$lib/components/ui/accordion/index.js";
-  import { type Problem } from "$lib/db";
-  import { checkAnswer } from "$lib/remote/check.remote";
-  import { updateProblemUserSolution } from "$lib/remote/problems.remote";
-  import { cn } from "@/utils";
+  import { Button } from "$lib/components/ui/button";
+  import { Textarea } from "$lib/components/ui/textarea";
+  import { ScrollArea } from "$lib/components/ui/scroll-area";
+  import * as Accordion from "$lib/components/ui/accordion";
+  import { type Problem } from "$lib/server/db/schema";
+  import { checkAnswer, updateProblemUserSolution } from "./api.remote";
+  import { cn } from "$lib/utils";
 
   const { problem }: { problem: Problem } = $props();
   const hints = $derived(JSON.parse(problem.hintSteps || "[]") as string[]);
 
   let isChecking = $state(false);
-  let userSolution = $derived(problem.userSolution ?? "");
+  let userSolution = $derived.by(() => problem.userSolution ?? "");
   let feedback = $state<{
     isCorrect: boolean;
     verdict: string;

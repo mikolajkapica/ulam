@@ -1,10 +1,10 @@
 <script lang="ts">
-  import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import { Input } from "$lib/components/ui/input/index.js";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import { Button } from "$lib/components/ui/button";
+  import { Input } from "$lib/components/ui/input";
   import HueSlider from "$lib/components/HueSlider.svelte";
-  import { hueToHex } from "@/utils";
-  import type { Collection } from "@/db/schema";
+  import { hueToHex } from "$lib/utils";
+  import type { Collection } from "$lib/server/db/schema";
 
   let {
     createDialogOpen = $bindable(false),

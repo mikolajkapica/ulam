@@ -10,7 +10,12 @@ import type {
   NewCollection,
 } from "./schema";
 
-export type CollectionWithCounts = Collection & { sheetCount: number; problemCount: number };
+export type { Collection, Sheet, Problem, NewCollection, NewSheet, NewProblem };
+
+export type CollectionWithCounts = Collection & {
+  sheetCount: number;
+  problemCount: number;
+};
 export type SheetWithCount = Sheet & { problemCount: number };
 
 class DatabaseService {

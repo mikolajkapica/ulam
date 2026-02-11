@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Label } from "$lib/components/ui/label/index.js";
+  import { Label } from "$lib/components/ui/label";
   import type { Snippet } from "svelte";
 
   let {

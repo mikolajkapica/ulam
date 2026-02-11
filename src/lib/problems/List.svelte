@@ -1,9 +1,9 @@
 <script lang="ts">
   import { cn } from "$lib/utils";
-  import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
+  import { ScrollArea } from "$lib/components/ui/scroll-area";
   import { ChevronLeft } from "@lucide/svelte";
-  import { buttonVariants } from "$lib/components/ui/button/index.js";
-  import type { Problem } from "$lib/db";
+  import { buttonVariants } from "$lib/components/ui/button";
+  import type { Problem } from "$lib/server/db/schema";
 
   const { sheetId, problemId, collectionName, problems } = $props<{
     sheetId: string;

@@ -1,40 +1,21 @@
 <script lang="ts">
-  import CollectionCard from "$lib/components/CollectionCard.svelte";
-  import CollectionDialogs from "$lib/components/dialogs/CollectionDialogs.svelte";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import Card from "./Card.svelte";
+  import Dialogs from "./Dialogs.svelte";
+  import { Button } from "$lib/components/ui/button";
   import {
     getCollections,
     createCollection as createCollectionCommand,
     updateCollection as updateCollectionCommand,
     deleteCollection as deleteCollectionCommand,
-  } from "$lib/remote/collections.remote";
-  import type { Collection } from "@/db/schema";
-  import { hslColors } from "@/utils";
+  } from "./api.remote";
+  import type { Collection } from "$lib/server/db/schema";
+  import { TEXTBOOK_COLORS } from "./constants";
   import { Plus, BookOpen } from "@lucide/svelte";
 
   type CollectionWithCounts = Collection & {
     sheetCount: number;
     problemCount: number;
   };
-
-  type TextbookColor = {
-    bgFrom: string;
-    bgTo: string;
-    spine: string;
-    accent: string;
-    line: string;
-    id: string;
-  };
-
-  const TEXTBOOK_COLORS: readonly TextbookColor[] = [
-    { ...hslColors(346), id: "rose", line: "#be185d" },
-    { ...hslColors(160), id: "emerald", line: "#059669" },
-    { ...hslColors(239), id: "indigo", line: "#4f46e5" },
-    { ...hslColors(38), id: "amber", line: "#d97706" },
-    { ...hslColors(199), id: "sky", line: "#0284c7" },
-    { ...hslColors(263), id: "violet", line: "#7c3aed" },
-    { ...hslColors(25), id: "orange", line: "#ea580c" },
-  ];
 
   interface CollectionState {
     createDialogOpen: boolean;
@@ -180,7 +161,7 @@
       class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
     >
       {#each collections as collection (collection.id)}
-        <CollectionCard
+        <Card
           {collection}
           onNavigate={(collectionName) =>
             (window.location.href = `/collection/${collectionName}`)}
@@ -194,7 +175,7 @@
   </div>
 {/await}
 
-<CollectionDialogs
+<Dialogs
   bind:createDialogOpen={state.createDialogOpen}
   bind:renameDialogOpen={state.renameDialogOpen}
   bind:deleteDialogOpen={state.deleteDialogOpen}

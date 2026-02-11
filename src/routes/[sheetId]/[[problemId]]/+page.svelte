@@ -1,11 +1,11 @@
 <script lang="ts">
-  import * as Resizable from "$lib/components/ui/resizable/index.js";
-  import * as Drawer from "$lib/components/ui/drawer/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import ProblemList from "$lib/components/ProblemList.svelte";
-  import ProblemDetail from "$lib/components/ProblemDetail.svelte";
+  import * as Resizable from "$lib/components/ui/resizable";
+  import * as Drawer from "$lib/components/ui/drawer";
+  import { Button } from "$lib/components/ui/button";
+  import ProblemList from "$lib/problems/List.svelte";
+  import ProblemDetail from "$lib/problems/Detail.svelte";
   import { page } from "$app/state";
-  import type { Problem, Sheet } from "$lib/db";
+  import type { Problem, Sheet } from "$lib/server/db/schema";
   import { List } from "@lucide/svelte";
   import { createMediaQuery } from "$lib/utils/media";
 

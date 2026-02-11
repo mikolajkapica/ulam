@@ -1,16 +1,16 @@
 <script lang="ts">
-  import SheetCard from "$lib/components/SheetCard.svelte";
+  import Card from "./Card.svelte";
   import UploadCard from "$lib/components/UploadCard.svelte";
-  import SheetDialogs from "$lib/components/dialogs/SheetDialogs.svelte";
-  import type { Sheet, Collection } from "@/db/schema";
+  import Dialogs from "./Dialogs.svelte";
+  import type { Sheet, Collection } from "$lib/server/db/schema";
   import {
     createSheet as createSheetCommand,
     updateSheet as updateSheetCommand,
     deleteSheet as deleteSheetCommand,
-  } from "$lib/remote/sheets.remote";
-  import { extractProblems } from "$lib/remote/extract.remote";
-  import { solveProblem as solveProblemCommand } from "$lib/remote/solve.remote";
-  import { createProblems } from "$lib/remote/problems.remote";
+    extractProblems,
+    solveProblem as solveProblemCommand,
+  } from "./api.remote";
+  import { createProblems } from "../problems/api.remote";
 
   type ExtractResponse = Awaited<ReturnType<typeof extractProblems>>;
   type SheetWithCount = Sheet & { problemCount: number };
@@ -254,7 +254,7 @@
     class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
   >
     {#each processingSheets as processingSheet (processingSheet.id)}
-      <SheetCard
+      <Card
         sheet={{
           id: processingSheet.id,
           name: processingSheet.name,
@@ -274,7 +274,7 @@
       />
     {/each}
     {#each sheets as sheet (sheet.id)}
-      <SheetCard
+      <Card
         {sheet}
         showMoveToCollection={collections.length > 0}
         {showRemoveFromCollection}
@@ -309,7 +309,7 @@
   />
 </div>
 
-<SheetDialogs
+<Dialogs
   bind:renameDialogOpen={sheetState.renameDialogOpen}
   bind:deleteDialogOpen={sheetState.deleteDialogOpen}
   bind:moveToCollectionDialogOpen={sheetState.moveToCollectionDialogOpen}

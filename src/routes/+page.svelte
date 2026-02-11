@@ -1,9 +1,9 @@
 <script lang="ts">
-  import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
+  import CollectionsSection from "$lib/collections/Section.svelte";
   import DropZone from "$lib/components/DropZone.svelte";
-  import SheetsGrid from "$lib/components/sections/SheetsGrid.svelte";
-  import { getCollections } from "$lib/remote/collections.remote";
-  import { getStandaloneSheets } from "$lib/remote/sheets.remote";
+  import SheetsGrid from "$lib/sheets/Grid.svelte";
+  import { getCollections } from "$lib/collections/api.remote";
+  import { getStandaloneSheets } from "$lib/sheets/api.remote";
   import { FileText } from "@lucide/svelte";
 
   let uploadHandler = $state<((files: File[]) => Promise<void>) | undefined>();

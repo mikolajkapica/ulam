@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
-import { dbService } from "$lib/db";
+import { dbService } from "$lib/server/db";
 
 export const getCollections = query(async () => {
   return dbService.getCollectionsWithCounts();
