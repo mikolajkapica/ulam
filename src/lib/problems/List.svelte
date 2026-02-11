@@ -6,16 +6,15 @@
   import type { Problem } from "$lib/server/db/schema";
   import { invalidateAll } from "$app/navigation";
 
-  const { sheetId, problemId, collectionName, problems } = $props<{
+  const { sheetId, problemId, problems } = $props<{
     sheetId: string;
     problemId: string | undefined;
-    collectionName: string | null;
     problems: Problem[];
   }>();
 
   // Navigate back to collection if sheet is in one, otherwise to home
   const backHref = $derived(
-    collectionName ? `/collection/${encodeURIComponent(collectionName)}` : "/",
+    "/", // TODO use path
   );
 </script>
 

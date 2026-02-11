@@ -104,6 +104,15 @@ export const deleteSheet = command(
   },
 );
 
+export const getSheetById = query(v.string(), async (id) => {
+  const db = getDb();
+  const results = await db
+    .select()
+    .from(schema.sheets)
+    .where(eq(schema.sheets.id, id));
+  return results[0] ?? null;
+});
+
 // Extract
 const EXTRACT_PROMPT = (name: string) =>
   `Extract all exercises from "${name}".`;

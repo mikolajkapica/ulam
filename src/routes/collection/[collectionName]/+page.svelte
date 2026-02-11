@@ -1,20 +1,21 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import SheetsGrid from "$lib/sheets/Grid.svelte";
-  import type { CollectionWithCounts } from "$lib/server/db";
-  import type { Sheet } from "$lib/server/db/schema";
-  import type { Collection } from "$lib/server/db/schema";
+  import {
+    getCollectionByName,
+    getCollections,
+  } from "$lib/collections/api.remote";
+  import { getSheetsInCollection } from "$lib/sheets/api.remote";
   import { ChevronLeft } from "@lucide/svelte";
   import { textBookColors } from "@/collections/utils";
 
-  const { data } = $props<{
-    data: {
-      otherCollections: CollectionWithCounts[];
-      collection: Collection;
-      sheets: Sheet[];
-    };
-  }>();
+  const name = decodeURIComponent(page.params.collectionName!);
 
-  const colors = $derived(textBookColors(data.collection.colorHue));
+  const collection = await getCollectionByName(name);
+  const allCollections = await getCollections();
+  const sheets = await getSheetsInCollection(collection.id);
+
+  const colors = $derived.by(() => textBookColors(collection.colorHue));
 </script>
 
 <!-- Color Bar -->
@@ -30,9 +31,9 @@
       <ChevronLeft class="w-5 h-5" />
     </a>
     <div>
-      <h1 class="text-2xl font-bold tracking-tight">{data.collection.name}</h1>
+      <h1 class="text-2xl font-bold tracking-tight">{collection.name}</h1>
       <p class="text-sm text-muted-foreground">
-        {data.sheets.length} sheet{data.sheets.length !== 1 ? "s" : ""}
+        {sheets?.length ?? 0} sheet{sheets?.length !== 1 ? "s" : ""}
       </p>
     </div>
   </div>
@@ -40,7 +41,7 @@
 
 <!-- Grid of Sheets -->
 <SheetsGrid
-  sheets={data.sheets}
-  collections={data.otherCollections}
-  collectionId={data.collection.id}
+  {sheets}
+  collections={allCollections.filter((c) => c.id !== collection.id)}
+  collectionId={collection?.id}
 />

@@ -28,7 +28,7 @@
 
 <ContextMenu.Root>
   <ContextMenu.Trigger
-    class="group relative flex flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer block"
+    class="group relative flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer block"
     onclick={() => (window.location.href = `/${sheet.id}`)}
   >
     <div

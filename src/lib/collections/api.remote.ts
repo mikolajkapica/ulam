@@ -87,3 +87,21 @@ export const deleteCollection = command(
     getCollections().refresh();
   },
 );
+
+export const getCollectionByName = query(v.string(), async (name) => {
+  const db = getDb();
+  const results = await db
+    .select()
+    .from(schema.collections)
+    .where(eq(schema.collections.name, name));
+  return results[0] ?? null;
+});
+
+export const getCollectionById = query(v.string(), async (id) => {
+  const db = getDb();
+  const results = await db
+    .select()
+    .from(schema.collections)
+    .where(eq(schema.collections.id, id));
+  return results[0] ?? null;
+});

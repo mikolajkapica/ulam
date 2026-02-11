@@ -5,26 +5,19 @@
   import ProblemList from "$lib/problems/List.svelte";
   import ProblemDetail from "$lib/problems/Detail.svelte";
   import { page } from "$app/state";
-  import type { Problem, Sheet } from "$lib/server/db/schema";
+  import type { Problem } from "$lib/server/db/schema";
   import { List } from "@lucide/svelte";
   import { createMediaQuery } from "$lib/utils/media";
+  import { getProblemsForSheet } from "$lib/problems/api.remote";
 
-  const { data } = $props<{
-    data: { sheet: Sheet; problems: Problem[]; collectionName: string | null };
-  }>();
+  const sheetId = page.params.sheetId!;
+  const problemId = page.params.problemId;
 
-  const sheetId = $derived(page.params.sheetId!);
-  const problemId = $derived(page.params.problemId);
-  const collectionName = $derived(data.collectionName);
+  const problems = await getProblemsForSheet(sheetId);
+  const problem = problems?.find((p: Problem) => p.id === problemId);
 
-  const problem = $derived(
-    data.problems && problemId
-      ? data.problems.find((p: Problem) => p.id === problemId)
-      : undefined,
-  );
-
-  let isDesktop = $state(true);
   let isDrawerOpen = $state(false);
+  let isDesktop = $state(true);
 
   $effect(() => {
     const desktopQuery = createMediaQuery("(min-width: 768px)");
@@ -35,18 +28,13 @@
   });
 </script>
 
-{#if isDesktop}
+{#snippet desktop()}
   <div class="h-screen overflow-hidden flex flex-col">
     <main class="flex-1 overflow-hidden">
       <Resizable.PaneGroup direction="horizontal">
         <Resizable.Pane defaultSize={20} minSize={20}>
-          {#if data.problems}
-            <ProblemList
-              {sheetId}
-              {problemId}
-              {collectionName}
-              problems={data.problems}
-            />
+          {#if problems}
+            <ProblemList {sheetId} {problemId} {problems} />
           {/if}
         </Resizable.Pane>
         <Resizable.Handle />
@@ -66,7 +54,9 @@
       </Resizable.PaneGroup>
     </main>
   </div>
-{:else}
+{/snippet}
+
+{#snippet mobile()}
   <div class="h-screen overflow-hidden flex flex-col">
     <header class="flex items-center p-2 border-b bg-background">
       <Drawer.Root bind:open={isDrawerOpen}>
@@ -80,13 +70,8 @@
         </Button>
         <Drawer.Content class="h-[80vh]">
           <div class="h-full overflow-hidden">
-            {#if data.problems}
-              <ProblemList
-                {sheetId}
-                {problemId}
-                {collectionName}
-                problems={data.problems}
-              />
+            {#if problems}
+              <ProblemList {sheetId} {problemId} {problems} />
             {/if}
           </div>
         </Drawer.Content>
@@ -113,4 +98,10 @@
       </Resizable.PaneGroup>
     </main>
   </div>
+{/snippet}
+
+{#if isDesktop}
+  {@render desktop()}
+{:else}
+  {@render mobile()}
 {/if}
