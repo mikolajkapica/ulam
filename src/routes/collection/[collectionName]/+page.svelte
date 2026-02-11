@@ -28,8 +28,4 @@
   sheets={data.sheets}
   collections={data.otherCollections}
   collectionId={data.collection.id}
-  showRemoveFromCollection={true}
-  uploadLabel="Add sheet"
-  minHeightClass="min-h-[360px]"
-  containerClass="mx-auto px-4 pb-16 max-w-7xl"
 />
