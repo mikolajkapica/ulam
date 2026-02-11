@@ -2,4 +2,10 @@
   import DashboardView from "@/views/DashboardView.svelte";
 </script>
 
-<DashboardView />
+<svelte:boundary>
+  <DashboardView />
+
+  {#snippet pending()}
+    <div></div>
+  {/snippet}
+</svelte:boundary>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ProblemView from "$lib/views/ProblemView.svelte";
+  import ProblemView from "$lib/problems/ProblemView.svelte";
   import { page } from "$app/state";
 
   const collectionSlug = page.params.collectionSlug!;

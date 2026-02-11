@@ -1,7 +1,9 @@
 <script lang="ts">
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import type { Sheet, Collection } from "$lib/server/db/schema";
-  import Dialogs from "./Dialogs.svelte";
+  import RenameSheetDialog from "./dialogs/RenameSheetDialog.svelte";
+  import DeleteSheetDialog from "./dialogs/DeleteSheetDialog.svelte";
+  import MoveSheetDialog from "./dialogs/MoveSheetDialog.svelte";
 
   let {
     sheet,
@@ -13,9 +15,9 @@
     collections: Collection[];
   } = $props();
 
-  let renameDialogOpen = $state(false);
-  let deleteDialogOpen = $state(false);
-  let moveDialogOpen = $state(false);
+  let renameDialog: { open(): void } | undefined;
+  let deleteDialog: { open(): void } | undefined;
+  let moveDialog: { open(): void } | undefined;
 </script>
 
 <a
@@ -50,28 +52,24 @@
       </div>
     </ContextMenu.Trigger>
     <ContextMenu.Content class="w-48">
-      <ContextMenu.Item onclick={() => (renameDialogOpen = true)}>
+      <ContextMenu.Item onclick={() => renameDialog?.open()}>
         Rename
       </ContextMenu.Item>
       {#if collections.length > 0}
-        <ContextMenu.Item onclick={() => (moveDialogOpen = true)}>
+        <ContextMenu.Item onclick={() => moveDialog?.open()}>
           Move to collection
         </ContextMenu.Item>
       {/if}
-      <ContextMenu.Item onclick={() => (deleteDialogOpen = true)}>
+      <ContextMenu.Item onclick={() => deleteDialog?.open()}>
         Delete
       </ContextMenu.Item>
     </ContextMenu.Content>
   </ContextMenu.Root>
 </a>
 
-<Dialogs
-  bind:renameDialogOpen
-  bind:deleteDialogOpen
-  bind:moveDialogOpen
-  {sheet}
-  {collections}
-/>
+<RenameSheetDialog {sheet} bind:this={renameDialog} />
+<DeleteSheetDialog {sheet} bind:this={deleteDialog} />
+<MoveSheetDialog {sheet} {collections} bind:this={moveDialog} />
 
 <style>
   .ruled-lines {
