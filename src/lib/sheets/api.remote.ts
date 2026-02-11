@@ -9,9 +9,13 @@ export const getStandaloneSheets = query(async () => {
   return dbService.getStandaloneSheetsWithCounts();
 });
 
-export const getSheetsInCollection = query(v.string(), async (collectionId) => {
-  return dbService.getSheetsInCollectionWithCounts(collectionId);
-});
+export const getSheetsInCollection = query(
+  v.optional(v.nullable(v.string())),
+  async (collectionId) => {
+    if (!collectionId) return [];
+    return dbService.getSheetsInCollectionWithCounts(collectionId);
+  },
+);
 
 export const createSheet = command(
   v.object({

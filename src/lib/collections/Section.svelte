@@ -3,7 +3,6 @@
   import Dialogs from "./Dialogs.svelte";
   import { Button } from "$lib/components/ui/button";
   import {
-    getCollections,
     createCollection as createCollectionCommand,
     updateCollection as updateCollectionCommand,
     deleteCollection as deleteCollectionCommand,
@@ -137,41 +136,43 @@
   });
 
   const actions = new CollectionActions(state);
+
+  const { collections } = $props<{
+    collections: CollectionWithCounts[];
+  }>();
 </script>
 
-{#await getCollections() then collections}
-  <div class="mb-12">
-    <div class="flex items-center justify-between mb-6">
-      <div class="flex items-center gap-3">
-        <BookOpen class="w-5 h-5 text-muted-foreground" />
-        <h2 class="text-lg font-semibold tracking-tight">Collections</h2>
-      </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onclick={() => actions.openCreateDialog()}
-        class="gap-2"
-      >
-        <Plus class="w-4 h-4" />
-        New collection
-      </Button>
+<div class="mb-12">
+  <div class="flex items-center justify-between mb-6">
+    <div class="flex items-center gap-3">
+      <BookOpen class="w-5 h-5 text-muted-foreground" />
+      <h2 class="text-lg font-semibold tracking-tight">Collections</h2>
     </div>
-
-    <div
-      class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+    <Button
+      variant="ghost"
+      size="sm"
+      onclick={() => actions.openCreateDialog()}
+      class="gap-2"
     >
-      {#each collections as collection (collection.id)}
-        <Card
-          {collection}
-          onRename={(collection) => actions.openRenameDialog(collection)}
-          onChangeColor={(collection) =>
-            actions.openChangeColorDialog(collection)}
-          onDelete={(collection) => actions.openDeleteDialog(collection)}
-        />
-      {/each}
-    </div>
+      <Plus class="w-4 h-4" />
+      New collection
+    </Button>
   </div>
-{/await}
+
+  <div
+    class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+  >
+    {#each collections as collection (collection.id)}
+      <Card
+        {collection}
+        onRename={(collection) => actions.openRenameDialog(collection)}
+        onChangeColor={(collection) =>
+          actions.openChangeColorDialog(collection)}
+        onDelete={(collection) => actions.openDeleteDialog(collection)}
+      />
+    {/each}
+  </div>
+</div>
 
 <Dialogs
   bind:createDialogOpen={state.createDialogOpen}
