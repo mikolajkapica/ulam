@@ -29,3 +29,6 @@ server.log
 
 # Localflare generated files
 .localflare/
+
+# Agents
+.claude

@@ -29,18 +29,20 @@
       ></div>
     {/if}
   </div>
-  <div class="flex items-center gap-3 mb-8">
-    <a
-      href="/"
-      class="flex items-center justify-center w-10 h-10 rounded-lg bg-card border hover:bg-accent/50 transition-colors"
-    >
-      <ChevronLeft class="w-5 h-5" />
-    </a>
-    <div>
-      <h1 class="text-2xl font-bold tracking-tight">{collection.name}</h1>
-      <p class="text-sm text-muted-foreground">
-        {sheetsCount} sheet{sheetsCount !== 1 ? "s" : ""}
-      </p>
+  <div class="mx-auto px-4 mb-8 max-w-7xl">
+    <div class="flex items-center gap-3">
+      <a
+        href="/"
+        class="flex items-center justify-center w-10 h-10 rounded-lg bg-card border hover:bg-accent/50 transition-colors"
+      >
+        <ChevronLeft class="w-5 h-5" />
+      </a>
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">{collection.name}</h1>
+        <p class="text-sm text-muted-foreground">
+          {sheetsCount} sheet{sheetsCount !== 1 ? "s" : ""}
+        </p>
+      </div>
     </div>
   </div>
 {:else}

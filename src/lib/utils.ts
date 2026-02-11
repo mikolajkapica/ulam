@@ -16,59 +16,6 @@ export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & {
   ref?: U | null;
 };
 
-// Textbook color palette - persistent colors for collections
-export const TEXTBOOK_COLORS = [
-  {
-    bg: "from-rose-900 to-rose-950",
-    spine: "bg-rose-800",
-    accent: "text-rose-200",
-    line: "#be185d", // rose-600
-    id: "rose",
-  },
-  {
-    bg: "from-emerald-900 to-emerald-950",
-    spine: "bg-emerald-800",
-    accent: "text-emerald-200",
-    line: "#059669", // emerald-600
-    id: "emerald",
-  },
-  {
-    bg: "from-indigo-900 to-indigo-950",
-    spine: "bg-indigo-800",
-    accent: "text-indigo-200",
-    line: "#4f46e5", // indigo-600
-    id: "indigo",
-  },
-  {
-    bg: "from-amber-900 to-amber-950",
-    spine: "bg-amber-800",
-    accent: "text-amber-200",
-    line: "#d97706", // amber-600
-    id: "amber",
-  },
-  {
-    bg: "from-sky-900 to-sky-950",
-    spine: "bg-sky-800",
-    accent: "text-sky-200",
-    line: "#0284c7", // sky-600
-    id: "sky",
-  },
-  {
-    bg: "from-violet-900 to-violet-950",
-    spine: "bg-violet-800",
-    accent: "text-violet-200",
-    line: "#7c3aed", // violet-600
-    id: "violet",
-  },
-  {
-    bg: "from-orange-900 to-orange-950",
-    spine: "bg-orange-800",
-    accent: "text-orange-200",
-    line: "#ea580c", // orange-600
-    id: "orange",
-  },
-];
-
 // Convert HSL to hex color
 function hslToHex(h: number, s: number, l: number): string {
   l /= 100;
@@ -83,39 +30,46 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${f(0)}${f(8)}${f(4)}`;
 }
 
-export type TextbookColor = {
-  bg: string;
-  spine: string;
-  accent: string;
-  line: string;
-  id: string;
-  isCustom?: boolean;
-};
-
-export function getTextbookColorById(colorId: string): TextbookColor {
-  // Handle custom hue colors stored as "custom:240" (hue value 0-360)
-  if (colorId.startsWith("custom:")) {
-    const hue = parseInt(colorId.substring(7));
-
-    // Generate colors with consistent saturation and lightness
-    const mainColor = hslToHex(hue, 70, 50); // Main color
-    const darkColor1 = hslToHex(hue, 75, 20); // Gradient start (darker)
-    const darkColor2 = hslToHex(hue, 80, 15); // Gradient end (darkest)
-    const spineColor = hslToHex(hue, 70, 25); // Spine color
-    const accentColor = hslToHex(hue, 60, 75); // Accent/text color (lighter)
-
-    return {
-      bg: `${darkColor1},${darkColor2}`, // Gradient colors as comma-separated
-      spine: spineColor,
-      accent: accentColor,
-      line: mainColor,
-      id: colorId,
-      isCustom: true, // Flag to indicate this is a custom color
-    };
-  }
-  return TEXTBOOK_COLORS.find((c) => c.id === colorId) || TEXTBOOK_COLORS[0];
+function hslColors(hue: number) {
+  return {
+    bgFrom: hslToHex(hue, 75, 20),
+    bgTo: hslToHex(hue, 80, 15),
+    spine: hslToHex(hue, 70, 25),
+    accent: hslToHex(hue, 60, 75),
+    line: hslToHex(hue, 70, 50),
+  };
 }
 
-export function getTextbookColorByIndex(index: number) {
-  return TEXTBOOK_COLORS[index % TEXTBOOK_COLORS.length];
+export type TextbookColor = {
+  /** Gradient start hex */
+  bgFrom: string;
+  /** Gradient end hex */
+  bgTo: string;
+  /** Spine background hex */
+  spine: string;
+  /** Text/accent hex */
+  accent: string;
+  /** Header line hex */
+  line: string;
+  /** Color ID stored in DB */
+  id: string;
+};
+
+// Textbook color palette - persistent colors for collections
+export const TEXTBOOK_COLORS: readonly TextbookColor[] = [
+  { ...hslColors(346), id: "rose", line: "#be185d" },
+  { ...hslColors(160), id: "emerald", line: "#059669" },
+  { ...hslColors(239), id: "indigo", line: "#4f46e5" },
+  { ...hslColors(38), id: "amber", line: "#d97706" },
+  { ...hslColors(199), id: "sky", line: "#0284c7" },
+  { ...hslColors(263), id: "violet", line: "#7c3aed" },
+  { ...hslColors(25), id: "orange", line: "#ea580c" },
+];
+
+export function getTextbookColorById(colorId: string): TextbookColor {
+  if (colorId.startsWith("custom:")) {
+    const hue = parseInt(colorId.substring(7));
+    return { ...hslColors(hue), id: colorId };
+  }
+  return TEXTBOOK_COLORS.find((c) => c.id === colorId) || TEXTBOOK_COLORS[0];
 }

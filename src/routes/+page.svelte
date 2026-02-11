@@ -92,6 +92,7 @@
       sheets={data.sheets}
       collections={data.collections}
       {processingSheets}
+      containerClass=""
     />
   </div>
 </DropZone>

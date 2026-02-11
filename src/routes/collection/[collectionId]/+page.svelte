@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
+  import SheetsGrid from "$lib/components/sections/SheetsGrid.svelte";
   import SheetsHeader from "$lib/components/sections/SheetsHeader.svelte";
   import {
     type SheetWithCount,
@@ -16,7 +16,12 @@
   }>();
 </script>
 
-<SheetsSection
+<SheetsHeader
+  showCollectionHeader={true}
+  collection={data.collection}
+  sheetsCount={data.sheets.length}
+/>
+<SheetsGrid
   sheets={data.sheets}
   collections={data.otherCollections}
   collectionId={data.collection.id}
@@ -24,11 +29,4 @@
   uploadLabel="Add sheet"
   minHeightClass="min-h-[360px]"
   containerClass="mx-auto px-4 pb-16 max-w-7xl"
->
-  <SheetsHeader
-    slot="header"
-    showCollectionHeader={true}
-    collection={data.collection}
-    sheetsCount={data.sheets.length}
-  />
-</SheetsSection>
+/>

@@ -42,9 +42,11 @@
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "^5.2.8",
+    "@tailwindcss/node": "^4.1.18",
     "@tanstack/ai": "^0.0.3",
     "@tanstack/ai-client": "^0.0.3",
     "@tanstack/ai-gemini": "^0.0.3",
+    "eslint-plugin-tailwind-canonical-classes": "^1.1.0",
     "marked": "^17.0.1",
     "svelte-sonner": "^1.0.7",
     "tailwindcss": "^4.1.18",
