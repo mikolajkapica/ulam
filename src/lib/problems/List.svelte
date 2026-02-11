@@ -4,25 +4,21 @@
   import { ChevronLeft } from "@lucide/svelte";
   import { buttonVariants } from "$lib/components/ui/button";
   import type { Problem } from "$lib/server/db/schema";
-  import { invalidateAll } from "$app/navigation";
 
-  const { sheetId, problemId, problems } = $props<{
-    sheetId: string;
+  const { problemId, problems, collectionSlug, sheetSlug } = $props<{
     problemId: string | undefined;
     problems: Problem[];
+    collectionSlug: string;
+    sheetSlug: string;
   }>();
 
-  // Navigate back to collection if sheet is in one, otherwise to home
-  const backHref = $derived(
-    "/", // TODO use path
-  );
+  const backHref = $derived(`/${collectionSlug}`);
 </script>
 
 <div class="flex flex-col h-full">
   <div class="p-2 border-b flex items-center gap-2">
     <a
       href={backHref}
-      onclick={invalidateAll}
       class={cn(
         buttonVariants({ variant: "ghost", size: "icon" }),
         "h-8 w-8 shrink-0",
@@ -37,7 +33,7 @@
     <div class="divide-y">
       {#each problems as p (p.id)}
         <a
-          href="/{sheetId}/{p.id}"
+          href="/{collectionSlug}/{sheetSlug}/{p.id}"
           class={cn(
             "block w-full text-left p-4 hover:bg-accent/50",
             problemId === p.id && "bg-accent",

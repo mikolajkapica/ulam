@@ -4,32 +4,86 @@
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import type { Sheet, Collection } from "$lib/server/db/schema";
+  import { updateSheet, deleteSheet } from "./api.remote";
+  import { toast } from "svelte-sonner";
 
   let {
     renameDialogOpen = $bindable(false),
     deleteDialogOpen = $bindable(false),
-    moveToCollectionDialogOpen = $bindable(false),
-    selectedSheet,
-    newSheetName = $bindable(""),
-    selectedCollectionIdForMove = $bindable(undefined),
-    collections = [],
-    onRename,
-    onDelete,
-    onMoveToCollection,
-    getCollectionName,
+    moveDialogOpen = $bindable(false),
+    sheet,
+    collections,
   }: {
     renameDialogOpen?: boolean;
     deleteDialogOpen?: boolean;
-    moveToCollectionDialogOpen?: boolean;
-    selectedSheet: (Sheet & { problemCount: number }) | null;
-    newSheetName?: string;
-    selectedCollectionIdForMove?: string | undefined;
-    collections?: (Collection & { sheetCount: number; problemCount: number })[];
-    onRename: () => void;
-    onDelete: () => void;
-    onMoveToCollection: () => void;
-    getCollectionName: (id: string | undefined) => string;
+    moveDialogOpen?: boolean;
+    sheet: Sheet;
+    collections: Collection[];
   } = $props();
+
+  let newSheetName = $state("");
+  $effect(() => {
+    if (renameDialogOpen) {
+      newSheetName = sheet.name;
+    }
+  });
+
+  let selectedCollectionId: string | undefined = $state(undefined);
+  const selectedCollectionName = $derived.by(() => {
+    const collection = collections.find((c) => c.id === sheet.collectionId)!;
+    return collection.name;
+  });
+  $effect(() => {
+    if (moveDialogOpen) {
+      selectedCollectionId = sheet.collectionId ?? undefined;
+    }
+  });
+
+  async function onRename(): Promise<void> {
+    try {
+      await updateSheet({
+        id: sheet.id,
+        oldCollectionId: sheet.collectionId,
+        newName: newSheetName,
+      });
+      renameDialogOpen = false;
+    } catch (error) {
+      console.error("Error renaming sheet:", error);
+      toast("Error renaming sheet");
+    }
+  }
+
+  async function onDelete(): Promise<void> {
+    try {
+      await deleteSheet({
+        id: sheet.id,
+        collectionId: sheet.collectionId,
+      });
+      deleteDialogOpen = false;
+    } catch (error) {
+      console.error("Error deleting sheet:", error);
+      toast("Error deleting sheet");
+    }
+  }
+
+  async function onMove(): Promise<void> {
+    if (!selectedCollectionId) {
+      toast("Please select a collection to move the sheet into");
+      return;
+    }
+
+    try {
+      await updateSheet({
+        id: sheet.id,
+        oldCollectionId: sheet.collectionId,
+        newCollectionId: selectedCollectionId,
+      });
+      moveDialogOpen = false;
+    } catch (error) {
+      console.error("Error moving sheet to collection:", error);
+      toast("Error moving sheet to collection");
+    }
+  }
 </script>
 
 <!-- Rename Sheet Dialog -->
@@ -62,8 +116,8 @@
     <Dialog.Header>
       <Dialog.Title>Delete Sheet</Dialog.Title>
       <Dialog.Description>
-        Are you sure you want to delete "{selectedSheet?.name}"? This action
-        cannot be undone.
+        Are you sure you want to delete "{sheet.name}"? This action cannot be
+        undone.
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
@@ -76,18 +130,18 @@
 </Dialog.Root>
 
 <!-- Move to Collection Dialog -->
-<Dialog.Root bind:open={moveToCollectionDialogOpen}>
+<Dialog.Root bind:open={moveDialogOpen}>
   <Dialog.Content>
     <Dialog.Header>
       <Dialog.Title>Move to Collection</Dialog.Title>
       <Dialog.Description>
-        Choose a collection to move "{selectedSheet?.name}" into.
+        Choose a collection to move "{sheet.name}" into.
       </Dialog.Description>
     </Dialog.Header>
     <div class="space-y-4">
-      <Select.Root type="single" bind:value={selectedCollectionIdForMove}>
+      <Select.Root type="single" bind:value={selectedCollectionId}>
         <Select.Trigger class="w-full">
-          {getCollectionName(selectedCollectionIdForMove)}
+          {selectedCollectionName}
         </Select.Trigger>
         <Select.Content>
           {#each collections as collection (collection.id)}
@@ -99,18 +153,10 @@
       </Select.Root>
     </div>
     <Dialog.Footer>
-      <Button
-        variant="outline"
-        onclick={() => (moveToCollectionDialogOpen = false)}
-      >
+      <Button variant="outline" onclick={() => (moveDialogOpen = false)}>
         Cancel
       </Button>
-      <Button
-        onclick={onMoveToCollection}
-        disabled={!selectedCollectionIdForMove}
-      >
-        Move
-      </Button>
+      <Button onclick={onMove} disabled={!selectedCollectionId}>Move</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

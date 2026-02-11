@@ -15,6 +15,13 @@
       "when": 1739277817000,
       "tag": "0001_color_to_hue",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1739372400000,
+      "tag": "0002_add_slugs",
+      "breakpoints": true
     }
   ]
 }

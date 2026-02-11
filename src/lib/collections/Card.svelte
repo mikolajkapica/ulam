@@ -1,33 +1,24 @@
 <script lang="ts">
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import type { Collection } from "$lib/server/db/schema";
+  import Dialogs from "./Dialogs.svelte";
   import { textBookColors } from "./utils";
 
-  type CollectionWithCounts = Collection & {
-    sheetCount: number;
-    problemCount: number;
-  };
-
-  const {
-    collection,
-    onRename = () => {},
-    onChangeColor = () => {},
-    onDelete = () => {},
-  } = $props<{
-    collection: Collection & { sheetCount: number };
-    onRename?: (collection: CollectionWithCounts) => void;
-    onChangeColor?: (collection: CollectionWithCounts) => void;
-    onDelete?: (collection: CollectionWithCounts) => void;
+  const { collection } = $props<{
+    collection: Collection;
   }>();
 
   const colors = $derived(textBookColors(collection.colorHue));
+
+  let renameDialogOpen = $state(false);
+  let deleteDialogOpen = $state(false);
+  let changeColorDialogOpen = $state(false);
 </script>
 
 <ContextMenu.Root>
   <ContextMenu.Trigger
     class="group relative cursor-pointer w-full h-70 perspective-midrange hover:[&_.textbook-body]:-rotate-y-6 hover:[&_.textbook-body]:shadow-[8px_8px_20px_rgba(0,0,0,0.3)] block"
-    onclick={() =>
-      (window.location.href = `/collection/${encodeURIComponent(collection.name)}`)}
+    onclick={() => (window.location.href = `/${collection.slug}`)}
   >
     <div
       class="textbook-body absolute inset-0 origin-left transition-all duration-300 ease-out transform-3d shadow-[4px_4px_12px_rgba(0,0,0,0.2)]"
@@ -64,28 +55,35 @@
   </ContextMenu.Trigger>
   <ContextMenu.Content class="w-48">
     <ContextMenu.Item
-      onclick={() => onRename(collection)}
+      onclick={() => (renameDialogOpen = true)}
       onkeydown={(e) => {
-        if (e.key === "Enter") onRename(collection);
+        if (e.key === "Enter") renameDialogOpen = true;
       }}
     >
       Rename
     </ContextMenu.Item>
     <ContextMenu.Item
-      onclick={() => onChangeColor(collection)}
+      onclick={() => (changeColorDialogOpen = true)}
       onkeydown={(e) => {
-        if (e.key === "Enter") onChangeColor(collection);
+        if (e.key === "Enter") changeColorDialogOpen = true;
       }}
     >
       Change color
     </ContextMenu.Item>
     <ContextMenu.Item
-      onclick={() => onDelete(collection)}
+      onclick={() => (deleteDialogOpen = true)}
       onkeydown={(e) => {
-        if (e.key === "Enter") onDelete(collection);
+        if (e.key === "Enter") deleteDialogOpen = true;
       }}
     >
       Delete
     </ContextMenu.Item>
   </ContextMenu.Content>
 </ContextMenu.Root>
+
+<Dialogs
+  bind:renameDialogOpen
+  bind:deleteDialogOpen
+  bind:changeColorDialogOpen
+  {collection}
+/>

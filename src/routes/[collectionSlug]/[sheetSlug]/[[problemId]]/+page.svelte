@@ -9,11 +9,18 @@
   import { List } from "@lucide/svelte";
   import { createMediaQuery } from "$lib/utils/media";
   import { getProblemsForSheet } from "$lib/problems/api.remote";
+  import { getSheetBySlug } from "$lib/sheets/api.remote";
 
-  const sheetId = page.params.sheetId!;
+  const collectionSlug = page.params.collectionSlug;
+  const sheetSlug = page.params.sheetSlug!;
   const problemId = page.params.problemId;
 
-  const problems = await getProblemsForSheet(sheetId);
+  const sheet = await getSheetBySlug({
+    collectionSlug: collectionSlug ?? null,
+    sheetSlug: sheetSlug,
+  });
+
+  const problems = sheet ? await getProblemsForSheet(sheet.id) : [];
   const problem = problems?.find((p: Problem) => p.id === problemId);
 
   let isDrawerOpen = $state(false);
@@ -34,7 +41,7 @@
       <Resizable.PaneGroup direction="horizontal">
         <Resizable.Pane defaultSize={20} minSize={20}>
           {#if problems}
-            <ProblemList {sheetId} {problemId} {problems} />
+            <ProblemList {problemId} {problems} {collectionSlug} {sheetSlug} />
           {/if}
         </Resizable.Pane>
         <Resizable.Handle />
@@ -71,7 +78,12 @@
         <Drawer.Content class="h-[80vh]">
           <div class="h-full overflow-hidden">
             {#if problems}
-              <ProblemList {sheetId} {problemId} {problems} />
+              <ProblemList
+                {problemId}
+                {problems}
+                {collectionSlug}
+                {sheetSlug}
+              />
             {/if}
           </div>
         </Drawer.Content>

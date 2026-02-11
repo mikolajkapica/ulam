@@ -1,21 +1,17 @@
 <script lang="ts">
   import { page } from "$app/state";
   import SheetsGrid from "$lib/sheets/Grid.svelte";
-  import {
-    getCollectionByName,
-    getCollections,
-  } from "$lib/collections/api.remote";
-  import { getSheetsInCollection } from "$lib/sheets/api.remote";
+  import { getCollections } from "$lib/collections/api.remote";
+  import { getSheetsByCollectionId } from "$lib/sheets/api.remote";
   import { ChevronLeft } from "@lucide/svelte";
   import { textBookColors } from "@/collections/utils";
 
-  const name = decodeURIComponent(page.params.collectionName!);
+  const collectionSlug = page.params.collectionSlug!;
 
-  const collection = await getCollectionByName(name);
-  const allCollections = await getCollections();
-  const sheets = await getSheetsInCollection(collection.id);
-
-  const colors = $derived.by(() => textBookColors(collection.colorHue));
+  const collections = await getCollections();
+  const collection = collections.find((c) => c.slug === collectionSlug)!;
+  const sheets = await getSheetsByCollectionId(collection.id);
+  const colors = $derived.by(() => textBookColors(collection?.colorHue ?? 0));
 </script>
 
 <!-- Color Bar -->
@@ -31,7 +27,9 @@
       <ChevronLeft class="w-5 h-5" />
     </a>
     <div>
-      <h1 class="text-2xl font-bold tracking-tight">{collection.name}</h1>
+      <h1 class="text-2xl font-bold tracking-tight">
+        {collection?.name ?? "Not found"}
+      </h1>
       <p class="text-sm text-muted-foreground">
         {sheets?.length ?? 0} sheet{sheets?.length !== 1 ? "s" : ""}
       </p>
@@ -40,8 +38,6 @@
 </div>
 
 <!-- Grid of Sheets -->
-<SheetsGrid
-  {sheets}
-  collections={allCollections.filter((c) => c.id !== collection.id)}
-  collectionId={collection?.id}
-/>
+{#if collection}
+  <SheetsGrid {sheets} {collections} collectionSlug={collection.slug} />
+{/if}

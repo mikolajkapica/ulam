@@ -1,6 +1,26 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
-import { getDb, schema, eq, desc, sql } from "$lib/server/db";
+import { getDb, schema } from "$lib/server/db";
+import { eq, sql, desc } from "drizzle-orm";
+import { slugify } from "$lib/utils";
+
+export const createCollection = command(
+  v.object({
+    name: v.string(),
+    colorHue: v.number(),
+    createdAt: v.number(),
+  }),
+  async (input) => {
+    const db = getDb();
+    const id = crypto.randomUUID();
+    await db.insert(schema.collections).values({
+      id,
+      ...input,
+      slug: slugify(input.name),
+    });
+    getCollections().refresh();
+  },
+);
 
 export const getCollections = query(async () => {
   const db = getDb();
@@ -8,6 +28,7 @@ export const getCollections = query(async () => {
     .select({
       id: schema.collections.id,
       name: schema.collections.name,
+      slug: schema.collections.slug,
       colorHue: schema.collections.colorHue,
       createdAt: schema.collections.createdAt,
       sheetCount: sql<number>`count(distinct ${schema.sheets.id})`,
@@ -23,36 +44,37 @@ export const getCollections = query(async () => {
     .orderBy(desc(schema.collections.createdAt));
 });
 
-export const createCollection = command(
-  v.object({
-    id: v.string(),
-    name: v.string(),
-    colorHue: v.number(),
-    createdAt: v.number(),
-  }),
-  async (input) => {
-    const db = getDb();
-    await db.insert(schema.collections).values(input);
-    getCollections().refresh();
-  },
-);
+export const getCollectionBySlug = query(v.string(), async (slug) => {
+  const db = getDb();
+  const results = await db
+    .select()
+    .from(schema.collections)
+    .where(eq(schema.collections.slug, slug));
+  return results[0] ?? null;
+});
 
 export const updateCollection = command(
   v.object({
     id: v.string(),
-    name: v.optional(v.string()),
-    colorHue: v.optional(v.number()),
+    newName: v.optional(v.string()),
+    newColorHue: v.optional(v.number()),
   }),
-  async ({ id, name, colorHue }) => {
+  async ({ id, newName, newColorHue }) => {
     const db = getDb();
-    const updates: Record<string, string | number> = {};
-    if (name) updates.name = name;
-    if (colorHue !== undefined) updates.colorHue = colorHue;
 
-    if (Object.keys(updates).length > 0) {
+    const patch: Record<string, string | number> = {};
+    if (newName) {
+      patch.name = newName;
+      patch.slug = slugify(newName);
+    }
+    if (newColorHue !== undefined) {
+      patch.colorHue = newColorHue;
+    }
+
+    if (Object.keys(patch).length > 0) {
       await db
         .update(schema.collections)
-        .set(updates)
+        .set(patch)
         .where(eq(schema.collections.id, id));
     }
 
@@ -65,13 +87,13 @@ export const deleteCollection = command(
   async ({ id }) => {
     const db = getDb();
 
-    // Get all sheets in this collection
+    // Get all sheets in the collection
     const sheetsInCollection = await db
       .select({ id: schema.sheets.id })
       .from(schema.sheets)
       .where(eq(schema.sheets.collectionId, id));
 
-    // Delete problems for each sheet
+    // Delete all problems in those sheets
     for (const sheet of sheetsInCollection) {
       await db
         .delete(schema.problems)
@@ -87,21 +109,3 @@ export const deleteCollection = command(
     getCollections().refresh();
   },
 );
-
-export const getCollectionByName = query(v.string(), async (name) => {
-  const db = getDb();
-  const results = await db
-    .select()
-    .from(schema.collections)
-    .where(eq(schema.collections.name, name));
-  return results[0] ?? null;
-});
-
-export const getCollectionById = query(v.string(), async (id) => {
-  const db = getDb();
-  const results = await db
-    .select()
-    .from(schema.collections)
-    .where(eq(schema.collections.id, id));
-  return results[0] ?? null;
-});

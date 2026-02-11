@@ -2,17 +2,23 @@ import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 
 export const collections = sqliteTable("collections", {
   id: text("id").primaryKey(),
-  name: text("name").notNull(),
+  name: text("name").notNull().unique(),
+  slug: text("slug").notNull().unique(),
   colorHue: integer("colorHue").notNull(),
   createdAt: integer("createdAt").notNull(),
 });
+export type Collection = typeof collections.$inferSelect;
+export type NewCollection = typeof collections.$inferInsert;
 
 export const sheets = sqliteTable("sheets", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  slug: text("slug").notNull(),
   collectionId: text("collectionId").references(() => collections.id),
   createdAt: integer("createdAt").notNull(),
 });
+export type Sheet = typeof sheets.$inferSelect;
+export type NewSheet = typeof sheets.$inferInsert;
 
 export const problems = sqliteTable("problems", {
   id: text("id").primaryKey(),
@@ -26,10 +32,5 @@ export const problems = sqliteTable("problems", {
   hintSteps: text("hintSteps"),
   createdAt: integer("createdAt").notNull(),
 });
-
-export type Collection = typeof collections.$inferSelect;
-export type Sheet = typeof sheets.$inferSelect;
 export type Problem = typeof problems.$inferSelect;
-export type NewCollection = typeof collections.$inferInsert;
-export type NewSheet = typeof sheets.$inferInsert;
 export type NewProblem = typeof problems.$inferInsert;

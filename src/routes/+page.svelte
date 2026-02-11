@@ -3,15 +3,11 @@
   import DropZone from "$lib/components/DropZone.svelte";
   import SheetsGrid from "$lib/sheets/Grid.svelte";
   import { BookOpen, FileText, Plus } from "@lucide/svelte";
-  import {
-    createSheet as createSheetCommand,
-    extractProblems,
-    solveProblem as solveProblemCommand,
-    getStandaloneSheets,
-  } from "$lib/sheets/api.remote";
+  import { createSheet, getStandaloneSheets } from "$lib/sheets/api.remote";
   import { getCollections } from "$lib/collections/api.remote";
   import { createProblems } from "$lib/problems/api.remote";
   import { Button } from "@/components/ui/button";
+  import { extractProblems, solveProblem } from "@/solver/api.remote";
 
   const dataPromise = Promise.all([getStandaloneSheets(), getCollections()]);
 
@@ -35,7 +31,7 @@
       const sheetName = files[0].name.replace(/\.[^/.]+$/, "");
       const sheetId = crypto.randomUUID();
 
-      await createSheetCommand({
+      await createSheet({
         id: sheetId,
         name: sheetName,
         collectionId: null,
@@ -52,7 +48,7 @@
 
       void Promise.all(
         problems.map(async (p) => {
-          await solveProblemCommand({
+          await solveProblem({
             problemId: p.id,
             statement: p.statement,
           });
@@ -91,7 +87,7 @@
         <FileText class="w-5 h-5 text-muted-foreground" />
         <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
       </div>
-      <SheetsGrid {sheets} {collections} />
+      <SheetsGrid {sheets} {collections} collectionSlug={null} />
     </div>
   </DropZone>
 {/await}

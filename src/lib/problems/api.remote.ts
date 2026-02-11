@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
-import { getDb, schema, eq, asc } from "$lib/server/db";
+import { getDb, schema } from "$lib/server/db";
+import { eq, asc } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 
