@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import type { Collection } from "$lib/server/db/schema";
-  import { getTextbookColorById } from "./constants";
+  import { textBookColors } from "./utils";
 
   type CollectionWithCounts = Collection & {
     sheetCount: number;
@@ -20,7 +20,7 @@
     onDelete?: (collection: CollectionWithCounts) => void;
   }>();
 
-  const colors = $derived(getTextbookColorById(collection.color));
+  const colors = $derived(textBookColors(collection.colorHue));
 </script>
 
 <ContextMenu.Root>

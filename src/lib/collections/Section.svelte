@@ -1,15 +1,12 @@
 <script lang="ts">
   import Card from "./Card.svelte";
   import Dialogs from "./Dialogs.svelte";
-  import { Button } from "$lib/components/ui/button";
   import {
     createCollection as createCollectionCommand,
     updateCollection as updateCollectionCommand,
     deleteCollection as deleteCollectionCommand,
   } from "./api.remote";
   import type { Collection } from "$lib/server/db/schema";
-  import { TEXTBOOK_COLORS } from "./constants";
-  import { Plus, BookOpen } from "@lucide/svelte";
 
   type CollectionWithCounts = Collection & {
     sheetCount: number;
@@ -51,9 +48,7 @@
 
     openChangeColorDialog(collection: CollectionWithCounts): void {
       this.state.selectedCollection = collection;
-      this.state.customHue = collection.color.startsWith("custom:")
-        ? parseInt(collection.color.substring(7))
-        : 210;
+      this.state.customHue = collection.colorHue;
       this.state.changeColorDialogOpen = true;
     }
 
@@ -62,12 +57,10 @@
       if (!name) return;
 
       try {
-        const randomColor =
-          TEXTBOOK_COLORS[Math.floor(Math.random() * TEXTBOOK_COLORS.length)];
         await createCollectionCommand({
           id: crypto.randomUUID(),
           name,
-          color: randomColor.id,
+          colorHue: Math.floor(Math.random() * 360),
           createdAt: Date.now(),
         });
         this.state.createDialogOpen = false;
@@ -114,7 +107,7 @@
       try {
         await updateCollectionCommand({
           id: this.state.selectedCollection.id,
-          color: `custom:${this.state.customHue}`,
+          colorHue: this.state.customHue,
         });
         this.state.changeColorDialogOpen = false;
       } catch (error) {
@@ -142,36 +135,17 @@
   }>();
 </script>
 
-<div class="mb-12">
-  <div class="flex items-center justify-between mb-6">
-    <div class="flex items-center gap-3">
-      <BookOpen class="w-5 h-5 text-muted-foreground" />
-      <h2 class="text-lg font-semibold tracking-tight">Collections</h2>
-    </div>
-    <Button
-      variant="ghost"
-      size="sm"
-      onclick={() => actions.openCreateDialog()}
-      class="gap-2"
-    >
-      <Plus class="w-4 h-4" />
-      New collection
-    </Button>
-  </div>
-
-  <div
-    class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-  >
-    {#each collections as collection (collection.id)}
-      <Card
-        {collection}
-        onRename={(collection) => actions.openRenameDialog(collection)}
-        onChangeColor={(collection) =>
-          actions.openChangeColorDialog(collection)}
-        onDelete={(collection) => actions.openDeleteDialog(collection)}
-      />
-    {/each}
-  </div>
+<div
+  class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+>
+  {#each collections as collection (collection.id)}
+    <Card
+      {collection}
+      onRename={(collection) => actions.openRenameDialog(collection)}
+      onChangeColor={(collection) => actions.openChangeColorDialog(collection)}
+      onDelete={(collection) => actions.openDeleteDialog(collection)}
+    />
+  {/each}
 </div>
 
 <Dialogs

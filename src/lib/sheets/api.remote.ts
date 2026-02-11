@@ -1,19 +1,45 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
-import { dbService } from "$lib/server/db";
+import { getDb, schema, eq, isNull, desc, sql } from "$lib/server/db";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 
 // Sheets
 export const getStandaloneSheets = query(async () => {
-  return dbService.getStandaloneSheetsWithCounts();
+  const db = getDb();
+  return await db
+    .select({
+      id: schema.sheets.id,
+      name: schema.sheets.name,
+      collectionId: schema.sheets.collectionId,
+      createdAt: schema.sheets.createdAt,
+      problemCount: sql<number>`count(${schema.problems.id})`,
+    })
+    .from(schema.sheets)
+    .leftJoin(schema.problems, eq(schema.sheets.id, schema.problems.sheetId))
+    .where(isNull(schema.sheets.collectionId))
+    .groupBy(schema.sheets.id)
+    .orderBy(desc(schema.sheets.createdAt));
 });
 
 export const getSheetsInCollection = query(
   v.optional(v.nullable(v.string())),
   async (collectionId) => {
     if (!collectionId) return [];
-    return dbService.getSheetsInCollectionWithCounts(collectionId);
+    const db = getDb();
+    return await db
+      .select({
+        id: schema.sheets.id,
+        name: schema.sheets.name,
+        collectionId: schema.sheets.collectionId,
+        createdAt: schema.sheets.createdAt,
+        problemCount: sql<number>`count(${schema.problems.id})`,
+      })
+      .from(schema.sheets)
+      .leftJoin(schema.problems, eq(schema.sheets.id, schema.problems.sheetId))
+      .where(eq(schema.sheets.collectionId, collectionId))
+      .groupBy(schema.sheets.id)
+      .orderBy(desc(schema.sheets.createdAt));
   },
 );
 
@@ -25,7 +51,8 @@ export const createSheet = command(
     createdAt: v.number(),
   }),
   async (input) => {
-    await dbService.insertSheet(input);
+    const db = getDb();
+    await db.insert(schema.sheets).values(input);
     if (input.collectionId) {
       getSheetsInCollection(input.collectionId).refresh();
     } else {
@@ -42,9 +69,18 @@ export const updateSheet = command(
     prevCollectionId: v.optional(v.nullable(v.string())),
   }),
   async ({ id, name, collectionId, prevCollectionId }) => {
-    if (name !== undefined) await dbService.updateSheetName(id, name);
-    if (collectionId !== undefined)
-      await dbService.updateSheetCollection(id, collectionId);
+    const db = getDb();
+    const updates: Record<string, string | null> = {};
+    if (name !== undefined) updates.name = name;
+    if (collectionId !== undefined) updates.collectionId = collectionId;
+
+    if (Object.keys(updates).length > 0) {
+      await db
+        .update(schema.sheets)
+        .set(updates)
+        .where(eq(schema.sheets.id, id));
+    }
+
     getStandaloneSheets().refresh();
     if (prevCollectionId) getSheetsInCollection(prevCollectionId).refresh();
     if (collectionId) getSheetsInCollection(collectionId).refresh();
@@ -57,7 +93,12 @@ export const deleteSheet = command(
     collectionId: v.optional(v.nullable(v.string())),
   }),
   async ({ id, collectionId }) => {
-    await dbService.deleteSheet(id);
+    const db = getDb();
+    // Delete all problems first
+    await db.delete(schema.problems).where(eq(schema.problems.sheetId, id));
+    // Then delete the sheet
+    await db.delete(schema.sheets).where(eq(schema.sheets.id, id));
+
     getStandaloneSheets().refresh();
     if (collectionId) getSheetsInCollection(collectionId).refresh();
   },
@@ -122,6 +163,7 @@ export const solveProblem = command(
     statement: v.string(),
   }),
   async ({ problemId, statement }) => {
+    const db = getDb();
     if (env.MOCK_AI === "true") {
       const mockSolution = `Mock solution for: ${statement.slice(0, 50)}${statement.length > 50 ? "..." : ""}`;
       const mockHintSteps = [
@@ -129,11 +171,14 @@ export const solveProblem = command(
         "Then, apply the relevant formulas.",
         "Finally, verify your result.",
       ];
-      await dbService.updateProblemAgentSolutionAndHints(
-        problemId,
-        mockSolution,
-        JSON.stringify(mockHintSteps),
-      );
+      await db
+        .update(schema.problems)
+        .set({
+          agentSolution: mockSolution,
+          hintSteps: JSON.stringify(mockHintSteps),
+          state: "solved",
+        })
+        .where(eq(schema.problems.id, problemId));
       return { solution: mockSolution, hintSteps: mockHintSteps };
     }
 
@@ -145,11 +190,14 @@ export const solveProblem = command(
       }),
     });
 
-    await dbService.updateProblemAgentSolutionAndHints(
-      problemId,
-      validated.solution,
-      JSON.stringify(validated.hintSteps),
-    );
+    await db
+      .update(schema.problems)
+      .set({
+        agentSolution: validated.solution,
+        hintSteps: JSON.stringify(validated.hintSteps),
+        state: "solved",
+      })
+      .where(eq(schema.problems.id, problemId));
 
     return validated;
   },

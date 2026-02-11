@@ -1,5 +1,5 @@
 import type { Handle } from "@sveltejs/kit";
-import { dbService } from "$lib/server/db";
+import { initDb } from "$lib/server/db";
 
 export const handle: Handle = async ({ event, resolve }) => {
   const db = (event.platform?.env as { DB?: D1Database } | undefined)?.DB;
@@ -9,7 +9,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     );
   }
 
-  dbService.init(db);
+  initDb(db);
 
   return resolve(event);
 };

@@ -3,7 +3,7 @@ import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 export const collections = sqliteTable("collections", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
-  color: text("color").notNull(),
+  colorHue: integer("colorHue").notNull(),
   createdAt: integer("createdAt").notNull(),
 });
 

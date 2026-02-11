@@ -11,7 +11,7 @@
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { ScrollArea } from "$lib/components/ui/scroll-area";
-  import { AlertCircle } from "@lucide/svelte";
+  import { CircleAlert } from "@lucide/svelte";
 
   let {
     open = $bindable(),
@@ -60,7 +60,7 @@
           <div
             class="flex gap-2 items-start p-3 bg-amber-50 border border-amber-200 rounded-md"
           >
-            <AlertCircle class="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <CircleAlert class="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
             <div class="text-sm text-amber-800">
               <p class="font-medium">This sheet name already exists</p>
               <p class="text-xs mt-1">

@@ -20,7 +20,7 @@ export function hueToHex(hue: number): string {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
-function hslToHex(h: number, s: number, l: number): string {
+export function hslToHex(h: number, s: number, l: number): string {
   l /= 100;
   const a = (s * Math.min(l, 1 - l)) / 100;
   const f = (n: number) => {
@@ -31,14 +31,4 @@ function hslToHex(h: number, s: number, l: number): string {
       .padStart(2, "0");
   };
   return `#${f(0)}${f(8)}${f(4)}`;
-}
-
-export function hslColors(hue: number) {
-  return {
-    bgFrom: hslToHex(hue, 75, 20),
-    bgTo: hslToHex(hue, 80, 15),
-    spine: hslToHex(hue, 70, 25),
-    accent: hslToHex(hue, 60, 75),
-    line: hslToHex(hue, 70, 50),
-  };
 }

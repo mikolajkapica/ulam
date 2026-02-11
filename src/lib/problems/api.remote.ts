@@ -1,12 +1,17 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
-import { dbService } from "$lib/server/db";
+import { getDb, schema, eq, asc } from "$lib/server/db";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 
 // Problems
 export const getProblemsForSheet = query(v.string(), async (sheetId) => {
-  return dbService.getProblemsBySheetId(sheetId);
+  const db = getDb();
+  return await db
+    .select()
+    .from(schema.problems)
+    .where(eq(schema.problems.sheetId, sheetId))
+    .orderBy(asc(schema.problems.createdAt));
 });
 
 export const createProblems = command(
@@ -19,7 +24,9 @@ export const createProblems = command(
     }),
   ),
   async (problems) => {
-    await dbService.insertProblems(
+    const db = getDb();
+    if (problems.length === 0) return;
+    await db.insert(schema.problems).values(
       problems.map((p) => ({
         id: p.id,
         sheetId: p.sheetId,
@@ -40,7 +47,11 @@ export const updateProblemUserSolution = command(
     userSolution: v.string(),
   }),
   async ({ id, userSolution }) => {
-    await dbService.updateProblemUserSolution(id, userSolution);
+    const db = getDb();
+    await db
+      .update(schema.problems)
+      .set({ userSolution })
+      .where(eq(schema.problems.id, id));
   },
 );
 
@@ -51,11 +62,11 @@ export const updateProblemAgentSolutionAndHints = command(
     hintSteps: v.string(),
   }),
   async ({ id, agentSolution, hintSteps }) => {
-    await dbService.updateProblemAgentSolutionAndHints(
-      id,
-      agentSolution,
-      hintSteps,
-    );
+    const db = getDb();
+    await db
+      .update(schema.problems)
+      .set({ agentSolution, hintSteps, state: "solved" })
+      .where(eq(schema.problems.id, id));
   },
 );
 
