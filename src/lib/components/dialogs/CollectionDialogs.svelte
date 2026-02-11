@@ -47,7 +47,7 @@
       <Input
         placeholder="Collection name"
         bind:value={newCollectionName}
-        onkeydown={(e) => {
+        onkeydown={(e: KeyboardEvent) => {
           if (e.key === "Enter") onCreate();
         }}
       />
@@ -71,7 +71,7 @@
       <Input
         placeholder="Collection name"
         bind:value={newCollectionName}
-        onkeydown={(e) => {
+        onkeydown={(e: KeyboardEvent) => {
           if (e.key === "Enter") onRename();
         }}
       />

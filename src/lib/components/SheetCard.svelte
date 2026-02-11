@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as ContextMenu from "$lib/components/ui/context-menu/index.js";
-  import type { SheetWithCount } from "$lib/api";
+  import type { SheetWithCount } from "@/db";
   import { Loader2 } from "@lucide/svelte";
 
   const {

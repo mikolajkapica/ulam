@@ -66,6 +66,14 @@ class DatabaseService {
     return results[0] ?? null;
   }
 
+  async getCollectionByName(name: string): Promise<Collection | null> {
+    const results = await this.getDb()
+      .select()
+      .from(schema.collections)
+      .where(eq(schema.collections.name, name));
+    return results[0] ?? null;
+  }
+
   async updateCollectionName(id: string, name: string) {
     await this.getDb()
       .update(schema.collections)

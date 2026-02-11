@@ -2,14 +2,11 @@
   import SheetCard from "$lib/components/SheetCard.svelte";
   import UploadCard from "$lib/components/UploadCard.svelte";
   import SheetDialogs from "$lib/components/dialogs/SheetDialogs.svelte";
-  import SheetPreview from "$lib/components/SheetPreview.svelte";
-  import { createSheetsHandlers } from "$lib/logic/sheets";
   import {
-    api,
-    type SheetWithCount,
-    type CollectionWithCounts,
-  } from "$lib/api";
-  import { invalidateAll } from "$app/navigation";
+    SheetActions,
+    type SheetState,
+  } from "$lib/composables/sheets.actions";
+  import { type SheetWithCount, type CollectionWithCounts } from "$lib/db";
 
   const {
     sheets,
@@ -20,6 +17,7 @@
     minHeightClass = "min-h-90",
     containerClass = "mx-auto px-4 pt-12 pb-16 max-w-7xl",
     processingSheets = [],
+    onDrop,
   } = $props<{
     sheets: SheetWithCount[];
     collections: CollectionWithCounts[];
@@ -29,47 +27,29 @@
     minHeightClass?: string;
     containerClass?: string;
     processingSheets?: Array<{ id: string; name: string }>;
+    onDrop?: (upload: (files: File[]) => Promise<void>) => void;
   }>();
 
-  let previewOpen = $state(false);
-  let previewProblems = $state<Array<{ id: string; statement: string }>>([]);
-  let sheetName = $state("");
-  let fileInput = $state<HTMLInputElement>();
-  let uploading = $state(false);
-  let isDuplicate = $state(false);
+  let fileInput: HTMLInputElement | undefined;
 
-  let renameDialogOpen = $state(false);
-  let deleteDialogOpen = $state(false);
-  let selectedSheet = $state<SheetWithCount | null>(null);
-  let newSheetName = $state("");
+  const sheetState: SheetState = $state({
+    uploading: false,
+    renameDialogOpen: false,
+    deleteDialogOpen: false,
+    moveToCollectionDialogOpen: false,
+    selectedSheet: null,
+    newSheetName: "",
+    selectedCollectionIdForMove: undefined,
+    fileInput,
+  });
 
-  let moveToCollectionDialogOpen = $state(false);
-  let selectedCollectionIdForMove = $state<string | undefined>(undefined);
+  const actions = $derived<SheetActions>(
+    new SheetActions(sheetState, { collections, collectionId }),
+  );
 
-  const handlers = createSheetsHandlers({
-    api,
-    getSheets: () => sheets,
-    getOtherCollections: () => collections,
-    getCollectionId: () => collectionId,
-    getPreviewProblems: () => previewProblems,
-    getSheetName: () => (renameDialogOpen ? newSheetName : sheetName),
-    getSelectedSheet: () => selectedSheet,
-    getSelectedCollectionIdForMove: () => selectedCollectionIdForMove,
-    getFileInput: () => fileInput,
-    setPreviewOpen: (value) => (previewOpen = value),
-    setPreviewProblems: (value) => (previewProblems = value),
-    setSheetName: (value) => (sheetName = value),
-    setUploading: (value) => (uploading = value),
-    setIsDuplicate: (value) => (isDuplicate = value),
-    setRenameDialogOpen: (value) => (renameDialogOpen = value),
-    setDeleteDialogOpen: (value) => (deleteDialogOpen = value),
-    setMoveToCollectionDialogOpen: (value) =>
-      (moveToCollectionDialogOpen = value),
-    setSelectedSheet: (value) => (selectedSheet = value),
-    setNewSheetName: (value) => (newSheetName = value),
-    setSelectedCollectionIdForMove: (value) =>
-      (selectedCollectionIdForMove = value),
-    invalidate: () => invalidateAll(),
+  $effect(() => {
+    onDrop?.((files: File[]) => actions.upload(files));
+    sheetState.fileInput = fileInput;
   });
 </script>
 
@@ -103,20 +83,21 @@
         showMoveToCollection={collections.length > 0}
         {showRemoveFromCollection}
         {minHeightClass}
-        onNavigate={handlers.navigateToSheet}
-        onRename={handlers.openRenameDialog}
-        onMoveToCollection={handlers.openMoveToCollectionDialog}
+        onNavigate={(sheet) => actions.utils.navigateToSheet(sheet)}
+        onRename={(sheet) => actions.openRenameDialog(sheet)}
+        onMoveToCollection={(sheet) =>
+          actions.openMoveToCollectionDialog(sheet)}
         onRemoveFromCollection={(sheet) => {
           if (!showRemoveFromCollection) return;
-          selectedSheet = sheet;
-          void handlers.removeFromCollection();
+          sheetState.selectedSheet = sheet;
+          void actions.removeFromCollection();
         }}
-        onDelete={handlers.openDeleteDialog}
+        onDelete={(sheet) => actions.openDeleteDialog(sheet)}
       />
     {/each}
 
     <UploadCard
-      {uploading}
+      uploading={sheetState.uploading}
       label={uploadLabel}
       {minHeightClass}
       onClick={() => fileInput?.click()}
@@ -127,30 +108,21 @@
     bind:this={fileInput}
     type="file"
     class="hidden"
-    onchange={handlers.onFileChange}
+    onchange={(e) => actions.onFileChange(e)}
     accept=".pdf,image/*"
   />
 </div>
 
 <SheetDialogs
-  bind:renameDialogOpen
-  bind:deleteDialogOpen
-  bind:moveToCollectionDialogOpen
-  bind:newSheetName
-  bind:selectedCollectionIdForMove
-  {selectedSheet}
+  bind:renameDialogOpen={sheetState.renameDialogOpen}
+  bind:deleteDialogOpen={sheetState.deleteDialogOpen}
+  bind:moveToCollectionDialogOpen={sheetState.moveToCollectionDialogOpen}
+  bind:newSheetName={sheetState.newSheetName}
+  bind:selectedCollectionIdForMove={sheetState.selectedCollectionIdForMove}
+  selectedSheet={sheetState.selectedSheet}
   {collections}
-  onRename={handlers.renameSheet}
-  onDelete={handlers.deleteSheet}
-  onMoveToCollection={handlers.moveSheetToCollection}
-  getCollectionName={handlers.getCollectionName}
-/>
-
-<SheetPreview
-  bind:open={previewOpen}
-  bind:sheetName
-  problems={previewProblems}
-  {isDuplicate}
-  onConfirm={handlers.createSheet}
-  onCancel={handlers.cancelPreview}
+  onRename={() => actions.renameSheet()}
+  onDelete={() => actions.deleteSheet()}
+  onMoveToCollection={() => actions.moveSheetToCollection()}
+  getCollectionName={actions.utils.getCollectionName}
 />

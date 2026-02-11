@@ -1,17 +1,17 @@
 <script lang="ts">
   import * as ContextMenu from "$lib/components/ui/context-menu/index.js";
-  import { getTextbookColorById } from "$lib/utils";
-  import type { CollectionWithCounts } from "$lib/api";
+  import { getTextbookColorById } from "$lib/utils/colors";
+  import type { CollectionWithCounts } from "@/db";
 
   const {
     collection,
-    onNavigate = () => {},
+    onNavigate = (_name: string) => {},
     onRename = () => {},
     onChangeColor = () => {},
     onDelete = () => {},
   } = $props<{
     collection: CollectionWithCounts;
-    onNavigate?: (collectionId: string) => void;
+    onNavigate?: (collectionName: string) => void;
     onRename?: (collection: CollectionWithCounts) => void;
     onChangeColor?: (collection: CollectionWithCounts) => void;
     onDelete?: (collection: CollectionWithCounts) => void;
@@ -22,11 +22,11 @@
 
 <ContextMenu.Root>
   <ContextMenu.Trigger
-    class="group relative cursor-pointer w-full h-70 perspective-[800px] hover:[&_.textbook-body]:rotate-y-[-6deg] hover:[&_.textbook-body]:shadow-[8px_8px_20px_rgba(0,0,0,0.3)]"
-    onclick={() => onNavigate(collection.id)}
+    class="group relative cursor-pointer w-full h-70 perspective-midrange hover:[&_.textbook-body]:-rotate-y-6 hover:[&_.textbook-body]:shadow-[8px_8px_20px_rgba(0,0,0,0.3)]"
+    onclick={() => onNavigate(collection.name)}
   >
     <div
-      class="textbook-body absolute inset-0 origin-left transition-all duration-300 ease-out [transform-style:preserve-3d] shadow-[4px_4px_12px_rgba(0,0,0,0.2)]"
+      class="textbook-body absolute inset-0 origin-left transition-all duration-300 ease-out transform-3d shadow-[4px_4px_12px_rgba(0,0,0,0.2)]"
     >
       <!-- Cover -->
       <div
@@ -34,7 +34,7 @@
         style="background: linear-gradient(to bottom right, {colors.bgFrom}, {colors.bgTo})"
       >
         <div
-          class="absolute inset-2.5 border border-white/15 rounded pointer-events-none"
+          class="absolute inset-2.5 border border-white/15 pointer-events-none"
         ></div>
 
         <div
@@ -50,7 +50,9 @@
             class="mt-3 text-[0.7rem] font-medium opacity-80 tracking-wide"
             style="color: {colors.accent}"
           >
-            {collection.sheetCount} sheet{collection.sheetCount !== 1 ? "s" : ""}
+            {collection.sheetCount} sheet{collection.sheetCount !== 1
+              ? "s"
+              : ""}
           </div>
         </div>
       </div>

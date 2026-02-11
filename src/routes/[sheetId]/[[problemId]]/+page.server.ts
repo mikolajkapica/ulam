@@ -11,5 +11,9 @@ export async function load({ params }: { params: { sheetId: string } }) {
     throw error(404, "Sheet not found");
   }
 
-  return { sheet, problems };
+  const collection = sheet.collectionId
+    ? await dbService.getCollectionById(sheet.collectionId)
+    : null;
+
+  return { sheet, problems, collectionName: collection?.name ?? null };
 }

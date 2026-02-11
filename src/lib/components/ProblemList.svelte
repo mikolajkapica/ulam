@@ -5,15 +5,17 @@
   import { buttonVariants } from "$lib/components/ui/button/index.js";
   import type { Problem } from "$lib/db";
 
-  const { sheetId, problemId, collectionId, problems } = $props<{
+  const { sheetId, problemId, collectionName, problems } = $props<{
     sheetId: string;
     problemId: string | undefined;
-    collectionId: string | null;
+    collectionName: string | null;
     problems: Problem[];
   }>();
 
   // Navigate back to collection if sheet is in one, otherwise to home
-  const backHref = $derived(collectionId ? `/collection/${collectionId}` : "/");
+  const backHref = $derived(
+    collectionName ? `/collection/${encodeURIComponent(collectionName)}` : "/",
+  );
 </script>
 
 <div class="flex flex-col h-full">

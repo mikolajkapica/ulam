@@ -4,32 +4,33 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import { ScrollArea } from "$lib/components/ui/scroll-area/index.js";
   import * as Accordion from "$lib/components/ui/accordion/index.js";
-  import { dbService, type Problem } from "$lib/db";
-  import { api } from "@/api";
+  import { type Problem } from "$lib/db";
+  import { checkAnswer } from "$lib/remote/check.remote";
+  import { updateProblemUserSolution } from "$lib/remote/problems.remote";
   import { cn } from "@/utils";
 
   const { problem }: { problem: Problem } = $props();
   const hints = $derived(JSON.parse(problem.hintSteps || "[]") as string[]);
 
   let isChecking = $state(false);
-  let userSolution = $derived(problem.userSolution);
+  let userSolution = $derived(problem.userSolution ?? "");
   let feedback = $state<{
     isCorrect: boolean;
     verdict: string;
     details: string;
   } | null>(null);
 
-  export async function checkAnswer() {
-    if (userSolution === null || problem.agentSolution === null || isChecking) {
+  async function handleCheckAnswer() {
+    if (!userSolution || !problem.agentSolution || isChecking) {
       return;
     }
 
     isChecking = true;
 
     try {
-      feedback = await api.checkAnswer({
-        agentSolution: problem.agentSolution,
+      feedback = await checkAnswer({
         statement: problem.statement,
+        agentSolution: problem.agentSolution,
         userSolution: userSolution,
       });
     } finally {
@@ -39,7 +40,10 @@
 
   async function handleInput(val: string) {
     userSolution = val;
-    await dbService.updateProblemUserSolution(problem.id, val);
+    await updateProblemUserSolution({
+      id: problem.id,
+      userSolution: val,
+    });
   }
 </script>
 
@@ -49,12 +53,13 @@
 
     <Textarea
       value={userSolution}
-      oninput={(e) => handleInput(e.currentTarget.value)}
+      oninput={(e: Event) =>
+        handleInput((e.currentTarget as HTMLTextAreaElement).value)}
       placeholder="Your solution..."
       class="min-h-37.5 font-mono"
     />
 
-    <Button onclick={checkAnswer} disabled={!userSolution || isChecking}>
+    <Button onclick={handleCheckAnswer} disabled={!userSolution || isChecking}>
       {isChecking ? "Checking..." : "Get Feedback"}
     </Button>
 

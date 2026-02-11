@@ -42,7 +42,7 @@
       <Input
         placeholder="Sheet name"
         bind:value={newSheetName}
-        onkeydown={(e) => {
+        onkeydown={(e: KeyboardEvent) => {
           if (e.key === "Enter") onRename();
         }}
       />
