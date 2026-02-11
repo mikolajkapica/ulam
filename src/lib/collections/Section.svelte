@@ -11,6 +11,7 @@
   import type { Collection } from "$lib/server/db/schema";
   import { TEXTBOOK_COLORS } from "./constants";
   import { Plus, BookOpen } from "@lucide/svelte";
+  import { invalidateAll } from "$app/navigation";
 
   type CollectionWithCounts = Collection & {
     sheetCount: number;
@@ -163,8 +164,10 @@
       {#each collections as collection (collection.id)}
         <Card
           {collection}
-          onNavigate={(collectionName) =>
-            (window.location.href = `/collection/${collectionName}`)}
+          onNavigate={async (collectionName) => {
+            await invalidateAll();
+            window.location.href = `/collection/${encodeURIComponent(collectionName)}`;
+          }}
           onRename={(collection) => actions.openRenameDialog(collection)}
           onChangeColor={(collection) =>
             actions.openChangeColorDialog(collection)}

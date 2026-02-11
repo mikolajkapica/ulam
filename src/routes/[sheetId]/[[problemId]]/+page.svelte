@@ -18,7 +18,9 @@
   const collectionName = $derived(data.collectionName);
 
   const problem = $derived(
-    data.problems?.find((p: Problem) => p.id === problemId),
+    data.problems && problemId
+      ? data.problems.find((p: Problem) => p.id === problemId)
+      : undefined,
   );
 
   let isDesktop = $state(true);

@@ -11,6 +11,7 @@
     solveProblem as solveProblemCommand,
   } from "./api.remote";
   import { createProblems } from "../problems/api.remote";
+  import { invalidateAll } from "$app/navigation";
 
   type ExtractResponse = Awaited<ReturnType<typeof extractProblems>>;
   type SheetWithCount = Sheet & { problemCount: number };
@@ -219,7 +220,8 @@
           const collection = this.config.collections.find((c) => c.id === id);
           return collection?.name ?? "Select a collection";
         },
-        navigateToSheet: (sheetId: string) => {
+        navigateToSheet: async (sheetId: string) => {
+          await invalidateAll();
           window.location.href = `/${sheetId}`;
         },
       };
