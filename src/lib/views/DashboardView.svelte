@@ -9,8 +9,8 @@
   import { handleUpload } from "@/sheets/upload";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
 
-  const sheets = await getStandaloneSheets();
-  const collections = await getCollections();
+  const sheets = $derived(await getStandaloneSheets());
+  const collections = $derived(await getCollections());
 
   let createCollectionDialog: { open(): void } | undefined;
 </script>

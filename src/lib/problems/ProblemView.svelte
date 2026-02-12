@@ -28,15 +28,11 @@
   );
   const problems = $derived(sheet ? await getProblemsForSheet(sheet.id) : []);
 
-  let currentProblem = $state<Problem | undefined>(undefined);
-
-  $effect(() => {
-    if (problems && problemId) {
-      currentProblem = problems.find((p: Problem) => p.id === problemId);
-    } else {
-      currentProblem = undefined;
-    }
-  });
+  const currentProblem = $derived(
+    problems && problemId
+      ? problems.find((p: Problem) => p.id === problemId)
+      : undefined,
+  );
 
   let isDrawerOpen = $state(false);
 </script>

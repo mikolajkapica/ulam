@@ -11,7 +11,7 @@
     collectionSlug: string;
   }>();
 
-  const collections = await getCollections();
+  const collections = $derived(await getCollections());
   const collection = $derived(
     collections.find((c) => c.slug === collectionSlug)!,
   );
@@ -23,7 +23,7 @@
   <!-- Color Bar -->
   <div class="h-1 w-screen" style="background-color: {colors.line}"></div>
 
-  <div class="mx-auto px-4 mb-8 max-w-7xl">
+  <div class="mx-auto px-4 my-8 max-w-7xl space-y-6">
     <!-- Navigation -->
     <div class="flex items-center gap-3">
       <a
