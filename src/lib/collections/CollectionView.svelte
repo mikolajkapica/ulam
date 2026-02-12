@@ -23,8 +23,8 @@
   <!-- Color Bar -->
   <div class="h-1 w-screen" style="background-color: {colors.line}"></div>
 
-  <!-- Navigation -->
   <div class="mx-auto px-4 mb-8 max-w-7xl">
+    <!-- Navigation -->
     <div class="flex items-center gap-3">
       <a
         href="/"
@@ -41,10 +41,10 @@
         </p>
       </div>
     </div>
-  </div>
 
-  <!-- Grid of Sheets -->
-  {#if collection}
-    <SheetsGrid {sheets} {collections} collectionSlug={collection.slug} />
-  {/if}
+    <!-- Grid of Sheets -->
+    {#if collection}
+      <SheetsGrid {sheets} {collections} collectionSlug={collection.slug} />
+    {/if}
+  </div>
 </DropZone>
