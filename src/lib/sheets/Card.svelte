@@ -20,14 +20,10 @@
   let moveDialog: { open(): void } | undefined;
 </script>
 
-<a
-  href={collectionSlug
-    ? `/c-${collectionSlug}/s-${sheet.slug}`
-    : `/s-${sheet.slug}`}
->
+<a href={`/${collectionSlug}/${sheet.slug}`}>
   <ContextMenu.Root>
     <ContextMenu.Trigger
-      class="group relative flex flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer min-h-87.5"
+      class="group relative flex flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer w-40 h-60 max-w-full"
     >
       <!-- Left border accent -->
       <div
