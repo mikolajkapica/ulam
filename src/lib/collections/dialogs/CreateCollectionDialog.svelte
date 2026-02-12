@@ -5,6 +5,10 @@
   import { createCollection } from "$lib/collections/api.remote";
   import { toast } from "svelte-sonner";
 
+  const { collectionPath } = $props<{
+    collectionPath: string;
+  }>();
+
   let dialogOpen = $state(false);
   let newCollectionName = $state("");
 
@@ -17,6 +21,7 @@
     try {
       await createCollection({
         name: newCollectionName.trim(),
+        parentPath: collectionPath,
         colorHue: Math.floor(Math.random() * 360),
         createdAt: Date.now(),
       });

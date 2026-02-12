@@ -7,18 +7,18 @@
   import type { Problem } from "$lib/server/db/schema";
   import { List, ChevronLeft } from "@lucide/svelte";
 
-  import { getCollectionBySlug } from "@/collections/api.remote";
+  import { getCollectionByPath } from "@/collections/api.remote";
   import { getSheetBySlug } from "@/sheets/api.remote";
   import { getProblemsForSheet } from "@/problems/api.remote";
 
-  const { collectionSlug, sheetSlug, problemId } = $props<{
-    collectionSlug: string | undefined;
+  const { collectionPath, sheetSlug, problemId } = $props<{
+    collectionPath: string;
     sheetSlug: string;
     problemId: string | undefined;
   }>();
 
   const collection = $derived(
-    collectionSlug ? await getCollectionBySlug(collectionSlug) : null,
+    collectionSlugs ? await getCollectionByPath(collectionSlugs) : null,
   );
   const sheet = $derived(
     await getSheetBySlug({
@@ -43,7 +43,7 @@
       <Resizable.Pane defaultSize={20} minSize={20}>
         <div class="flex flex-col h-full">
           <header class="flex items-center p-2 border-b bg-background shrink-0">
-            <a href={collectionSlug ? `/${collectionSlug}` : "/"}>
+            <a href={collectionPath}>
               <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                 <ChevronLeft class="h-4 w-4" />
               </Button>
@@ -102,7 +102,7 @@
               <ProblemList
                 {problemId}
                 {problems}
-                {collectionSlug}
+                {collectionPath}
                 {sheetSlug}
               />
             {/key}

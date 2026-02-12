@@ -5,11 +5,13 @@
   import type { Sheet, Collection } from "$lib/server/db/schema";
   import { updateSheet } from "../api.remote";
   import { toast } from "svelte-sonner";
+  import { getCollections } from "@/collections/api.remote";
 
-  const { sheet, collections } = $props<{
+  const { sheet } = $props<{
     sheet: Sheet;
-    collections: Collection[];
   }>();
+
+  const collections = await getCollections();
 
   let dialogOpen = $state(false);
   let selectedCollectionId = $state<string | undefined>(undefined);

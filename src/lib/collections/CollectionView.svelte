@@ -1,24 +1,22 @@
 <script lang="ts">
-  import Grid from "$lib/sheets/Grid.svelte";
-  import { getCollections } from "$lib/collections/api.remote";
-  import { getSheetsByCollectionId } from "$lib/sheets/api.remote";
+  import SheetsGrid from "$lib/sheets/Grid.svelte";
+  import CollectionsGrid from "$lib/collections/Grid.svelte";
   import { ChevronLeft } from "@lucide/svelte";
   import { textBookColors } from "@/collections/utils";
   import DropZone from "@/components/DropZone.svelte";
   import { handleUpload } from "@/sheets/upload";
-  import type { Collection, Sheet } from "$lib/server/db/schema";
+  import {
+    getCollectionByPath,
+    getDirectDescendantsOfCollection,
+  } from "./api.remote";
+  import { getSheetsByCollectionId } from "@/sheets/api.remote";
 
-  let { data } = $props<{
-    collections: Collection[];
-    collection: Collection;
-    sheets: Sheet[];
-    collectionSlug?: string;
-  }>();
+  let { collectionPath } = $props<{ collectionPath: string }>();
 
-  const collections = await getCollections();
-  const collection = $derived(
-    collections.find((c) => c.slug === data.collectionSlug)!,
+  const descendants = $derived(
+    await getDirectDescendantsOfCollection({ collectionPath }),
   );
+  const collection = $derived(await getCollectionByPath(collectionPath));
   const sheets = $derived(await getSheetsByCollectionId(collection.id));
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
@@ -47,9 +45,8 @@
       </div>
     </div>
 
-    <!-- Grid of Sheets -->
-    {#if sheets}
-      <Grid {sheets} {collections} collectionSlug={collection?.slug ?? null} />
-    {/if}
-  </div>
-</DropZone>
+    <CollectionsGrid collections={descendants} />
+
+    <SheetsGrid {sheets} {collectionPath} />
+  </div></DropZone
+>

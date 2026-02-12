@@ -9,8 +9,11 @@
   import { handleUpload } from "@/sheets/upload";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
 
-  const sheets = $derived(await getStandaloneSheets());
-  const collections = $derived(await getCollections());
+  const data = $derived(
+    await Promise.all([getStandaloneSheets(), getCollections()]),
+  );
+  const sheets = $derived(data[0]);
+  const collections = $derived(data[1]);
 
   let createCollectionDialog: { open(): void } | undefined;
 </script>
@@ -43,9 +46,9 @@
         <FileText class="w-5 h-5 text-muted-foreground" />
         <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
       </div>
-      <SheetsGrid {sheets} {collections} collectionSlug={null} />
+      <SheetsGrid {sheets} collectionPath="" />
     </div>
   </div>
 </DropZone>
 
-<CreateCollectionDialog bind:this={createCollectionDialog} />
+<CreateCollectionDialog bind:this={createCollectionDialog} collectionPath="" />

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "47815466-049a-4854-8bf4-2b34811e9221",
+  "id": "4aad570e-ee07-4ff3-ad7d-19f02918945e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "collections": {
@@ -21,9 +21,16 @@
           "notNull": true,
           "autoincrement": false
         },
-        "color": {
-          "name": "color",
+        "path": {
+          "name": "path",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "colorHue": {
+          "name": "colorHue",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
@@ -36,7 +43,15 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "collections_name_unique": {
+          "name": "collections_name_unique",
+          "columns": [
+            "name"
+          ],
+          "isUnique": true
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -109,8 +124,12 @@
           "name": "problems_sheetId_sheets_id_fk",
           "tableFrom": "problems",
           "tableTo": "sheets",
-          "columnsFrom": ["sheetId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "sheetId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -131,6 +150,13 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "slug": {
+          "name": "slug",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -157,8 +183,12 @@
           "name": "sheets_collectionId_collections_id_fk",
           "tableFrom": "sheets",
           "tableTo": "collections",
-          "columnsFrom": ["collectionId"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "collectionId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "no action",
           "onUpdate": "no action"
         }

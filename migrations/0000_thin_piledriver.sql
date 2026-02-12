@@ -1,10 +1,12 @@
 CREATE TABLE `collections` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
-	`color` text NOT NULL,
+	`path` text NOT NULL,
+	`colorHue` integer NOT NULL,
 	`createdAt` integer NOT NULL
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX `collections_name_unique` ON `collections` (`name`);--> statement-breakpoint
 CREATE TABLE `problems` (
 	`id` text PRIMARY KEY NOT NULL,
 	`sheetId` text NOT NULL,
@@ -20,6 +22,7 @@ CREATE TABLE `problems` (
 CREATE TABLE `sheets` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
+	`slug` text NOT NULL,
 	`collectionId` text,
 	`createdAt` integer NOT NULL,
 	FOREIGN KEY (`collectionId`) REFERENCES `collections`(`id`) ON UPDATE no action ON DELETE no action

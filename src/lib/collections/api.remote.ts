@@ -7,16 +7,20 @@ import { slugify } from "$lib/utils";
 export const createCollection = command(
   v.object({
     name: v.string(),
+    parentPath: v.string(),
     colorHue: v.number(),
     createdAt: v.number(),
   }),
   async (input) => {
     const db = getDb();
     const id = crypto.randomUUID();
+    const slug = slugify(input.name);
     await db.insert(schema.collections).values({
       id,
-      ...input,
-      slug: slugify(input.name),
+      name: input.name,
+      path: `${input.parentPath}/${slug}`,
+      colorHue: input.colorHue,
+      createdAt: input.createdAt,
     });
     getCollections().refresh();
   },
@@ -28,7 +32,7 @@ export const getCollections = query(async () => {
     .select({
       id: schema.collections.id,
       name: schema.collections.name,
-      slug: schema.collections.slug,
+      path: schema.collections.path,
       colorHue: schema.collections.colorHue,
       createdAt: schema.collections.createdAt,
       sheetCount: sql<number>`count(distinct ${schema.sheets.id})`,
@@ -44,14 +48,75 @@ export const getCollections = query(async () => {
     .orderBy(desc(schema.collections.createdAt));
 });
 
-export const getCollectionBySlug = query(v.string(), async (slug) => {
+export const getCollectionByPath = query(v.string(), async (path) => {
   const db = getDb();
-  const results = await db
+  console.log("Looking for collection with path:", path);
+  const collection = await db
     .select()
     .from(schema.collections)
-    .where(eq(schema.collections.slug, slug));
-  return results[0] ?? null;
+    .where(eq(schema.collections.path, path))
+    .get();
+
+  if (!collection) {
+    throw new Error("Collection not found");
+  }
+
+  return collection;
 });
+
+export const getDirectDescendantsOfCollection = query(
+  v.object({
+    collectionPath: v.string(),
+  }),
+  ({ collectionPath }) => {
+    const db = getDb();
+    const pathPrefix = collectionPath.slice(0, -1);
+    const parentSlashes = (pathPrefix.match(/\//g) || []).length;
+    const likePattern = `${pathPrefix}/%`;
+    return db
+      .select()
+      .from(schema.collections)
+      .where(
+        sql`${schema.collections.path} LIKE ${likePattern}
+        AND (length(${schema.collections.path}) - length(replace(${schema.collections.path}, '/', ''))) = ${parentSlashes + 1}`,
+      )
+      .orderBy(sql`${schema.collections.path}`);
+  },
+);
+
+export const getSheetsInCollection = query(v.string(), (collectionId) => {
+  const db = getDb();
+  return db
+    .select()
+    .from(schema.sheets)
+    .where(eq(schema.sheets.collectionId, collectionId))
+    .orderBy(desc(schema.sheets.createdAt));
+});
+
+export const getCollectionByPathAndItsSheetsAndAndItsDescendants = query(
+  v.string(),
+  async (path) => {
+    const db = getDb();
+    const pathPrefix = path.slice(0, -1);
+    const collectionAndDescendants = await db
+      .select()
+      .from(schema.collections)
+      .where(sql`${schema.collections.path}::text LIKE ${pathPrefix}%`);
+
+    const collection = collectionAndDescendants.find((c) => c.path === path)!;
+    const descendants = collectionAndDescendants.filter((c) => c.path !== path);
+    const sheets = await db
+      .select()
+      .from(schema.sheets)
+      .where(eq(schema.sheets.collectionId, collection.id));
+
+    return {
+      collection,
+      sheets,
+      descendants,
+    };
+  },
+);
 
 export const updateCollection = command(
   v.object({
@@ -62,10 +127,20 @@ export const updateCollection = command(
   async ({ id, newName, newColorHue }) => {
     const db = getDb();
 
+    const collection = await db
+      .select()
+      .from(schema.collections)
+      .where(eq(schema.collections.id, id))
+      .get();
+
+    if (!collection) {
+      throw new Error("Collection not found");
+    }
+
     const patch: Record<string, string | number> = {};
     if (newName) {
       patch.name = newName;
-      patch.slug = slugify(newName);
+      patch.path = collection.path.replace(/[^/]+$/, slugify(newName));
     }
     if (newColorHue !== undefined) {
       patch.colorHue = newColorHue;
