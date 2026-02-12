@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SheetsGrid from "$lib/sheets/Grid.svelte";
+  import Grid from "$lib/sheets/Grid.svelte";
   import { getCollections } from "$lib/collections/api.remote";
   import { getSheetsByCollectionId } from "$lib/sheets/api.remote";
   import { ChevronLeft } from "@lucide/svelte";
@@ -8,22 +8,21 @@
   import { handleUpload } from "@/sheets/upload";
   import type { Collection, Sheet } from "$lib/server/db/schema";
 
-  let data = $props<{
+  interface Props {
     collections: Collection[];
-    collection?: Collection | null;
+    collection: Collection;
     sheets: Sheet[];
     collectionSlug?: string;
-  }>();
+  }
 
-  console.log(data);
+  let { data }: { data: Props } = $props();
 
   const collectionsQuery = getCollections();
-  const collections = $derived(
-    collectionsQuery.current ?? data.collections ?? [],
-  );
+  const collections = $derived(collectionsQuery.current ?? data.collections);
   const collection = $derived(
-    collections.find((c: Collection) => c.slug === data.collectionSlug),
+    collections.find((c) => c.slug === data.collectionSlug) ?? data.collection,
   );
+  const collectionName = $derived(data.collection);
 
   const sheetsQuery = $derived(
     collection ? getSheetsByCollectionId(collection.id) : null,
@@ -33,6 +32,8 @@
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
 </script>
 
+{collectionName}
+{colors.line}
 <DropZone onUpload={handleUpload} class="relative min-h-screen">
   <!-- Color Bar -->
   <div class="h-1 w-screen" style="background-color: {colors.line}"></div>
@@ -48,7 +49,7 @@
       </a>
       <div>
         <h1 class="text-2xl font-bold tracking-tight">
-          {collection.name}
+          {collectionName}
         </h1>
         <p class="text-sm text-muted-foreground">
           {sheets.length ?? 0} sheet{sheets.length !== 1 ? "s" : ""}
@@ -56,9 +57,9 @@
       </div>
     </div>
 
-    <!-- Grid of Sheets -->
+    <!-- Grid of Sheets --> -->
     {#if sheets}
-      <SheetsGrid
+      <Grid
         {sheets}
         collections={collectionsQuery.current ?? collections}
         collectionSlug={collection?.slug ?? null}

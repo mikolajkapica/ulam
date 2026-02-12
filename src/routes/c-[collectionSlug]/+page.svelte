@@ -10,9 +10,4 @@
   }>();
 </script>
 
-<CollectionView
-  collections={data.collections}
-  collection={data.collection}
-  sheets={data.sheets}
-  collectionSlug={data.collectionSlug}
-/>
+<CollectionView {data} />
