@@ -43,7 +43,7 @@
       <Resizable.Pane defaultSize={20} minSize={20}>
         <div class="flex flex-col h-full">
           <header
-            class="flex items-center p-2 border-b bg-background flex-shrink-0"
+            class="flex items-center p-2 border-b bg-background shrink-0"
           >
             <a href={collectionSlug ? `/${collectionSlug}` : "/"}>
               <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
@@ -144,7 +144,7 @@
   </div>
 
   <!-- Desktop Layout (hidden by default, shown on desktop) -->
-  <div class="hidden md:block h-screen overflow-hidden flex flex-col">
+  <div class="hidden md:block h-screen overflow-hidden flex-col">
     {@render desktop()}
   </div>
 {/key}

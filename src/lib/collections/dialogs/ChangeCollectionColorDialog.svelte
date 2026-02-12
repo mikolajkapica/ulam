@@ -41,17 +41,27 @@
         Select a new color for "{collection.name}".
       </Dialog.Description>
     </Dialog.Header>
+
     <div class="space-y-4">
       <HueSlider
         bind:value={newColorHue}
         {hueToHex}
         label="Choose Collection Color"
-      >
-        {#snippet previewDescription()}
-          This color will be applied to "{collection.name}"
-        {/snippet}
-      </HueSlider>
+      />
+      <div class="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+        <div
+          class="w-12 h-12 rounded-lg border-2 border-border shadow-sm"
+          style="background-color: {hueToHex(newColorHue)}"
+        ></div>
+        <div class="flex-1">
+          <p class="text-sm font-medium">Hue: {newColorHue}°</p>
+          <p class="text-xs text-muted-foreground">
+            This color will be applied to "{collection.name}"
+          </p>
+        </div>
+      </div>
     </div>
+
     <Dialog.Footer>
       <Button variant="outline" onclick={() => (changeColorDialogOpen = false)}>
         Cancel

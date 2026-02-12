@@ -1,19 +1,14 @@
 <script lang="ts">
   import { Label } from "$lib/components/ui/label";
-  import type { Snippet } from "svelte";
 
   let {
     value = $bindable(210),
-    label = "Choose Color",
-    showPreview = true,
     hueToHex,
-    previewDescription,
+    label = "Choose Color",
   }: {
     value?: number;
-    label?: string;
-    showPreview?: boolean;
     hueToHex: (hue: number) => string;
-    previewDescription?: Snippet;
+    label?: string;
   } = $props();
 </script>
 
@@ -39,25 +34,6 @@
           #ff0000 100%); --thumb-color: {hueToHex(value)}"
       />
     </div>
-
-    {#if showPreview}
-      <div class="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
-        <div
-          class="w-12 h-12 rounded-lg border-2 border-border shadow-sm"
-          style="background-color: {hueToHex(value)}"
-        ></div>
-        <div class="flex-1">
-          <p class="text-sm font-medium">Hue: {value}°</p>
-          {#if previewDescription}
-            <p class="text-xs text-muted-foreground">
-              {@render previewDescription()}
-            </p>
-          {:else}
-            <p class="text-xs text-muted-foreground">Selected color</p>
-          {/if}
-        </div>
-      </div>
-    {/if}
   </div>
 </div>
 
