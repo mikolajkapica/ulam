@@ -6,16 +6,30 @@
   import { textBookColors } from "@/collections/utils";
   import DropZone from "@/components/DropZone.svelte";
   import { handleUpload } from "@/sheets/upload";
+  import type { Collection, Sheet } from "$lib/server/db/schema";
 
-  const { collectionSlug } = $props<{
-    collectionSlug: string;
+  let data = $props<{
+    collections: Collection[];
+    collection?: Collection | null;
+    sheets: Sheet[];
+    collectionSlug?: string;
   }>();
 
-  const collections = $derived(await getCollections());
-  const collection = $derived(
-    collections.find((c) => c.slug === collectionSlug)!,
+  console.log(data);
+
+  const collectionsQuery = getCollections();
+  const collections = $derived(
+    collectionsQuery.current ?? data.collections ?? [],
   );
-  const sheets = $derived(await getSheetsByCollectionId(collection.id));
+  const collection = $derived(
+    collections.find((c: Collection) => c.slug === data.collectionSlug),
+  );
+
+  const sheetsQuery = $derived(
+    collection ? getSheetsByCollectionId(collection.id) : null,
+  );
+  const sheets = $derived(sheetsQuery?.current ?? data.sheets);
+
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
 </script>
 
@@ -34,17 +48,21 @@
       </a>
       <div>
         <h1 class="text-2xl font-bold tracking-tight">
-          {collection?.name ?? "Not found"}
+          {collection.name}
         </h1>
         <p class="text-sm text-muted-foreground">
-          {sheets?.length ?? 0} sheet{sheets?.length !== 1 ? "s" : ""}
+          {sheets.length ?? 0} sheet{sheets.length !== 1 ? "s" : ""}
         </p>
       </div>
     </div>
 
     <!-- Grid of Sheets -->
-    {#if collection}
-      <SheetsGrid {sheets} {collections} collectionSlug={collection.slug} />
+    {#if sheets}
+      <SheetsGrid
+        {sheets}
+        collections={collectionsQuery.current ?? collections}
+        collectionSlug={collection?.slug ?? null}
+      />
     {/if}
   </div>
 </DropZone>

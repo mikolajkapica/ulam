@@ -1,8 +1,13 @@
 <script lang="ts">
   import CollectionView from "$lib/collections/CollectionView.svelte";
-  import type { PageProps } from "./$types";
+  import type { Collection, Sheet } from "@/server/db/schema";
 
-  let { data }: PageProps = $props();
+  let { data } = $props<{
+    collections: Collection[];
+    collection?: Collection | null;
+    sheets: Sheet[];
+    collectionSlug?: string;
+  }>();
 </script>
 
 <CollectionView
