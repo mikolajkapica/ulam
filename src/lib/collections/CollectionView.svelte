@@ -17,7 +17,7 @@
   const collection = $derived(
     collections.find((c) => c.slug === data.collectionSlug) ?? data.collection,
   );
-  const collectionName = $derived(data.collection?.name);
+  const collectionName = $derived(collection?.name);
 
   const sheetsQuery = $derived(
     collection ? getSheetsByCollectionId(collection.id) : null,
