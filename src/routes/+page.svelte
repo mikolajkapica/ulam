@@ -1,9 +1,12 @@
-<script>
+<script lang="ts">
   import DashboardView from "@/views/DashboardView.svelte";
+  import type { PageProps } from "./$types";
+
+  let { data }: PageProps = $props();
 </script>
 
 <svelte:boundary>
-  <DashboardView />
+  <DashboardView {data} />
 
   {#snippet pending()}
     <div></div>

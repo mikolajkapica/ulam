@@ -37,7 +37,6 @@
   }
 
   async function handleInput(val: string) {
-    userSolution = val;
     await updateProblemUserSolution({
       id: problem.id,
       userSolution: val,

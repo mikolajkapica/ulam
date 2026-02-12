@@ -27,7 +27,7 @@
 >
   <ContextMenu.Root>
     <ContextMenu.Trigger
-      class="group relative flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer block"
+      class="group relative flex flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer min-h-[350px]"
     >
       <!-- Left border accent -->
       <div
@@ -36,7 +36,7 @@
 
       <!-- Content -->
       <div
-        class="ruled-lines pl-5 pr-3.5 pt-4 pb-4 flex flex-col justify-between"
+        class="ruled-lines pl-5 pr-3.5 pt-4 pb-4 flex flex-col justify-between flex-1"
       >
         <!-- Name -->
         <span class="text-sm font-semibold leading-snug line-clamp-3">
@@ -79,6 +79,6 @@
       var(--border) 23px,
       var(--border) 24px
     );
-    background-position: 0 11px;
+    background-position: 0 -10px;
   }
 </style>
