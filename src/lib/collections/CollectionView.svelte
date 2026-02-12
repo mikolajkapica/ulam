@@ -28,6 +28,7 @@
     collection ? getSheetsByCollectionId(collection.id) : null,
   );
   const sheets = $derived(sheetsQuery?.current ?? data.sheets);
+  console.log(sheets);
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
 </script>
@@ -52,7 +53,7 @@
           {collectionName}
         </h1>
         <p class="text-sm text-muted-foreground">
-          {sheets.length ?? 0} sheet{sheets.length !== 1 ? "s" : ""}
+          <!-- {sheets?.length ?? 0} sheet{sheets?.length !== 1 ? "s" : ""} -->
         </p>
       </div>
     </div>
