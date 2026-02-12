@@ -80,7 +80,7 @@
     {/if}
 
     <Accordion.Root type="multiple" class="w-full">
-      {#each problem.hintSteps as step, index (step)}
+      {#each [problem.hintSteps] as step, index (step)}
         <Accordion.Item value="step-{index}">
           <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
           <Accordion.Content>

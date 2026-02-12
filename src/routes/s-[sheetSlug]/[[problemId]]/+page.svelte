@@ -3,8 +3,8 @@
   import { page } from "$app/state";
 
   const collectionSlug = undefined;
-  const sheetSlug = page.params.sheetSlug!;
-  const problemId = page.params.problemId;
+  const sheetSlug = $derived(page.params.sheetSlug!);
+  const problemId = $derived(page.params.problemId);
 </script>
 
 <ProblemView {collectionSlug} {sheetSlug} {problemId} />
