@@ -1,36 +1,53 @@
-import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+export type Collection = {
+  id: string;
+  name: string;
+  slug: string;
+  colorHue: number;
+  createdAt: number;
+};
 
-export const collections = sqliteTable("collections", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull().unique(),
-  slug: text("slug").notNull().unique(),
-  colorHue: integer("colorHue").notNull(),
-  createdAt: integer("createdAt").notNull(),
-});
-export type Collection = typeof collections.$inferSelect;
-export type NewCollection = typeof collections.$inferInsert;
+export type NewCollection = {
+  id?: string;
+  name: string;
+  slug: string;
+  colorHue: number;
+  createdAt: number;
+};
 
-export const sheets = sqliteTable("sheets", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  slug: text("slug").notNull(),
-  collectionId: text("collectionId").references(() => collections.id),
-  createdAt: integer("createdAt").notNull(),
-});
-export type Sheet = typeof sheets.$inferSelect;
-export type NewSheet = typeof sheets.$inferInsert;
+export type Sheet = {
+  id: string;
+  name: string;
+  slug: string;
+  collectionId: string | null;
+  createdAt: number;
+};
 
-export const problems = sqliteTable("problems", {
-  id: text("id").primaryKey(),
-  sheetId: text("sheetId")
-    .notNull()
-    .references(() => sheets.id),
-  statement: text("statement").notNull(),
-  state: text("state").notNull().default("normal"),
-  userSolution: text("userSolution"),
-  agentSolution: text("agentSolution"),
-  hintSteps: text("hintSteps"),
-  createdAt: integer("createdAt").notNull(),
-});
-export type Problem = typeof problems.$inferSelect;
-export type NewProblem = typeof problems.$inferInsert;
+export type NewSheet = {
+  id?: string;
+  name: string;
+  slug: string;
+  collectionId?: string | null;
+  createdAt: number;
+};
+
+export type Problem = {
+  id: string;
+  sheetId: string;
+  statement: string;
+  state: string;
+  userSolution: string | null;
+  agentSolution: string | null;
+  hintSteps: string | null;
+  createdAt: number;
+};
+
+export type NewProblem = {
+  id?: string;
+  sheetId: string;
+  statement: string;
+  state?: string;
+  userSolution?: string | null;
+  agentSolution?: string | null;
+  hintSteps?: string | null;
+  createdAt: number;
+};

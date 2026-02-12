@@ -5,10 +5,4 @@
   let { data }: PageProps = $props();
 </script>
 
-<svelte:boundary>
-  <DashboardView {data} />
-
-  {#snippet pending()}
-    <div></div>
-  {/snippet}
-</svelte:boundary>
+<DashboardView collections={data.collections} />
