@@ -9,16 +9,8 @@
   import { handleUpload } from "@/sheets/upload";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
 
-  let data = $props<{
-    sheets: Awaited<ReturnType<typeof getStandaloneSheets>>;
-    collections: Awaited<ReturnType<typeof getCollections>>;
-  }>();
-
-  const sheetsQuery = getStandaloneSheets();
-  const collectionsQuery = getCollections();
-
-  const sheets = $derived(sheetsQuery.current ?? data.sheets);
-  const collections = $derived(collectionsQuery.current ?? data.collections);
+  const sheets = $derived(await getStandaloneSheets());
+  const collections = $derived(await getCollections());
 
   let createCollectionDialog: { open(): void } | undefined;
 </script>

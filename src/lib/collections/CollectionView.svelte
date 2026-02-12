@@ -8,33 +8,22 @@
   import { handleUpload } from "@/sheets/upload";
   import type { Collection, Sheet } from "$lib/server/db/schema";
 
-  interface Props {
+  let { data } = $props<{
     collections: Collection[];
     collection: Collection;
     sheets: Sheet[];
     collectionSlug?: string;
-  }
+  }>();
 
-  let { data }: { data: Props } = $props();
-
-  const collectionsQuery = getCollections();
-  const collections = $derived(collectionsQuery.current ?? data.collections);
+  const collections = await getCollections();
   const collection = $derived(
-    collections.find((c) => c.slug === data.collectionSlug) ?? data.collection,
+    collections.find((c) => c.slug === data.collectionSlug)!,
   );
-  const collectionName = $derived(data.collection);
-
-  const sheetsQuery = $derived(
-    collection ? getSheetsByCollectionId(collection.id) : null,
-  );
-  const sheets = $derived(sheetsQuery?.current ?? data.sheets);
-  console.log(sheets);
+  const sheets = $derived(await getSheetsByCollectionId(collection.id));
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
 </script>
 
-{collectionName}
-{colors.line}
 <DropZone onUpload={handleUpload} class="relative min-h-screen">
   <!-- Color Bar -->
   <div class="h-1 w-screen" style="background-color: {colors.line}"></div>
@@ -50,21 +39,17 @@
       </a>
       <div>
         <h1 class="text-2xl font-bold tracking-tight">
-          {collectionName}
+          {collection.name}
         </h1>
         <p class="text-sm text-muted-foreground">
-          <!-- {sheets?.length ?? 0} sheet{sheets?.length !== 1 ? "s" : ""} -->
+          {sheets?.length ?? 0} sheet{sheets?.length !== 1 ? "s" : ""}
         </p>
       </div>
     </div>
 
-    <!-- Grid of Sheets --> -->
+    <!-- Grid of Sheets -->
     {#if sheets}
-      <Grid
-        {sheets}
-        collections={collectionsQuery.current ?? collections}
-        collectionSlug={collection?.slug ?? null}
-      />
+      <Grid {sheets} {collections} collectionSlug={collection?.slug ?? null} />
     {/if}
   </div>
 </DropZone>
