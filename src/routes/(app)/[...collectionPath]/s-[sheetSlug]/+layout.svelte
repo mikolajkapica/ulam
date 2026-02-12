@@ -1,3 +1,119 @@
-sheet and problems layout
+<script lang="ts">
+  import * as Resizable from "$lib/components/ui/resizable";
+  import * as Drawer from "$lib/components/ui/drawer";
+  import { Button } from "$lib/components/ui/button";
+  import { List, ChevronLeft } from "@lucide/svelte";
+  import { getSheetByPath } from "@/collections/api.remote";
+  import { getProblemsForSheet } from "@/problems/api.remote";
+  import { page } from "$app/state";
+  import { ScrollArea } from "@/components/ui/scroll-area";
+  import { cn } from "@/utils";
 
-{@render children()}
+  const { children } = $props();
+  const { collectionPath, sheetSlug, problemId } = page.params;
+
+  if (!collectionPath || !sheetSlug) {
+    throw new Error("Missing collectionPath or sheetSlug in URL parameters");
+  }
+
+  const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
+  const problems = $derived(await getProblemsForSheet(sheet.id));
+
+  let isDrawerOpen = $state(false);
+</script>
+
+{#snippet list()}
+  <div class="flex flex-col h-full">
+    <ScrollArea class="flex-1">
+      <div class="divide-y">
+        {#each problems as p (p.id)}
+          <a
+            href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
+            class={cn(
+              "block w-full text-left p-4 hover:bg-accent/50",
+              problemId === p.id && "bg-accent",
+            )}
+          >
+            <p class="text-sm truncate">{p.statement}</p>
+          </a>
+        {/each}
+      </div>
+    </ScrollArea>
+  </div>
+{/snippet}
+
+{#snippet desktop()}
+  <main class="flex-1 overflow-hidden h-full">
+    <Resizable.PaneGroup direction="horizontal" class="h-full">
+      <Resizable.Pane defaultSize={20} minSize={20}>
+        <div class="flex flex-col h-full">
+          <header class="flex items-center p-2 border-b bg-background shrink-0">
+            <a href={collectionPath}>
+              <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
+                <ChevronLeft class="h-4 w-4" />
+              </Button>
+            </a>
+            <h1 class="ml-2 font-semibold text-sm truncate">Problems</h1>
+          </header>
+          <div class="flex-1 overflow-hidden">
+            {#if problems}
+              {#key problemId}
+                {@render list()}
+              {/key}
+            {/if}
+          </div>
+        </div>
+      </Resizable.Pane>
+      <Resizable.Handle />
+      <Resizable.Pane defaultSize={80}>
+        <div class="h-full">
+          {@render children()}
+        </div>
+      </Resizable.Pane>
+    </Resizable.PaneGroup>
+  </main>
+{/snippet}
+
+{#snippet mobile()}
+  <header class="flex items-center p-2 border-b bg-background">
+    <Drawer.Root bind:open={isDrawerOpen}>
+      <Button
+        variant="ghost"
+        size="icon"
+        onclick={() => (isDrawerOpen = true)}
+        aria-label="Open problems list"
+      >
+        <List class="h-5 w-5" />
+      </Button>
+      <Drawer.Content class="h-[80vh]">
+        <div class="h-full overflow-hidden">
+          {@render list()}
+        </div>
+      </Drawer.Content>
+    </Drawer.Root>
+    <h1 class="ml-2 font-semibold text-sm truncate">
+      {problemId ? "Problem Details" : "Select a Problem"}
+    </h1>
+  </header>
+  <main class="flex-1 overflow-hidden">
+    <Resizable.PaneGroup direction="horizontal" class="h-full">
+      <Resizable.Pane defaultSize={100}>
+        <div class="h-full">
+          {@render children()}
+        </div>
+      </Resizable.Pane>
+    </Resizable.PaneGroup>
+  </main>
+{/snippet}
+
+{#key problemId}
+  <!-- Mobile Layout (shown by default, hidden on desktop) -->
+  <div class="md:hidden h-screen overflow-hidden flex flex-col">
+    {@render mobile()}
+  </div>
+
+  <!-- Desktop Layout (hidden by default, shown on desktop) -->
+  <div class="hidden md:block h-screen overflow-hidden flex-col">
+    {@render desktop()}
+  </div>
+{/key}

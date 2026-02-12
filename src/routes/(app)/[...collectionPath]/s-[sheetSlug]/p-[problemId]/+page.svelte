@@ -1,1 +1,112 @@
-problem
+<script lang="ts">
+  import { marked } from "marked";
+  import { Button } from "$lib/components/ui/button";
+  import { Textarea } from "$lib/components/ui/textarea";
+  import { ScrollArea } from "$lib/components/ui/scroll-area";
+  import * as Accordion from "$lib/components/ui/accordion";
+  import { cn } from "$lib/utils";
+  import { page } from "$app/state";
+  import {
+    checkAnswer,
+    getProblemByPath,
+    updateProblemUserSolution,
+  } from "@/problems/api.remote";
+
+  const { collectionPath, sheetSlug, problemId } = page.params;
+  if (!collectionPath || !sheetSlug || !problemId) {
+    throw new Error(
+      "Missing collectionPath, sheetSlug, or problemId in URL parameters",
+    );
+  }
+
+  // TODO have problems in a store
+  const problem = $derived(
+    await getProblemByPath({ collectionPath, sheetSlug, problemId }),
+  );
+
+  let isChecking = $state(false);
+  let userSolution = $derived(problem.userSolution || "");
+  let feedback = $state<{
+    isCorrect: boolean;
+    verdict: string;
+    details: string;
+  } | null>(null);
+
+  async function handleCheckAnswer() {
+    if (!problem.userSolution || !problem.agentSolution || isChecking) {
+      return;
+    }
+
+    isChecking = true;
+
+    try {
+      feedback = await checkAnswer({
+        statement: problem.statement,
+        agentSolution: problem.agentSolution,
+        userSolution: userSolution,
+      });
+    } finally {
+      isChecking = false;
+    }
+  }
+
+  async function handleInput(val: string) {
+    await updateProblemUserSolution({
+      id: problem.id,
+      userSolution: val,
+    });
+  }
+</script>
+
+<ScrollArea class="h-full">
+  <div class="p-4 space-y-4">
+    {@html marked(problem.statement)}
+
+    <Textarea
+      value={userSolution}
+      oninput={(e) => handleInput(e.currentTarget.value)}
+      placeholder="Your solution..."
+      class="min-h-37.5 font-mono"
+    />
+
+    <Button onclick={handleCheckAnswer} disabled={!userSolution || isChecking}>
+      {isChecking ? "Checking..." : "Get Feedback"}
+    </Button>
+
+    {#if feedback}
+      <div
+        class={cn(
+          "p-4 rounded-md ",
+          feedback.isCorrect
+            ? "bg-muted"
+            : "bg-destructive/10 text-destructive",
+        )}
+      >
+        <h3 class="font-semibold mb-2">
+          {feedback.isCorrect ? "Correct!" : "Incorrect"}
+        </h3>
+        <p class="mb-2">{feedback.verdict}</p>
+        {#if feedback.details}
+          <pre class="whitespace-pre-wrap text-sm">{feedback.details}</pre>
+        {/if}
+      </div>
+    {/if}
+
+    <Accordion.Root type="multiple" class="w-full">
+      {#each [problem.hintSteps] as step, index (step)}
+        <Accordion.Item value="step-{index}">
+          <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
+          <Accordion.Content>
+            {step}
+          </Accordion.Content>
+        </Accordion.Item>
+      {/each}
+      <Accordion.Item value="solution">
+        <Accordion.Trigger>Solution</Accordion.Trigger>
+        <Accordion.Content>
+          {problem.agentSolution}
+        </Accordion.Content>
+      </Accordion.Item>
+    </Accordion.Root>
+  </div>
+</ScrollArea>

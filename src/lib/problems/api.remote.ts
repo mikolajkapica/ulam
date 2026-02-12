@@ -1,9 +1,10 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
-import { eq, asc } from "drizzle-orm";
+import { and, eq, asc } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
+import type { Problem } from "@/server/db/schema";
 
 export const createProblems = command(
   v.array(
@@ -39,6 +40,48 @@ export const getProblemsForSheet = query(v.string(), async (sheetId) => {
     .where(eq(schema.problems.sheetId, sheetId))
     .orderBy(asc(schema.problems.createdAt));
 });
+
+export const getProblemByPath = query(
+  v.object({
+    collectionPath: v.string(),
+    sheetSlug: v.string(),
+    problemId: v.string(),
+  }),
+  async ({ collectionPath, sheetSlug, problemId }): Promise<Problem> => {
+    const db = getDb();
+    const problem = await db
+      .select({
+        id: schema.problems.id,
+        sheetId: schema.problems.sheetId,
+        statement: schema.problems.statement,
+        state: schema.problems.state,
+        userSolution: schema.problems.userSolution,
+        agentSolution: schema.problems.agentSolution,
+        hintSteps: schema.problems.hintSteps,
+        createdAt: schema.problems.createdAt,
+      })
+      .from(schema.problems)
+      .leftJoin(schema.sheets, eq(schema.problems.sheetId, schema.sheets.id))
+      .leftJoin(
+        schema.collections,
+        eq(schema.sheets.collectionId, schema.collections.id),
+      )
+      .where(
+        and(
+          eq(schema.problems.id, problemId),
+          eq(schema.sheets.slug, sheetSlug),
+          eq(schema.collections.path, collectionPath),
+        ),
+      )
+      .get();
+
+    if (!problem) {
+      throw new Error("Problem not found");
+    }
+
+    return problem;
+  },
+);
 
 export const updateProblemUserSolution = command(
   v.object({

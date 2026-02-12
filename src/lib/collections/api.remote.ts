@@ -1,7 +1,8 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
-import { eq, sql, desc } from "drizzle-orm";
+import type { Sheet } from "$lib/server/db/schema";
+import { and, eq, sql, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
 
 export const createCollection = command(
@@ -92,6 +93,42 @@ export const getSheetsInCollection = query(v.string(), (collectionId) => {
     .where(eq(schema.sheets.collectionId, collectionId))
     .orderBy(desc(schema.sheets.createdAt));
 });
+
+export const getSheetByPath = query(
+  v.object({
+    collectionPath: v.string(),
+    sheetSlug: v.string(),
+  }),
+  async ({ collectionPath, sheetSlug }): Promise<Sheet> => {
+    const db = getDb();
+    const sheet = await db
+      .select({
+        id: schema.sheets.id,
+        name: schema.sheets.name,
+        slug: schema.sheets.slug,
+        collectionId: schema.sheets.collectionId,
+        createdAt: schema.sheets.createdAt,
+      })
+      .from(schema.sheets)
+      .leftJoin(
+        schema.collections,
+        eq(schema.sheets.collectionId, schema.collections.id),
+      )
+      .where(
+        and(
+          eq(schema.collections.path, collectionPath),
+          eq(schema.sheets.slug, sheetSlug),
+        ),
+      )
+      .get();
+
+    if (!sheet) {
+      throw new Error("Sheet not found");
+    }
+
+    return sheet;
+  },
+);
 
 export const getCollectionByPathAndItsSheetsAndAndItsDescendants = query(
   v.string(),

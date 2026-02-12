@@ -10,7 +10,13 @@ import {
 } from "@/problems/api.remote";
 
 // ready and processing/pending problems
-export async function handleUpload(files: File[]): Promise<void> {
+export async function handleUpload({
+  files,
+  collectionId,
+}: {
+  files: File[];
+  collectionId: string | null;
+}): Promise<void> {
   try {
     const extractions = await Promise.all(
       files.map(async (file) => {
@@ -29,7 +35,7 @@ export async function handleUpload(files: File[]): Promise<void> {
     await createSheet({
       id: sheetId,
       name: sheetName,
-      collectionId: null,
+      collectionId,
       createdAt: Date.now(),
     });
 
