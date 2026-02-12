@@ -42,9 +42,7 @@
     <Resizable.PaneGroup direction="horizontal" class="h-full">
       <Resizable.Pane defaultSize={20} minSize={20}>
         <div class="flex flex-col h-full">
-          <header
-            class="flex items-center p-2 border-b bg-background shrink-0"
-          >
+          <header class="flex items-center p-2 border-b bg-background shrink-0">
             <a href={collectionSlug ? `/${collectionSlug}` : "/"}>
               <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                 <ChevronLeft class="h-4 w-4" />
