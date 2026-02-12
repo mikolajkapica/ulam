@@ -12,11 +12,9 @@
     updateProblemUserSolution,
   } from "@/problems/api.remote";
 
-  const { collectionPath, sheetSlug, problemId } = page.params;
-  if (!collectionPath || !sheetSlug || !problemId) {
-    throw new Error(
-      "Missing collectionPath, sheetSlug, or problemId in URL parameters",
-    );
+  const { collectionPath = "", sheetSlug, problemId } = page.params;
+  if (!sheetSlug || !problemId) {
+    throw new Error("Missing sheetSlug, or problemId in URL parameters");
   }
 
   // TODO have problems in a store

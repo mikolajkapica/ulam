@@ -3,22 +3,29 @@
   import DropZone from "$lib/components/DropZone.svelte";
   import SheetsGrid from "$lib/sheets/Grid.svelte";
   import { BookOpen, FileText, Plus } from "@lucide/svelte";
-  import { getStandaloneSheets } from "$lib/sheets/api.remote";
-  import { getCollections } from "$lib/collections/api.remote";
+  import { getSheetsByCollectionId } from "$lib/sheets/api.remote";
+  import { getDirectDescendantsOfCollection } from "$lib/collections/api.remote";
   import { Button } from "@/components/ui/button";
   import { handleUpload } from "@/sheets/upload";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
+  import { ROOT_COLLECTION_ID, ROOT_COLLECTION_PATH } from "@/server/db";
 
-  const data = $derived(
-    await Promise.all([getStandaloneSheets(), getCollections()]),
-  );
-  const sheets = $derived(data[0]);
-  const collections = $derived(data[1]);
+  const collections = await getDirectDescendantsOfCollection({
+    collectionPath: ROOT_COLLECTION_PATH,
+  });
+  const sheets = await getSheetsByCollectionId(ROOT_COLLECTION_ID);
 
   let createCollectionDialog: { open(): void } | undefined;
 </script>
 
-<DropZone onUpload={handleUpload} class="relative min-h-screen">
+<DropZone
+  onUpload={(files) =>
+    handleUpload({
+      files,
+      collectionId: "root",
+    })}
+  class="relative min-h-screen"
+>
   <div class="mx-auto px-4 pt-12 pb-16 max-w-7xl space-y-6">
     <!-- Collections -->
     <div>

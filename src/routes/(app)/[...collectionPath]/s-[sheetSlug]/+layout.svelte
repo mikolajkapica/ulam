@@ -10,9 +10,9 @@
   import { cn } from "@/utils";
 
   const { children } = $props();
-  const { collectionPath, sheetSlug, problemId } = page.params;
+  const { collectionPath = "", sheetSlug, problemId } = page.params;
 
-  if (!collectionPath || !sheetSlug) {
+  if (!sheetSlug) {
     throw new Error("Missing collectionPath or sheetSlug in URL parameters");
   }
 

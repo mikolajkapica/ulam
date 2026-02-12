@@ -3,6 +3,7 @@
   import UploadCard from "./UploadCard.svelte";
   import type { Sheet } from "$lib/server/db/schema";
   import { handleUpload } from "./upload";
+  import { getCollectionByPath } from "@/collections/api.remote";
 
   let { sheets, collectionPath } = $props<{
     sheets: Sheet[];
@@ -14,8 +15,14 @@
 
   async function onFileChange(e: Event): Promise<void> {
     const target = e.target as HTMLInputElement;
+    const collection =
+      collectionPath === "" ? null : await getCollectionByPath(collectionPath);
+
     if (target.files && target.files.length > 0) {
-      await handleUpload(Array.from(target.files));
+      await handleUpload({
+        files: Array.from(target.files),
+        collectionId: collection?.id ?? null,
+      });
     }
   }
 </script>

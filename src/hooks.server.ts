@@ -9,7 +9,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     );
   }
 
-  initDb(db);
+  await initDb(db);
 
   return resolve(event);
 };

@@ -51,7 +51,6 @@ export const getCollections = query(async () => {
 
 export const getCollectionByPath = query(v.string(), async (path) => {
   const db = getDb();
-  console.log("Looking for collection with path:", path);
   const collection = await db
     .select()
     .from(schema.collections)
