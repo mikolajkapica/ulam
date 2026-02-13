@@ -20,8 +20,22 @@
     collectionId: string;
   }>();
 
-  const sheets = $derived(await getSheetsByCollectionId(collectionId));
-  const collections = $derived(await getCollections());
+  let sheets = $state<Sheet[]>([]);
+  let collections = $state<Awaited<ReturnType<typeof getCollections>>>([]);
+
+  $effect(() => {
+    getSheetsByCollectionId(collectionId).then((data) => {
+      sheets = data;
+    });
+  });
+
+  $effect(() => {
+    if (isMoveDialogOpen) {
+      getCollections().then((data) => {
+        collections = data;
+      });
+    }
+  });
 
   let uploading = $state(false);
   let fileInput: HTMLInputElement | undefined;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Drawer as DrawerPrimitive } from "vaul-svelte";
+  import type { Dialog as DialogPrimitive } from "bits-ui";
   import DrawerPortal from "./drawer-portal.svelte";
   import DrawerOverlay from "./drawer-overlay.svelte";
   import { cn } from "$lib/utils";
@@ -7,12 +8,11 @@
   import type { WithoutChildrenOrChild } from "$lib/utils";
 
   let {
-    ref = $bindable(null),
     class: className,
     portalProps,
     children,
     ...restProps
-  }: DrawerPrimitive.ContentProps & {
+  }: DialogPrimitive.ContentProps & {
     portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DrawerPortal>>;
   } = $props();
 </script>
@@ -20,7 +20,6 @@
 <DrawerPortal {...portalProps}>
   <DrawerOverlay />
   <DrawerPrimitive.Content
-    bind:ref
     data-slot="drawer-content"
     class={cn(
       "group/drawer-content bg-background fixed z-50 flex h-auto flex-col",
