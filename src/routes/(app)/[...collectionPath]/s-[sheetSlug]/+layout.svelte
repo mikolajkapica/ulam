@@ -13,6 +13,9 @@
 
   const collectionPath = page.params.collectionPath ?? "";
   const sheetSlug = page.params.sheetSlug;
+  if (!sheetSlug) {
+    throw new Error("Missing sheetSlug in URL parameters");
+  }
   const problemId = $derived(page.params.problemId);
 
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));

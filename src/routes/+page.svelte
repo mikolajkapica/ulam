@@ -27,6 +27,11 @@
   class="relative min-h-screen"
 >
   <div class="mx-auto px-4 max-w-7xl space-y-8 my-8">
+    <!-- Header -->
+    <div>
+      <h1 class="text-3xl font-bold tracking-tight">Ulam</h1>
+    </div>
+
     <!-- Collections -->
     <div>
       <div class="flex items-center justify-between mb-4">
