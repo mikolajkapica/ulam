@@ -45,7 +45,7 @@
       await updateCollection({
         id: activeCollection.id,
         newName,
-      });
+      }).updates(getDirectDescendantsOfCollection({ collectionPath }));
     } catch (error) {
       console.error("Error renaming collection:", error);
       toast("Error renaming collection");
@@ -56,9 +56,8 @@
     if (!activeCollection) return;
     try {
       await deleteCollection({
-        path: activeCollection.path,
         id: activeCollection.id,
-      });
+      }).updates(getDirectDescendantsOfCollection({ collectionPath }));
     } catch (error) {
       console.error("Error deleting collection:", error);
       toast("Error deleting collection");
@@ -71,7 +70,7 @@
       await updateCollection({
         id: activeCollection.id,
         newColorHue,
-      });
+      }).updates(getDirectDescendantsOfCollection({ collectionPath }));
     } catch (error) {
       console.error("Error changing collection color:", error);
       toast("Error changing collection color");

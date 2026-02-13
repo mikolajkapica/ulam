@@ -23,10 +23,6 @@ export const createCollection = command(
       colorHue: input.colorHue,
       createdAt: input.createdAt,
     });
-    getCollections().refresh();
-    getDirectDescendantsOfCollection({
-      collectionPath: input.parentPath,
-    }).refresh();
   },
 );
 
@@ -161,16 +157,12 @@ export const updateCollection = command(
         .set(patch)
         .where(eq(schema.collections.id, id));
     }
-
-    getDirectDescendantsOfCollection({
-      collectionPath: collection.path.split("/").slice(0, -1).join("/"),
-    }).refresh();
   },
 );
 
 export const deleteCollection = command(
-  v.object({ path: v.string(), id: v.string() }),
-  async ({ path, id }) => {
+  v.object({ id: v.string() }),
+  async ({ id }) => {
     const db = getDb();
 
     // Get all sheets in the collection
@@ -191,9 +183,5 @@ export const deleteCollection = command(
 
     // Delete the collection itself
     await db.delete(schema.collections).where(eq(schema.collections.id, id));
-
-    getDirectDescendantsOfCollection({
-      collectionPath: path.split("/").slice(0, -1).join("/"),
-    }).refresh();
   },
 );

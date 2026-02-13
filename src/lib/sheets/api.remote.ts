@@ -130,12 +130,6 @@ export const updateSheet = command(
     if (Object.keys(patch).length > 0) {
       await db.update(schema.sheets).set(patch).where(eq(schema.sheets.id, id));
     }
-
-    // Refresh queries
-    getSheetsByCollectionId(oldCollectionId).refresh();
-    if (newCollectionId !== undefined && newCollectionId !== null) {
-      getSheetsByCollectionId(newCollectionId).refresh();
-    }
   },
 );
 
@@ -144,7 +138,7 @@ export const deleteSheet = command(
     id: v.string(),
     collectionId: v.nullable(v.string()),
   }),
-  async ({ id, collectionId }) => {
+  async ({ id }) => {
     const db = getDb();
 
     // Delete all problems first
@@ -152,7 +146,5 @@ export const deleteSheet = command(
 
     // Then delete the sheet
     await db.delete(schema.sheets).where(eq(schema.sheets.id, id));
-
-    getSheetsByCollectionId(collectionId).refresh();
   },
 );

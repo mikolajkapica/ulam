@@ -65,7 +65,7 @@
         id: activeSheet.id,
         oldCollectionId: activeSheet.collectionId,
         newName,
-      });
+      }).updates(getSheetsByCollectionId(collectionId));
     } catch (error) {
       console.error("Error renaming sheet:", error);
       toast("Error renaming sheet");
@@ -78,7 +78,7 @@
       await deleteSheet({
         id: activeSheet.id,
         collectionId: activeSheet.collectionId,
-      });
+      }).updates(getSheetsByCollectionId(collectionId));
     } catch (error) {
       console.error("Error deleting sheet:", error);
       toast("Error deleting sheet");
@@ -92,7 +92,7 @@
         id: activeSheet.id,
         oldCollectionId: activeSheet.collectionId,
         newCollectionId,
-      });
+      }).updates(getSheetsByCollectionId(collectionId));
     } catch (error) {
       console.error("Error moving sheet:", error);
       toast("Error moving sheet");
