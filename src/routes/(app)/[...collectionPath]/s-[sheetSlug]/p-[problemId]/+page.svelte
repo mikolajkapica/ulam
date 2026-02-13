@@ -12,10 +12,18 @@
     updateProblemUserSolution,
   } from "@/problems/api.remote";
 
-  const { collectionPath = "", sheetSlug, problemId } = page.params;
-  if (!sheetSlug || !problemId) {
+  const collectionPath = page.params.collectionPath ?? "";
+  const sheetSlug = page.params.sheetSlug;
+  if (!sheetSlug) {
     throw new Error("Missing sheetSlug, or problemId in URL parameters");
   }
+  const problemId = $derived.by(() => {
+    const id = page.params.problemId;
+    if (!id) {
+      throw new Error("Missing problemId in URL parameters");
+    }
+    return id;
+  });
 
   // TODO have problems in a store
   const problem = $derived(

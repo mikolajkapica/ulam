@@ -194,6 +194,9 @@ export const updateCollection = command(
     }
 
     getCollections().refresh();
+    getDirectDescendantsOfCollection({
+      collectionPath: collection.path.split("/").slice(0, -1).join("/"),
+    }).refresh()
   },
 );
 

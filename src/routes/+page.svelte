@@ -26,10 +26,10 @@
     })}
   class="relative min-h-screen"
 >
-  <div class="mx-auto px-4 pt-12 pb-16 max-w-7xl space-y-6">
+  <div class="mx-auto px-4 max-w-7xl space-y-8 my-8">
     <!-- Collections -->
     <div>
-      <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-3">
           <BookOpen class="w-5 h-5 text-muted-foreground" />
           <h2 class="text-lg font-semibold tracking-tight">Collections</h2>
@@ -49,7 +49,7 @@
 
     <!-- Sheets -->
     <div>
-      <div class="flex items-center gap-3 mb-6">
+      <div class="flex items-center gap-3 mb-4">
         <FileText class="w-5 h-5 text-muted-foreground" />
         <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
       </div>

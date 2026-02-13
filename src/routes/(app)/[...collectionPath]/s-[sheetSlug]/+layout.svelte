@@ -10,15 +10,10 @@
   import { cn } from "@/utils";
 
   const { children } = $props();
-  const { collectionPath = "", sheetSlug, problemId } = page.params;
 
-  console.log("collectionPath:", collectionPath);
-  console.log("sheetSlug:", sheetSlug);
-  console.log("problemId:", problemId);
-
-  if (!sheetSlug) {
-    throw new Error("Missing collectionPath or sheetSlug in URL parameters");
-  }
+  const collectionPath = page.params.collectionPath ?? "";
+  const sheetSlug = page.params.sheetSlug;
+  const problemId = $derived(page.params.problemId);
 
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
   const problems = $derived(await getProblemsForSheet(sheet.id));
@@ -52,7 +47,7 @@
       <Resizable.Pane defaultSize={20} minSize={20}>
         <div class="flex flex-col h-full">
           <header class="flex items-center p-2 border-b bg-background shrink-0">
-            <a href={collectionPath === "" ? "/" : collectionPath}>
+            <a href={`/${collectionPath}`}>
               <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                 <ChevronLeft class="h-4 w-4" />
               </Button>
