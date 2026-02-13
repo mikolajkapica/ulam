@@ -2,34 +2,27 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import type { Sheet } from "$lib/server/db/schema";
-  import { deleteSheet } from "../api.remote";
-  import { toast } from "svelte-sonner";
 
-  const { sheet } = $props<{
+  const { sheet, isOpen, onOpenChange, onConfirm, onCancel } = $props<{
     sheet: Sheet;
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    onConfirm: () => void;
+    onCancel: () => void;
   }>();
 
-  let dialogOpen = $state(false);
-
-  export function open(): void {
-    dialogOpen = true;
+  function handleConfirm(): void {
+    onConfirm();
+    onOpenChange(false);
   }
 
-  async function onDelete(): Promise<void> {
-    try {
-      await deleteSheet({
-        id: sheet.id,
-        collectionId: sheet.collectionId,
-      });
-      dialogOpen = false;
-    } catch (error) {
-      console.error("Error deleting sheet:", error);
-      toast("Error deleting sheet");
-    }
+  function handleCancel(): void {
+    onCancel();
+    onOpenChange(false);
   }
 </script>
 
-<Dialog.Root bind:open={dialogOpen}>
+<Dialog.Root open={isOpen} {onOpenChange}>
   <Dialog.Content>
     <Dialog.Header>
       <Dialog.Title>Delete Sheet</Dialog.Title>
@@ -39,10 +32,8 @@
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (dialogOpen = false)}>
-        Cancel
-      </Button>
-      <Button variant="destructive" onclick={onDelete}>Delete</Button>
+      <Button variant="outline" onclick={handleCancel}>Cancel</Button>
+      <Button variant="destructive" onclick={handleConfirm}>Delete</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

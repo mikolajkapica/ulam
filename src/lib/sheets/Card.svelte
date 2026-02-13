@@ -1,18 +1,14 @@
 <script lang="ts">
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import type { Sheet } from "$lib/server/db/schema";
-  import RenameSheetDialog from "./dialogs/RenameSheetDialog.svelte";
-  import DeleteSheetDialog from "./dialogs/DeleteSheetDialog.svelte";
-  import MoveSheetDialog from "./dialogs/MoveSheetDialog.svelte";
 
-  let { sheet, collectionPath } = $props<{
+  let { sheet, collectionPath, onRename, onDelete, onMove } = $props<{
     sheet: Sheet;
-    collectionPath: string | null;
+    collectionPath: string;
+    onRename: () => void;
+    onDelete: () => void;
+    onMove: () => void;
   }>();
-
-  let renameDialog: { open(): void } | undefined;
-  let deleteDialog: { open(): void } | undefined;
-  let moveDialog: { open(): void } | undefined;
 </script>
 
 <a href={`${collectionPath ?? ""}/s-${sheet.slug}`}>
@@ -43,22 +39,12 @@
       </div>
     </ContextMenu.Trigger>
     <ContextMenu.Content class="w-48">
-      <ContextMenu.Item onclick={() => renameDialog?.open()}>
-        Rename
-      </ContextMenu.Item>
-      <ContextMenu.Item onclick={() => moveDialog?.open()}>
-        Move to collection
-      </ContextMenu.Item>
-      <ContextMenu.Item onclick={() => deleteDialog?.open()}>
-        Delete
-      </ContextMenu.Item>
+      <ContextMenu.Item onclick={onRename}>Rename</ContextMenu.Item>
+      <ContextMenu.Item onclick={onMove}>Move to collection</ContextMenu.Item>
+      <ContextMenu.Item onclick={onDelete}>Delete</ContextMenu.Item>
     </ContextMenu.Content>
   </ContextMenu.Root>
 </a>
-
-<RenameSheetDialog {sheet} bind:this={renameDialog} />
-<DeleteSheetDialog {sheet} bind:this={deleteDialog} />
-<MoveSheetDialog {sheet} bind:this={moveDialog} />
 
 <style>
   .ruled-lines {

@@ -142,7 +142,7 @@ export const updateSheet = command(
 export const deleteSheet = command(
   v.object({
     id: v.string(),
-    collectionId: v.string(),
+    collectionId: v.nullable(v.string()),
   }),
   async ({ id, collectionId }) => {
     const db = getDb();

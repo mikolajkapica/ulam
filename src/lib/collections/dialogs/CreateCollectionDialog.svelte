@@ -2,38 +2,35 @@
   import * as Dialog from "@/components/ui/dialog";
   import { Input } from "@/components/ui/input";
   import { Button } from "@/components/ui/button";
-  import { createCollection } from "$lib/collections/api.remote";
-  import { toast } from "svelte-sonner";
 
-  const { collectionPath } = $props<{
-    collectionPath: string;
+  const { isOpen, onOpenChange, onConfirm, onCancel } = $props<{
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    onConfirm: (name: string) => void;
+    onCancel: () => void;
   }>();
 
-  let dialogOpen = $state(false);
   let newCollectionName = $state("");
 
-  export function open(): void {
-    newCollectionName = "";
-    dialogOpen = true;
+  // Reset state when dialog opens
+  $effect(() => {
+    if (isOpen) {
+      newCollectionName = "";
+    }
+  });
+
+  function handleConfirm(): void {
+    onConfirm(newCollectionName.trim());
+    onOpenChange(false);
   }
 
-  async function onCreate(): Promise<void> {
-    try {
-      await createCollection({
-        name: newCollectionName.trim(),
-        parentPath: collectionPath,
-        colorHue: Math.floor(Math.random() * 360),
-        createdAt: Date.now(),
-      });
-      dialogOpen = false;
-    } catch (error) {
-      console.error("Error creating collection:", error);
-      toast("Error creating collection");
-    }
+  function handleCancel(): void {
+    onCancel();
+    onOpenChange(false);
   }
 </script>
 
-<Dialog.Root bind:open={dialogOpen}>
+<Dialog.Root open={isOpen} {onOpenChange}>
   <Dialog.Content>
     <Dialog.Header>
       <Dialog.Title>New Collection</Dialog.Title>
@@ -46,15 +43,13 @@
         placeholder="Collection name"
         bind:value={newCollectionName}
         onkeydown={(e: KeyboardEvent) => {
-          if (e.key === "Enter") onCreate();
+          if (e.key === "Enter") handleConfirm();
         }}
       />
     </div>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (dialogOpen = false)}>
-        Cancel
-      </Button>
-      <Button onclick={onCreate}>Create</Button>
+      <Button variant="outline" onclick={handleCancel}>Cancel</Button>
+      <Button onclick={handleConfirm}>Create</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

@@ -4,36 +4,36 @@
   import * as Dialog from "@/components/ui/dialog";
   import type { Collection } from "@/server/db/schema";
   import { hueToHex } from "@/utils";
-  import { updateCollection } from "../api.remote";
-  import { toast } from "svelte-sonner";
 
-  const { collection } = $props<{
+  const { collection, isOpen, onOpenChange, onConfirm, onCancel } = $props<{
     collection: Collection;
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    onConfirm: (newColorHue: number) => void;
+    onCancel: () => void;
   }>();
 
-  let newColorHue = $derived(collection.colorHue);
-  let changeColorDialogOpen = $state(false);
+  let newColorHue = $state(0);
 
-  export function open(): void {
-    newColorHue = collection.colorHue;
-    changeColorDialogOpen = true;
+  // Reset state when dialog opens
+  $effect(() => {
+    if (isOpen) {
+      newColorHue = collection.colorHue;
+    }
+  });
+
+  function handleConfirm(): void {
+    onConfirm(newColorHue);
+    onOpenChange(false);
   }
 
-  async function onChangeColor(): Promise<void> {
-    try {
-      await updateCollection({
-        id: collection.id,
-        newColorHue,
-      });
-      changeColorDialogOpen = false;
-    } catch (error) {
-      console.error("Error changing collection color:", error);
-      toast("Error changing collection color");
-    }
+  function handleCancel(): void {
+    onCancel();
+    onOpenChange(false);
   }
 </script>
 
-<Dialog.Root bind:open={changeColorDialogOpen}>
+<Dialog.Root open={isOpen} {onOpenChange}>
   <Dialog.Content>
     <Dialog.Header>
       <Dialog.Title>Change Collection Color</Dialog.Title>
@@ -63,10 +63,8 @@
     </div>
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (changeColorDialogOpen = false)}>
-        Cancel
-      </Button>
-      <Button onclick={onChangeColor}>Change Color</Button>
+      <Button variant="outline" onclick={handleCancel}>Cancel</Button>
+      <Button onclick={handleConfirm}>Change Color</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

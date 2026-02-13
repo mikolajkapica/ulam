@@ -7,12 +7,13 @@
   import { handleUpload } from "@/sheets/upload";
   import {
     getCollectionByPath,
-    getDirectDescendantsOfCollection,
+    createCollection,
   } from "@/collections/api.remote";
   import { getSheetsByCollectionId } from "@/sheets/api.remote";
   import { page } from "$app/state";
   import { Button } from "@/components/ui/button";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
+  import { toast } from "svelte-sonner";
 
   let collectionPath = $derived.by(() => {
     const path = page.params.collectionPath;
@@ -22,15 +23,26 @@
     return path;
   });
 
-  const descendants = $derived(
-    await getDirectDescendantsOfCollection({ collectionPath }),
-  );
   const collection = $derived(await getCollectionByPath(collectionPath));
   const sheets = $derived(await getSheetsByCollectionId(collection.id));
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
 
-  let createCollectionDialog: { open(): void } | undefined;
+  let isCreateDialogOpen = $state(false);
+
+  async function handleCreateCollection(name: string) {
+    try {
+      await createCollection({
+        name,
+        parentPath: collectionPath,
+        colorHue: Math.floor(Math.random() * 360),
+        createdAt: Date.now(),
+      });
+    } catch (error) {
+      console.error("Error creating collection:", error);
+      toast("Error creating collection");
+    }
+  }
 </script>
 
 <DropZone
@@ -69,14 +81,14 @@
         <Button
           variant="ghost"
           size="sm"
-          onclick={() => createCollectionDialog?.open()}
+          onclick={() => (isCreateDialogOpen = true)}
           class="gap-2"
         >
           <Plus class="w-4 h-4" />
           New collection
         </Button>
       </div>
-      <CollectionsGrid collections={descendants} />
+      <CollectionsGrid {collectionPath} />
     </div>
 
     <!-- Sheets -->
@@ -85,9 +97,14 @@
         <FileText class="w-5 h-5 text-muted-foreground" />
         <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
       </div>
-      <SheetsGrid {sheets} {collectionPath} />
+      <SheetsGrid {collectionPath} collectionId={collection.id} />
     </div>
   </div></DropZone
 >
 
-<CreateCollectionDialog bind:this={createCollectionDialog} {collectionPath} />
+<CreateCollectionDialog
+  isOpen={isCreateDialogOpen}
+  onOpenChange={(v) => (isCreateDialogOpen = v)}
+  onConfirm={handleCreateCollection}
+  onCancel={() => {}}
+/>

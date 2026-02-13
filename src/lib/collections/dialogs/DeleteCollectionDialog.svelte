@@ -2,34 +2,27 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import type { Collection } from "$lib/server/db/schema";
-  import { deleteCollection } from "$lib/collections/api.remote";
-  import { toast } from "svelte-sonner";
 
-  const { collection } = $props<{
+  const { collection, isOpen, onOpenChange, onConfirm, onCancel } = $props<{
     collection: Collection;
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    onConfirm: () => void;
+    onCancel: () => void;
   }>();
 
-  let deleteDialogOpen = $state(false);
-
-  export function open(): void {
-    deleteDialogOpen = true;
+  function handleConfirm(): void {
+    onConfirm();
+    onOpenChange(false);
   }
 
-  async function onDelete(): Promise<void> {
-    try {
-      await deleteCollection({
-        path: collection.path,
-        id: collection.id,
-      });
-      deleteDialogOpen = false;
-    } catch (error) {
-      console.error("Error deleting collection:", error);
-      toast("Error deleting collection");
-    }
+  function handleCancel(): void {
+    onCancel();
+    onOpenChange(false);
   }
 </script>
 
-<Dialog.Root bind:open={deleteDialogOpen}>
+<Dialog.Root open={isOpen} {onOpenChange}>
   <Dialog.Content>
     <Dialog.Header>
       <Dialog.Title>Delete Collection</Dialog.Title>
@@ -39,10 +32,8 @@
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (deleteDialogOpen = false)}>
-        Cancel
-      </Button>
-      <Button variant="destructive" onclick={onDelete}>Delete</Button>
+      <Button variant="outline" onclick={handleCancel}>Cancel</Button>
+      <Button variant="destructive" onclick={handleConfirm}>Delete</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

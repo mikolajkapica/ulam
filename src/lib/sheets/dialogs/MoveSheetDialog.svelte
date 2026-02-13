@@ -3,17 +3,17 @@
   import * as Select from "@/components/ui/select";
   import { Button } from "@/components/ui/button";
   import type { Sheet, Collection } from "$lib/server/db/schema";
-  import { updateSheet } from "../api.remote";
-  import { toast } from "svelte-sonner";
-  import { getCollections } from "@/collections/api.remote";
 
-  const { sheet } = $props<{
-    sheet: Sheet;
-  }>();
+  const { sheet, collections, isOpen, onOpenChange, onConfirm, onCancel } =
+    $props<{
+      sheet: Sheet;
+      collections: Collection[];
+      isOpen: boolean;
+      onOpenChange: (open: boolean) => void;
+      onConfirm: (newCollectionId: string) => void;
+      onCancel: () => void;
+    }>();
 
-  const collections = await getCollections();
-
-  let dialogOpen = $state(false);
   let selectedCollectionId = $state<string | undefined>(undefined);
 
   let selectedCollectionName = $derived.by(() => {
@@ -24,32 +24,27 @@
     return found?.name ?? "Select a collection";
   });
 
-  export function open(): void {
-    selectedCollectionId = sheet.collectionId ?? undefined;
-    dialogOpen = true;
+  // Reset state when dialog opens
+  $effect(() => {
+    if (isOpen) {
+      selectedCollectionId = sheet.collectionId ?? undefined;
+    }
+  });
+
+  function handleConfirm(): void {
+    if (selectedCollectionId) {
+      onConfirm(selectedCollectionId);
+      onOpenChange(false);
+    }
   }
 
-  async function onMove(): Promise<void> {
-    if (!selectedCollectionId) {
-      toast("Please select a collection to move the sheet into");
-      return;
-    }
-
-    try {
-      await updateSheet({
-        id: sheet.id,
-        oldCollectionId: sheet.collectionId,
-        newCollectionId: selectedCollectionId,
-      });
-      dialogOpen = false;
-    } catch (error) {
-      console.error("Error moving sheet:", error);
-      toast("Error moving sheet");
-    }
+  function handleCancel(): void {
+    onCancel();
+    onOpenChange(false);
   }
 </script>
 
-<Dialog.Root bind:open={dialogOpen}>
+<Dialog.Root open={isOpen} {onOpenChange}>
   <Dialog.Content>
     <Dialog.Header>
       <Dialog.Title>Move to Collection</Dialog.Title>
@@ -72,10 +67,10 @@
       </Select.Root>
     </div>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (dialogOpen = false)}>
-        Cancel
-      </Button>
-      <Button onclick={onMove} disabled={!selectedCollectionId}>Move</Button>
+      <Button variant="outline" onclick={handleCancel}>Cancel</Button>
+      <Button onclick={handleConfirm} disabled={!selectedCollectionId}
+        >Move</Button
+      >
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

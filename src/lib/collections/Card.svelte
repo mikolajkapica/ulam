@@ -2,19 +2,15 @@
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import type { Collection } from "$lib/server/db/schema";
   import { textBookColors } from "./utils";
-  import RenameCollectionDialog from "./dialogs/RenameCollectionDialog.svelte";
-  import DeleteCollectionDialog from "./dialogs/DeleteCollectionDialog.svelte";
-  import ChangeCollectionColorDialog from "./dialogs/ChangeCollectionColorDialog.svelte";
 
-  const { collection } = $props<{
+  const { collection, onRename, onDelete, onChangeColor } = $props<{
     collection: Collection;
+    onRename: () => void;
+    onDelete: () => void;
+    onChangeColor: () => void;
   }>();
 
   const colors = $derived(textBookColors(collection.colorHue));
-
-  let renameDialogOpen: { open(): void } | undefined;
-  let changeColorDialogOpen: { open(): void } | undefined;
-  let deleteDialogOpen: { open(): void } | undefined;
 </script>
 
 <ContextMenu.Root>
@@ -49,32 +45,28 @@
   </ContextMenu.Trigger>
   <ContextMenu.Content class="w-48">
     <ContextMenu.Item
-      onclick={() => renameDialogOpen?.open()}
+      onclick={onRename}
       onkeydown={(e) => {
-        if (e.key === "Enter") renameDialogOpen?.open();
+        if (e.key === "Enter") onRename();
       }}
     >
       Rename
     </ContextMenu.Item>
     <ContextMenu.Item
-      onclick={() => changeColorDialogOpen?.open()}
+      onclick={onChangeColor}
       onkeydown={(e) => {
-        if (e.key === "Enter") changeColorDialogOpen?.open();
+        if (e.key === "Enter") onChangeColor();
       }}
     >
       Change color
     </ContextMenu.Item>
     <ContextMenu.Item
-      onclick={() => deleteDialogOpen?.open()}
+      onclick={onDelete}
       onkeydown={(e) => {
-        if (e.key === "Enter") deleteDialogOpen?.open();
+        if (e.key === "Enter") onDelete();
       }}
     >
       Delete
     </ContextMenu.Item>
   </ContextMenu.Content>
 </ContextMenu.Root>
-
-<RenameCollectionDialog {collection} bind:this={renameDialogOpen} />
-<DeleteCollectionDialog {collection} bind:this={deleteDialogOpen} />
-<ChangeCollectionColorDialog {collection} bind:this={changeColorDialogOpen} />

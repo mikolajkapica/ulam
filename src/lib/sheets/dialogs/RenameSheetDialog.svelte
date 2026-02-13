@@ -1,39 +1,38 @@
 <script lang="ts">
   import * as Dialog from "@/components/ui/dialog";
   import type { Sheet } from "$lib/server/db/schema";
-  import { updateSheet } from "../api.remote";
-  import { toast } from "svelte-sonner";
   import { Input } from "@/components/ui/input";
   import { Button } from "@/components/ui/button";
 
-  const { sheet } = $props<{
+  const { sheet, isOpen, onOpenChange, onConfirm, onCancel } = $props<{
     sheet: Sheet;
+    isOpen: boolean;
+    onOpenChange: (open: boolean) => void;
+    onConfirm: (newName: string) => void;
+    onCancel: () => void;
   }>();
 
-  let dialogOpen = $state(false);
-  let newSheetName = $derived(sheet.name);
+  let newSheetName = $state("");
 
-  export function open(): void {
-    newSheetName = sheet.name;
-    dialogOpen = true;
+  // Reset state when dialog opens
+  $effect(() => {
+    if (isOpen) {
+      newSheetName = sheet.name;
+    }
+  });
+
+  function handleConfirm(): void {
+    onConfirm(newSheetName.trim());
+    onOpenChange(false);
   }
 
-  async function onRename(): Promise<void> {
-    try {
-      await updateSheet({
-        id: sheet.id,
-        oldCollectionId: sheet.collectionId,
-        newName: newSheetName.trim(),
-      });
-      dialogOpen = false;
-    } catch (error) {
-      console.error("Error renaming sheet:", error);
-      toast("Error renaming sheet");
-    }
+  function handleCancel(): void {
+    onCancel();
+    onOpenChange(false);
   }
 </script>
 
-<Dialog.Root bind:open={dialogOpen}>
+<Dialog.Root open={isOpen} {onOpenChange}>
   <Dialog.Content>
     <Dialog.Header>
       <Dialog.Title>Rename Sheet</Dialog.Title>
@@ -43,15 +42,13 @@
         placeholder="Sheet name"
         bind:value={newSheetName}
         onkeydown={(e: KeyboardEvent) => {
-          if (e.key === "Enter") onRename();
+          if (e.key === "Enter") handleConfirm();
         }}
       />
     </div>
     <Dialog.Footer>
-      <Button variant="outline" onclick={() => (dialogOpen = false)}>
-        Cancel
-      </Button>
-      <Button onclick={onRename}>Rename</Button>
+      <Button variant="outline" onclick={handleCancel}>Cancel</Button>
+      <Button onclick={handleConfirm}>Rename</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
