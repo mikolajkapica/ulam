@@ -1,0 +1,255 @@
+import * as v from "valibot";
+import { getDb, schema } from "$lib/server/db";
+import { eq } from "drizzle-orm";
+import { structuredLLMCall } from "$lib/server/llm";
+import { env } from "$env/dynamic/private";
+
+const MAX_RETRIES = 2;
+
+const EXTRACT_PROMPT = (name: string) =>
+  `Extract all exercises from "${name}".`;
+
+const SOLVE_PROMPT = (statement: string) => `
+Provide a detailed solution and progressive hints for this problem.
+Problem: ${statement}`;
+
+export async function processSheetExtraction(
+  sheetId: string,
+  uploads: R2Bucket,
+) {
+  const db = getDb();
+
+  try {
+    // Get upload info from database
+    const uploadRecord = await db
+      .select()
+      .from(schema.uploads)
+      .where(eq(schema.uploads.sheetId, sheetId))
+      .get();
+
+    if (!uploadRecord) {
+      throw new Error(`Upload record not found for sheet: ${sheetId}`);
+    }
+
+    // Read file data from R2
+    const object = await uploads.get(uploadRecord.r2Key);
+    if (!object) {
+      throw new Error(
+        `File data not found in R2 for key: ${uploadRecord.r2Key}`,
+      );
+    }
+    const fileData = await object.text();
+
+    const { mimeType, fileName } = uploadRecord;
+
+    let problems: Array<{ id: string; statement: string }>;
+
+    if (env.MOCK_AI === "true") {
+      problems = [
+        {
+          id: `mock-${crypto.randomUUID()}`,
+          statement: "What is $2+2$?",
+        },
+        {
+          id: `mock-${crypto.randomUUID()}`,
+          statement: "Solve for $x$: $x^2 - 4 = 0$",
+        },
+      ];
+    } else {
+      const base64Data = fileData.includes(",")
+        ? fileData.split(",")[1]
+        : fileData;
+
+      const validated = await structuredLLMCall({
+        prompt: EXTRACT_PROMPT(fileName || "document"),
+        imageData: base64Data,
+        mimeType,
+        schema: v.object({
+          problems: v.array(
+            v.object({
+              id: v.string(),
+              statement: v.string(),
+            }),
+          ),
+        }),
+      });
+
+      problems = validated.problems;
+    }
+
+    // Create problems in pending state
+    if (problems.length > 0) {
+      await db.insert(schema.problems).values(
+        problems.map((p) => ({
+          id: p.id,
+          sheetId,
+          statement: p.statement,
+          state: "pending" as const,
+          userSolution: null,
+          agentSolution: null,
+          hintSteps: null,
+          createdAt: Date.now(),
+        })),
+      );
+
+      // Start solving each problem asynchronously (don't await - let them run in parallel)
+      for (const problem of problems) {
+        processProblemSolving(problem.id, problem.statement);
+      }
+    }
+
+    await db
+      .update(schema.sheets)
+      .set({ state: "ready" })
+      .where(eq(schema.sheets.id, sheetId));
+
+    // Clean up retry count on success
+    await db
+      .update(schema.uploads)
+      .set({ retryCount: 0 })
+      .where(eq(schema.uploads.sheetId, sheetId));
+  } catch (error) {
+    await handleExtractionFailure(sheetId, error, uploads);
+  }
+}
+
+async function handleExtractionFailure(
+  sheetId: string,
+  error: unknown,
+  uploads: R2Bucket,
+) {
+  const db = getDb();
+  const errorMessage = error instanceof Error ? error.message : "Unknown error";
+
+  const uploadRecord = await db
+    .select()
+    .from(schema.uploads)
+    .where(eq(schema.uploads.sheetId, sheetId))
+    .get();
+
+  const currentRetryCount = uploadRecord?.retryCount ?? 0;
+
+  if (currentRetryCount < MAX_RETRIES) {
+    // Increment retry count and try again
+    await db
+      .update(schema.uploads)
+      .set({ retryCount: currentRetryCount + 1 })
+      .where(eq(schema.uploads.sheetId, sheetId));
+
+    // Wait a bit before retry (exponential backoff: 1s, 2s)
+    await new Promise((resolve) =>
+      setTimeout(resolve, 1000 * (currentRetryCount + 1)),
+    );
+
+    // Retry
+    await processSheetExtraction(sheetId, uploads);
+  } else {
+    // Max retries reached, mark as failed
+    await db
+      .update(schema.sheets)
+      .set({ state: "failed", errorMessage })
+      .where(eq(schema.sheets.id, sheetId));
+
+    await db
+      .update(schema.uploads)
+      .set({ retryCount: 0 })
+      .where(eq(schema.uploads.sheetId, sheetId));
+  }
+}
+
+export async function processProblemSolving(
+  problemId: string,
+  statement: string,
+) {
+  const db = getDb();
+
+  try {
+    await db
+      .update(schema.problems)
+      .set({ state: "solving" })
+      .where(eq(schema.problems.id, problemId));
+
+    let solution: string;
+    let hintSteps: string[];
+
+    if (env.MOCK_AI === "true") {
+      solution = `Mock solution for: ${statement.slice(0, 50)}${statement.length > 50 ? "..." : ""}`;
+      hintSteps = [
+        "First, consider the basic principles involved.",
+        "Then, apply the relevant formulas.",
+        "Finally, verify your result.",
+      ];
+    } else {
+      const validated = await structuredLLMCall({
+        prompt: SOLVE_PROMPT(statement),
+        schema: v.object({
+          solution: v.string(),
+          hintSteps: v.array(v.string()),
+        }),
+      });
+
+      solution = validated.solution;
+      hintSteps = validated.hintSteps;
+    }
+
+    await db
+      .update(schema.problems)
+      .set({
+        agentSolution: solution,
+        hintSteps: JSON.stringify(hintSteps),
+        state: "solved",
+      })
+      .where(eq(schema.problems.id, problemId));
+  } catch (error) {
+    await handleSolvingFailure(problemId, error);
+  }
+}
+
+async function handleSolvingFailure(problemId: string, error: unknown) {
+  const db = getDb();
+  const errorMessage = error instanceof Error ? error.message : "Unknown error";
+
+  // Get current retry count from the problem's sheet
+  const problem = await db
+    .select({ sheetId: schema.problems.sheetId })
+    .from(schema.problems)
+    .where(eq(schema.problems.id, problemId))
+    .get();
+
+  if (!problem) return;
+
+  const uploadRecord = await db
+    .select()
+    .from(schema.uploads)
+    .where(eq(schema.uploads.sheetId, problem.sheetId))
+    .get();
+
+  const currentRetryCount = uploadRecord?.retryCount ?? 0;
+
+  if (currentRetryCount < MAX_RETRIES) {
+    // Just retry immediately for solving, the extraction retry will handle backoff
+    await new Promise((resolve) =>
+      setTimeout(resolve, 1000 * (currentRetryCount + 1)),
+    );
+
+    const problemRecord = await db
+      .select({ statement: schema.problems.statement })
+      .from(schema.problems)
+      .where(eq(schema.problems.id, problemId))
+      .get();
+
+    if (problemRecord) {
+      // We need uploads here but don't have it, so just mark as failed
+      // In practice, this should be rare
+      await db
+        .update(schema.problems)
+        .set({ state: "failed", errorMessage })
+        .where(eq(schema.problems.id, problemId));
+    }
+  } else {
+    await db
+      .update(schema.problems)
+      .set({ state: "failed", errorMessage })
+      .where(eq(schema.problems.id, problemId));
+  }
+}

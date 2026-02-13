@@ -4,7 +4,7 @@ import { getDb, schema } from "$lib/server/db";
 import { eq, and, isNull, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
 
-import { enqueueJob } from "$lib/server/queue/producer";
+import { processSheetExtraction } from "$lib/server/processing";
 
 export const createSheet = command(
   v.object({
@@ -184,14 +184,12 @@ export const retrySheetExtraction = command(
   async ({ sheetId, fileData, mimeType, fileName }) => {
     const db = getDb();
     const event = getRequestEvent();
-    const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
-      ?.AI_QUEUE;
     const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
       ?.UPLOADS;
+    const context = event.platform?.context as
+      | { waitUntil?: (promise: Promise<unknown>) => void }
+      | undefined;
 
-    if (!queue) {
-      throw new Error("Queue not available");
-    }
     if (!uploads) {
       throw new Error("R2 bucket not available");
     }
@@ -207,19 +205,43 @@ export const retrySheetExtraction = command(
       .delete(schema.problems)
       .where(eq(schema.problems.sheetId, sheetId));
 
+    // Reset upload retry count or create new upload record
+    const r2Key = `sheet-${sheetId}`;
+    const existingUpload = await db
+      .select()
+      .from(schema.uploads)
+      .where(eq(schema.uploads.sheetId, sheetId))
+      .get();
+
+    if (existingUpload) {
+      await db
+        .update(schema.uploads)
+        .set({ retryCount: 0, mimeType, fileName: fileName || null })
+        .where(eq(schema.uploads.sheetId, sheetId));
+    } else {
+      await db.insert(schema.uploads).values({
+        id: crypto.randomUUID(),
+        sheetId,
+        mimeType,
+        fileName: fileName || null,
+        r2Key,
+        retryCount: 0,
+        createdAt: Date.now(),
+      });
+    }
+
     // Store file data in R2
-    await uploads.put(sheetId, fileData, {
+    await uploads.put(r2Key, fileData, {
       httpMetadata: { contentType: mimeType },
       customMetadata: { fileName: fileName || "unknown" },
     });
 
-    // Enqueue extraction job
-    await enqueueJob(queue, {
-      type: "extract",
-      sheetId,
-      mimeType,
-      fileName,
-    });
+    // Start async processing
+    if (context?.waitUntil) {
+      context.waitUntil(processSheetExtraction(sheetId, uploads));
+    } else {
+      await processSheetExtraction(sheetId, uploads);
+    }
 
     return { success: true };
   },

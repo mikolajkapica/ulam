@@ -27,7 +27,7 @@ export async function handleUpload({
     return;
   }
 
-  // Enqueue extraction jobs for each file
+  // Start extraction for each file
   try {
     await Promise.all(
       files.map(async (file) => {

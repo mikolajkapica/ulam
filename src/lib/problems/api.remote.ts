@@ -4,7 +4,10 @@ import { getDb, schema } from "$lib/server/db";
 import { and, eq, asc } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
-import { enqueueJob } from "$lib/server/queue/producer";
+import {
+  processSheetExtraction,
+  processProblemSolving,
+} from "$lib/server/processing";
 
 export const createProblems = command(
   v.array(
@@ -109,31 +112,43 @@ export const extractProblems = command(
   }),
   async ({ sheetId, fileData, mimeType, fileName }) => {
     const event = getRequestEvent();
-    const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
-      ?.AI_QUEUE;
     const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
       ?.UPLOADS;
+    const context = event.platform?.context as
+      | { waitUntil?: (promise: Promise<unknown>) => void }
+      | undefined;
 
-    if (!queue) {
-      throw new Error("Queue not available");
-    }
     if (!uploads) {
       throw new Error("R2 bucket not available");
     }
 
-    // Store file data in R2 (keyed by sheetId)
-    await uploads.put(sheetId, fileData, {
+    const db = getDb();
+    const r2Key = `sheet-${sheetId}`;
+
+    // Store file data in R2
+    await uploads.put(r2Key, fileData, {
       httpMetadata: { contentType: mimeType },
       customMetadata: { fileName: fileName || "unknown" },
     });
 
-    // Enqueue extraction job (without file data)
-    await enqueueJob(queue, {
-      type: "extract",
+    // Create upload record
+    await db.insert(schema.uploads).values({
+      id: crypto.randomUUID(),
       sheetId,
       mimeType,
-      fileName,
+      fileName: fileName || null,
+      r2Key,
+      retryCount: 0,
+      createdAt: Date.now(),
     });
+
+    // Start async processing
+    if (context?.waitUntil) {
+      context.waitUntil(processSheetExtraction(sheetId, uploads));
+    } else {
+      // Fallback: process synchronously in dev
+      await processSheetExtraction(sheetId, uploads);
+    }
 
     return { success: true };
   },
@@ -146,19 +161,17 @@ export const solveProblem = command(
   }),
   async ({ problemId, statement }) => {
     const event = getRequestEvent();
-    const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
-      ?.AI_QUEUE;
+    const context = event.platform?.context as
+      | { waitUntil?: (promise: Promise<unknown>) => void }
+      | undefined;
 
-    if (!queue) {
-      throw new Error("Queue not available");
+    // Start async solving
+    if (context?.waitUntil) {
+      context.waitUntil(processProblemSolving(problemId, statement));
+    } else {
+      // Fallback: process synchronously in dev
+      await processProblemSolving(problemId, statement);
     }
-
-    // Enqueue solve job
-    await enqueueJob(queue, {
-      type: "solve",
-      problemId,
-      statement,
-    });
 
     return { success: true };
   },
@@ -212,12 +225,9 @@ export const retryProblemSolving = command(
   async ({ problemId, statement }) => {
     const db = getDb();
     const event = getRequestEvent();
-    const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
-      ?.AI_QUEUE;
-
-    if (!queue) {
-      throw new Error("Queue not available");
-    }
+    const context = event.platform?.context as
+      | { waitUntil?: (promise: Promise<unknown>) => void }
+      | undefined;
 
     // Reset problem state
     await db
@@ -225,12 +235,12 @@ export const retryProblemSolving = command(
       .set({ state: "pending", errorMessage: null })
       .where(eq(schema.problems.id, problemId));
 
-    // Enqueue solve job
-    await enqueueJob(queue, {
-      type: "solve",
-      problemId,
-      statement,
-    });
+    // Start async solving
+    if (context?.waitUntil) {
+      context.waitUntil(processProblemSolving(problemId, statement));
+    } else {
+      await processProblemSolving(problemId, statement);
+    }
 
     return { success: true };
   },

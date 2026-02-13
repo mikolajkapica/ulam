@@ -37,3 +37,17 @@ export const problems = sqliteTable("problems", {
 });
 export type Problem = typeof problems.$inferSelect;
 export type NewProblem = typeof problems.$inferInsert;
+
+export const uploads = sqliteTable("uploads", {
+  id: text("id").primaryKey(),
+  sheetId: text("sheetId")
+    .notNull()
+    .references(() => sheets.id),
+  mimeType: text("mimeType").notNull(),
+  fileName: text("fileName"),
+  r2Key: text("r2Key").notNull(),
+  retryCount: integer("retryCount").notNull().default(0),
+  createdAt: integer("createdAt").notNull(),
+});
+export type Upload = typeof uploads.$inferSelect;
+export type NewUpload = typeof uploads.$inferInsert;

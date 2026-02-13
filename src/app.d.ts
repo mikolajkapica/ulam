@@ -5,12 +5,18 @@
 declare global {
   namespace App {
     // interface Error {}
-    // interface Locals {}
+    interface Locals {
+      db: D1Database;
+    }
     // interface PageData {}
     // interface PageState {}
     interface Platform {
       env?: {
         DB?: D1Database;
+        UPLOADS?: R2Bucket;
+      };
+      context?: {
+        waitUntil?: (promise: Promise<unknown>) => void;
       };
     }
   }

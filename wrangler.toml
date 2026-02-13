@@ -16,14 +16,6 @@ migrations_dir = "./migrations"
 binding = "ASSETS"
 directory = ".svelte-kit/cloudflare/assets"
 
-[[queues.producers]]
-queue = "ai-processing"
-binding = "AI_QUEUE"
-
-[[queues.consumers]]
-queue = "ai-processing"
-max_batch_size = 1
-
 [[r2_buckets]]
 binding = "UPLOADS"
 bucket_name = "ulam-uploads"
