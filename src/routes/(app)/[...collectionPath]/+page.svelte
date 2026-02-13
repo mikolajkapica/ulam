@@ -1,7 +1,7 @@
 <script lang="ts">
   import SheetsGrid from "$lib/sheets/Grid.svelte";
   import CollectionsGrid from "$lib/collections/Grid.svelte";
-  import { ChevronLeft } from "@lucide/svelte";
+  import { BookOpen, ChevronLeft, Plus } from "@lucide/svelte";
   import { textBookColors } from "@/collections/utils";
   import DropZone from "@/components/DropZone.svelte";
   import { handleUpload } from "@/sheets/upload";
@@ -11,6 +11,8 @@
   } from "@/collections/api.remote";
   import { getSheetsByCollectionId } from "@/sheets/api.remote";
   import { page } from "$app/state";
+  import { Button } from "@/components/ui/button";
+    import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
 
   let { collectionPath } = page.params;
   if (!collectionPath) {
@@ -24,6 +26,8 @@
   const sheets = $derived(await getSheetsByCollectionId(collection.id));
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
+
+  let createCollectionDialog: { open(): void } | undefined;
 </script>
 
 <DropZone
@@ -52,8 +56,27 @@
       </div>
     </div>
 
-    <CollectionsGrid collections={descendants} />
+    <div>
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+          <BookOpen class="w-5 h-5 text-muted-foreground" />
+          <h2 class="text-lg font-semibold tracking-tight">Collections</h2>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onclick={() => createCollectionDialog?.open()}
+          class="gap-2"
+        >
+          <Plus class="w-4 h-4" />
+          New collection
+        </Button>
+      </div>
+      <CollectionsGrid collections={descendants} />
+    </div>
 
     <SheetsGrid {sheets} {collectionPath} />
   </div></DropZone
 >
+
+<CreateCollectionDialog bind:this={createCollectionDialog} {collectionPath} />

@@ -12,6 +12,10 @@
   const { children } = $props();
   const { collectionPath = "", sheetSlug, problemId } = page.params;
 
+  console.log("collectionPath:", collectionPath);
+  console.log("sheetSlug:", sheetSlug);
+  console.log("problemId:", problemId);
+
   if (!sheetSlug) {
     throw new Error("Missing collectionPath or sheetSlug in URL parameters");
   }
@@ -28,7 +32,7 @@
       <div class="divide-y">
         {#each problems as p (p.id)}
           <a
-            href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
+            href={`/${collectionPath}/s-${sheetSlug}/p-${p.id}`}
             class={cn(
               "block w-full text-left p-4 hover:bg-accent/50",
               problemId === p.id && "bg-accent",
@@ -48,7 +52,7 @@
       <Resizable.Pane defaultSize={20} minSize={20}>
         <div class="flex flex-col h-full">
           <header class="flex items-center p-2 border-b bg-background shrink-0">
-            <a href={collectionPath}>
+            <a href={collectionPath === "" ? "/" : collectionPath}>
               <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                 <ChevronLeft class="h-4 w-4" />
               </Button>
@@ -56,11 +60,7 @@
             <h1 class="ml-2 font-semibold text-sm truncate">Problems</h1>
           </header>
           <div class="flex-1 overflow-hidden">
-            {#if problems}
-              {#key problemId}
-                {@render list()}
-              {/key}
-            {/if}
+            {@render list()}
           </div>
         </div>
       </Resizable.Pane>

@@ -69,16 +69,20 @@ export const getDirectDescendantsOfCollection = query(
     collectionPath: v.string(),
   }),
   ({ collectionPath }) => {
+    console.log(
+      "Getting direct descendants of collection with path:",
+      collectionPath,
+    );
     const db = getDb();
-    const pathPrefix = collectionPath.slice(0, -1);
-    const parentSlashes = (pathPrefix.match(/\//g) || []).length;
-    const likePattern = `${pathPrefix}/%`;
+    const parentSlashes = (collectionPath.match(/\//g) || []).length;
+    const likePattern = collectionPath === "" ? "%" : `${collectionPath}/%`;
+    const targetSlashCount = collectionPath === "" ? 0 : parentSlashes + 1;
     return db
       .select()
       .from(schema.collections)
       .where(
         sql`${schema.collections.path} LIKE ${likePattern}
-        AND (length(${schema.collections.path}) - length(replace(${schema.collections.path}, '/', ''))) = ${parentSlashes + 1}`,
+        AND (length(${schema.collections.path}) - length(replace(${schema.collections.path}, '/', ''))) = ${targetSlashCount}`,
       )
       .orderBy(sql`${schema.collections.path}`);
   },

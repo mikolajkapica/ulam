@@ -70,7 +70,7 @@ export const getProblemByPath = query(
         and(
           eq(schema.problems.id, problemId),
           eq(schema.sheets.slug, sheetSlug),
-          eq(schema.collections.path, collectionPath),
+          eq(schema.collections.path, (collectionPath)),
         ),
       )
       .get();

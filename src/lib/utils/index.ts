@@ -2,4 +2,4 @@ export * from "./cn";
 export * from "./media";
 export * from "./colors";
 export * from "./types";
-export * from "./slug";
+export * from "./path";
