@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 import type { Sheet } from "$lib/server/db/schema";
-import { and, eq, sql, desc } from "drizzle-orm";
+import { and, eq, sql, isNull, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
 
 export const createCollection = command(
@@ -19,11 +19,14 @@ export const createCollection = command(
     await db.insert(schema.collections).values({
       id,
       name: input.name,
-      path: `${input.parentPath}/${slug}`,
+      path: input.parentPath ? `${input.parentPath}/${slug}` : slug,
       colorHue: input.colorHue,
       createdAt: input.createdAt,
     });
     getCollections().refresh();
+    getDirectDescendantsOfCollection({
+      collectionPath: input.parentPath,
+    }).refresh();
   },
 );
 
@@ -54,7 +57,11 @@ export const getCollectionByPath = query(v.string(), async (path) => {
   const collection = await db
     .select()
     .from(schema.collections)
-    .where(eq(schema.collections.path, path))
+    .where(
+      path === ""
+        ? isNull(schema.collections.path)
+        : eq(schema.collections.path, path),
+    )
     .get();
 
   if (!collection) {
@@ -69,10 +76,6 @@ export const getDirectDescendantsOfCollection = query(
     collectionPath: v.string(),
   }),
   ({ collectionPath }) => {
-    console.log(
-      "Getting direct descendants of collection with path:",
-      collectionPath,
-    );
     const db = getDb();
     const parentSlashes = (collectionPath.match(/\//g) || []).length;
     const likePattern = collectionPath === "" ? "%" : `${collectionPath}/%`;
@@ -87,15 +90,6 @@ export const getDirectDescendantsOfCollection = query(
       .orderBy(sql`${schema.collections.path}`);
   },
 );
-
-export const getSheetsInCollection = query(v.string(), (collectionId) => {
-  const db = getDb();
-  return db
-    .select()
-    .from(schema.sheets)
-    .where(eq(schema.sheets.collectionId, collectionId))
-    .orderBy(desc(schema.sheets.createdAt));
-});
 
 export const getSheetByPath = query(
   v.object({
@@ -130,31 +124,6 @@ export const getSheetByPath = query(
     }
 
     return sheet;
-  },
-);
-
-export const getCollectionByPathAndItsSheetsAndAndItsDescendants = query(
-  v.string(),
-  async (path) => {
-    const db = getDb();
-    const pathPrefix = path.slice(0, -1);
-    const collectionAndDescendants = await db
-      .select()
-      .from(schema.collections)
-      .where(sql`${schema.collections.path}::text LIKE ${pathPrefix}%`);
-
-    const collection = collectionAndDescendants.find((c) => c.path === path)!;
-    const descendants = collectionAndDescendants.filter((c) => c.path !== path);
-    const sheets = await db
-      .select()
-      .from(schema.sheets)
-      .where(eq(schema.sheets.collectionId, collection.id));
-
-    return {
-      collection,
-      sheets,
-      descendants,
-    };
   },
 );
 
@@ -193,16 +162,15 @@ export const updateCollection = command(
         .where(eq(schema.collections.id, id));
     }
 
-    getCollections().refresh();
     getDirectDescendantsOfCollection({
       collectionPath: collection.path.split("/").slice(0, -1).join("/"),
-    }).refresh()
+    }).refresh();
   },
 );
 
 export const deleteCollection = command(
-  v.object({ id: v.string() }),
-  async ({ id }) => {
+  v.object({ path: v.string(), id: v.string() }),
+  async ({ path, id }) => {
     const db = getDb();
 
     // Get all sheets in the collection
@@ -224,6 +192,8 @@ export const deleteCollection = command(
     // Delete the collection itself
     await db.delete(schema.collections).where(eq(schema.collections.id, id));
 
-    getCollections().refresh();
+    getDirectDescendantsOfCollection({
+      collectionPath: path.split("/").slice(0, -1).join("/"),
+    }).refresh();
   },
 );

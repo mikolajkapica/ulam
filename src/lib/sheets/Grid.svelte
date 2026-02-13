@@ -15,13 +15,12 @@
 
   async function onFileChange(e: Event): Promise<void> {
     const target = e.target as HTMLInputElement;
-    const collection =
-      collectionPath === "" ? null : await getCollectionByPath(collectionPath);
+    const collection = await getCollectionByPath(collectionPath);
 
     if (target.files && target.files.length > 0) {
       await handleUpload({
         files: Array.from(target.files),
-        collectionId: collection?.id ?? null,
+        collectionId: collection.id,
       });
     }
   }

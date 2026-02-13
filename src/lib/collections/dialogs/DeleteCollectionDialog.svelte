@@ -18,6 +18,7 @@
   async function onDelete(): Promise<void> {
     try {
       await deleteCollection({
+        path: collection.path,
         id: collection.id,
       });
       deleteDialogOpen = false;

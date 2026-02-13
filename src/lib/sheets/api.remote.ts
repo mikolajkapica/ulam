@@ -8,7 +8,7 @@ export const createSheet = command(
   v.object({
     id: v.string(),
     name: v.string(),
-    collectionId: v.nullable(v.string()),
+    collectionId: v.string(),
     createdAt: v.number(),
   }),
   async ({ id, name, collectionId, createdAt }) => {
@@ -38,43 +38,9 @@ export const createSheet = command(
       .values({ id, name, slug: slugify(name), collectionId, createdAt });
 
     // Refresh queries
-    if (collectionId) {
-      getSheetsByCollectionId(collectionId).refresh();
-    } else {
-      getStandaloneSheets().refresh();
-    }
+    getSheetsByCollectionId(collectionId).refresh();
   },
 );
-
-export const getSheetById = query(v.string(), async (id) => {
-  const db = getDb();
-  const results = await db
-    .select()
-    .from(schema.sheets)
-    .where(eq(schema.sheets.id, id));
-
-  if (results.length > 1) {
-    throw new Error(`Multiple sheets found with id ${id}`);
-  }
-
-  return results[0] ?? null;
-});
-
-export const getStandaloneSheets = query(async () => {
-  const db = getDb();
-  return await db
-    .select({
-      id: schema.sheets.id,
-      name: schema.sheets.name,
-      slug: schema.sheets.slug,
-      collectionId: schema.sheets.collectionId,
-      createdAt: schema.sheets.createdAt,
-    })
-    .from(schema.sheets)
-    .where(isNull(schema.sheets.collectionId))
-    .groupBy(schema.sheets.id)
-    .orderBy(desc(schema.sheets.createdAt));
-});
 
 export const getSheetsByCollectionId = query(
   v.nullable(v.string()),
@@ -166,12 +132,7 @@ export const updateSheet = command(
     }
 
     // Refresh queries
-    if (oldCollectionId === null || newCollectionId === null) {
-      getStandaloneSheets().refresh();
-    }
-    if (oldCollectionId !== null) {
-      getSheetsByCollectionId(oldCollectionId).refresh();
-    }
+    getSheetsByCollectionId(oldCollectionId).refresh();
     if (newCollectionId !== undefined && newCollectionId !== null) {
       getSheetsByCollectionId(newCollectionId).refresh();
     }
@@ -181,7 +142,7 @@ export const updateSheet = command(
 export const deleteSheet = command(
   v.object({
     id: v.string(),
-    collectionId: v.optional(v.nullable(v.string())),
+    collectionId: v.string(),
   }),
   async ({ id, collectionId }) => {
     const db = getDb();
@@ -192,11 +153,6 @@ export const deleteSheet = command(
     // Then delete the sheet
     await db.delete(schema.sheets).where(eq(schema.sheets.id, id));
 
-    // Refresh queries
-    if (collectionId) {
-      getSheetsByCollectionId(collectionId).refresh();
-    } else {
-      getStandaloneSheets().refresh();
-    }
+    getSheetsByCollectionId(collectionId).refresh();
   },
 );

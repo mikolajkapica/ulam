@@ -15,7 +15,7 @@ export async function handleUpload({
   collectionId,
 }: {
   files: File[];
-  collectionId: string | null;
+  collectionId: string;
 }): Promise<void> {
   try {
     const extractions = await Promise.all(

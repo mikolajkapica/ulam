@@ -34,22 +34,14 @@
           ></div>
 
           <div
-            class="absolute inset-6 flex flex-col justify-center items-center text-center"
+            class="absolute inset-4 flex flex-col justify-center items-center text-center"
           >
             <h3
-              class="text-sm font-bold leading-snug uppercase tracking-wide max-w-full overflow-hidden line-clamp-4 [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]"
+              class="text-xs font-bold leading-tight uppercase tracking-wide px-2 overflow-hidden line-clamp-4 [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]"
               style="color: {colors.accent}"
             >
               {collection.name}
             </h3>
-            <div
-              class="mt-3 text-[0.7rem] font-medium opacity-80 tracking-wide"
-              style="color: {colors.accent}"
-            >
-              {collection.sheetCount} sheet{collection.sheetCount !== 1
-                ? "s"
-                : ""}
-            </div>
           </div>
         </div>
       </div>

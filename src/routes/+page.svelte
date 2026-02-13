@@ -10,10 +10,12 @@
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
   import { ROOT_COLLECTION_ID, ROOT_COLLECTION_PATH } from "@/constants";
 
-  const collections = await getDirectDescendantsOfCollection({
-    collectionPath: ROOT_COLLECTION_PATH,
-  });
-  const sheets = await getSheetsByCollectionId(ROOT_COLLECTION_ID);
+  const collections = $derived(
+    await getDirectDescendantsOfCollection({
+      collectionPath: ROOT_COLLECTION_PATH,
+    }),
+  );
+  const sheets = $derived(await getSheetsByCollectionId(ROOT_COLLECTION_ID));
 
   let createCollectionDialog: { open(): void } | undefined;
 </script>
