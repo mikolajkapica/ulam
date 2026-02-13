@@ -28,11 +28,10 @@
 </script>
 
 <div class="flex flex-wrap gap-4">
+  <UploadCard {uploading} onClick={() => fileInput?.click()} />
   {#each sheets as sheet (sheet.id)}
     <Card {sheet} {collectionPath} />
   {/each}
-
-  <UploadCard {uploading} onClick={() => fileInput?.click()} />
 </div>
 
 <input
