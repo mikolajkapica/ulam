@@ -1,7 +1,10 @@
 import { drizzle } from "drizzle-orm/d1";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
-import { ROOT_COLLECTION_ID, ROOT_COLLECTION_PATH } from "../../constants";
+import {
+  ROOT_COLLECTION_ID,
+  ROOT_COLLECTION_PATH,
+} from "../../utils/constants";
 export { schema };
 
 let _db: ReturnType<typeof drizzle<typeof schema>> | null = null;

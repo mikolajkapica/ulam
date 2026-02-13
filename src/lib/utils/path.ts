@@ -4,7 +4,3 @@ export function slugify(name: string): string {
     .replace(/\s+/g, "-")
     .replace(/[^a-z0-9-]/g, "");
 }
-
-export function idempotentSlashPrefix(path: string): string {
-  return path.startsWith("/") ? path : `/${path}`;
-}
