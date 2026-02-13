@@ -159,6 +159,21 @@ export const deleteSheet = command(
   },
 );
 
+export const updateSheetState = command(
+  v.object({
+    id: v.string(),
+    state: v.string(),
+    errorMessage: v.optional(v.nullable(v.string())),
+  }),
+  async ({ id, state, errorMessage }) => {
+    const db = getDb();
+    await db
+      .update(schema.sheets)
+      .set({ state, errorMessage })
+      .where(eq(schema.sheets.id, id));
+  },
+);
+
 export const retrySheetExtraction = command(
   v.object({
     sheetId: v.string(),
