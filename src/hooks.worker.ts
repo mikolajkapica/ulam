@@ -20,6 +20,7 @@ interface QueueBatch {
 interface Env {
   DB?: D1Database;
   AI_QUEUE?: Queue;
+  UPLOADS?: R2Bucket;
 }
 
 async function markJobFailed(job: QueueJob, error: unknown) {
@@ -71,7 +72,8 @@ export async function queue(batch: QueueBatch, env: Env) {
       switch (job.type) {
         case "extract":
           if (!queue) throw new Error("Queue not available");
-          await processExtractJob(job, queue);
+          if (!env.UPLOADS) throw new Error("R2 bucket not available");
+          await processExtractJob(job, queue, env.UPLOADS);
           break;
         case "solve":
           await processSolveJob(job);

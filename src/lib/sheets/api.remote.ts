@@ -186,9 +186,14 @@ export const retrySheetExtraction = command(
     const event = getRequestEvent();
     const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
       ?.AI_QUEUE;
+    const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
+      ?.UPLOADS;
 
     if (!queue) {
       throw new Error("Queue not available");
+    }
+    if (!uploads) {
+      throw new Error("R2 bucket not available");
     }
 
     // Reset sheet state
@@ -202,11 +207,16 @@ export const retrySheetExtraction = command(
       .delete(schema.problems)
       .where(eq(schema.problems.sheetId, sheetId));
 
+    // Store file data in R2
+    await uploads.put(sheetId, fileData, {
+      httpMetadata: { contentType: mimeType },
+      customMetadata: { fileName: fileName || "unknown" },
+    });
+
     // Enqueue extraction job
     await enqueueJob(queue, {
       type: "extract",
       sheetId,
-      fileData,
       mimeType,
       fileName,
     });

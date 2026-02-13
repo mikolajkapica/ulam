@@ -2,7 +2,6 @@ export type ExtractJob = {
   type: "extract";
   messageId: string;
   sheetId: string;
-  fileData: string;
   mimeType: string;
   fileName?: string;
   retryCount?: number;

@@ -61,7 +61,7 @@ export const getCollectionByPath = query(v.string(), async (path) => {
     .get();
 
   if (!collection) {
-    throw new Error("Collection not found");
+    throw new Error(`Collection not found for path: ${path}`);
   }
 
   return collection;

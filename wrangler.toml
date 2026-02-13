@@ -23,4 +23,7 @@ binding = "AI_QUEUE"
 [[queues.consumers]]
 queue = "ai-processing"
 max_batch_size = 1
-max_batch_timeout = 120
+
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "ulam-uploads"

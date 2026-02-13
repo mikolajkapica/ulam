@@ -111,16 +111,26 @@ export const extractProblems = command(
     const event = getRequestEvent();
     const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
       ?.AI_QUEUE;
+    const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
+      ?.UPLOADS;
 
     if (!queue) {
       throw new Error("Queue not available");
     }
+    if (!uploads) {
+      throw new Error("R2 bucket not available");
+    }
 
-    // Enqueue extraction job
+    // Store file data in R2 (keyed by sheetId)
+    await uploads.put(sheetId, fileData, {
+      httpMetadata: { contentType: mimeType },
+      customMetadata: { fileName: fileName || "unknown" },
+    });
+
+    // Enqueue extraction job (without file data)
     await enqueueJob(queue, {
       type: "extract",
       sheetId,
-      fileData,
       mimeType,
       fileName,
     });

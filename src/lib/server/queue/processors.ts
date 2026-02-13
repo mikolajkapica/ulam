@@ -12,15 +12,23 @@ const EXTRACT_PROMPT = (name: string) =>
 export async function processExtractJob(
   job: ExtractJob,
   queue: Queue,
+  uploads: R2Bucket,
 ) {
   const db = getDb();
-  const { sheetId, fileData, mimeType, fileName } = job;
+  const { sheetId, mimeType, fileName } = job;
 
   try {
     await db
       .update(schema.sheets)
       .set({ state: "processing" })
       .where(eq(schema.sheets.id, sheetId));
+
+    // Read file data from R2
+    const object = await uploads.get(sheetId);
+    if (!object) {
+      throw new Error(`File data not found for sheet: ${sheetId}`);
+    }
+    const fileData = await object.text();
 
     let problems: Array<{ id: string; statement: string }>;
 
