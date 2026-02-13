@@ -15,6 +15,8 @@ export const sheets = sqliteTable("sheets", {
   name: text("name").notNull(),
   slug: text("slug").notNull(),
   collectionId: text("collectionId").references(() => collections.id),
+  state: text("state").notNull(),
+  errorMessage: text("errorMessage"),
   createdAt: integer("createdAt").notNull(),
 });
 export type Sheet = typeof sheets.$inferSelect;
@@ -26,7 +28,8 @@ export const problems = sqliteTable("problems", {
     .notNull()
     .references(() => sheets.id),
   statement: text("statement").notNull(),
-  state: text("state").notNull().default("normal"),
+  state: text("state").notNull(),
+  errorMessage: text("errorMessage"),
   userSolution: text("userSolution"),
   agentSolution: text("agentSolution"),
   hintSteps: text("hintSteps"),

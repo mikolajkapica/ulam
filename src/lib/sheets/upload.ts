@@ -1,62 +1,48 @@
-// TODO we should just send a command to the backend
-// and it should just handle extraction, sheet creation and problem creation
-// problem creation should happen progressively meaning sheet should have
-
+import { toast } from "svelte-sonner";
 import { createSheet } from "./api.remote";
-import {
-  createProblems,
-  extractProblems,
-  solveProblem,
-} from "@/problems/api.remote";
+import { extractProblems } from "@/problems/api.remote";
 
-// ready and processing/pending problems
 export async function handleUpload({
   files,
   collectionId,
 }: {
   files: File[];
   collectionId: string;
-}): Promise<void> {
+}) {
+  const sheetName = files[0].name.replace(/\.[^/.]+$/, "");
+  const sheetId = crypto.randomUUID();
+
+  // Create sheet in processing state
   try {
-    const extractions = await Promise.all(
+    await createSheet({
+      id: sheetId,
+      name: sheetName,
+      collectionId,
+      state: "processing",
+      createdAt: Date.now(),
+    });
+  } catch (error) {
+    console.error("Error creating sheet:", error);
+    toast.error("Failed to create sheet. Please try again.");
+  }
+
+  // Enqueue extraction jobs for each file
+  try {
+    await Promise.all(
       files.map(async (file) => {
         const text = await file.text();
         return extractProblems({
+          sheetId,
           fileData: text,
           mimeType: file.type,
           fileName: file.name,
         });
       }),
     );
-    const problems = extractions.flatMap((e) => e.problems);
-    const sheetName = files[0].name.replace(/\.[^/.]+$/, "");
-    const sheetId = crypto.randomUUID();
-
-    await createSheet({
-      id: sheetId,
-      name: sheetName,
-      collectionId,
-      createdAt: Date.now(),
-    });
-
-    await createProblems(
-      problems.map((p) => ({
-        id: p.id,
-        sheetId,
-        statement: p.statement,
-      })),
-    );
-
-    void Promise.all(
-      problems.map(async (p) => {
-        await solveProblem({
-          problemId: p.id,
-          statement: p.statement,
-        });
-      }),
-    );
   } catch (error) {
     console.error("Error extracting problems:", error);
-    alert("Failed to extract problems from file");
+    toast.error(
+      "Failed to extract problems from the uploaded files. Please try again.",
+    );
   }
 }

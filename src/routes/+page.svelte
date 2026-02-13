@@ -7,7 +7,10 @@
   import { handleUpload } from "@/sheets/upload";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
   import { createCollection } from "@/collections/api.remote";
-  import { ROOT_COLLECTION_ID, ROOT_COLLECTION_PATH } from "@/constants";
+  import {
+    ROOT_COLLECTION_ID,
+    ROOT_COLLECTION_PATH,
+  } from "$lib/utils/constants";
   import { toast } from "svelte-sonner";
 
   let isCreateDialogOpen = $state(false);

@@ -1,10 +1,10 @@
 import * as v from "valibot";
-import { query, command } from "$app/server";
+import { query, command, getRequestEvent } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 import { and, eq, asc } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
-import type { Problem } from "@/server/db/schema";
+import { enqueueJob } from "$lib/server/queue/producer";
 
 export const createProblems = command(
   v.array(
@@ -12,6 +12,7 @@ export const createProblems = command(
       id: v.string(),
       sheetId: v.string(),
       statement: v.string(),
+      state: v.string(),
       answer: v.optional(v.nullable(v.string())),
     }),
   ),
@@ -22,7 +23,8 @@ export const createProblems = command(
         id: p.id,
         sheetId: p.sheetId,
         statement: p.statement,
-        state: "processing" as const,
+        state: p.state,
+        errorMessage: null,
         userSolution: null,
         agentSolution: null,
         hintSteps: null,
@@ -47,7 +49,7 @@ export const getProblemByPath = query(
     sheetSlug: v.string(),
     problemId: v.string(),
   }),
-  async ({ collectionPath, sheetSlug, problemId }): Promise<Problem> => {
+  async ({ collectionPath, sheetSlug, problemId }) => {
     const db = getDb();
     const problem = await db
       .select({
@@ -55,6 +57,7 @@ export const getProblemByPath = query(
         sheetId: schema.problems.sheetId,
         statement: schema.problems.statement,
         state: schema.problems.state,
+        errorMessage: schema.problems.errorMessage,
         userSolution: schema.problems.userSolution,
         agentSolution: schema.problems.agentSolution,
         hintSteps: schema.problems.hintSteps,
@@ -97,56 +100,34 @@ export const updateProblemUserSolution = command(
   },
 );
 
-const EXTRACT_PROMPT = (name: string) =>
-  `Extract all exercises from "${name}".`;
-
 export const extractProblems = command(
   v.object({
+    sheetId: v.string(),
     fileData: v.string(),
     mimeType: v.string(),
     fileName: v.optional(v.string()),
   }),
-  async ({ fileData, mimeType, fileName }) => {
-    if (env.MOCK_AI === "true") {
-      return {
-        problems: [
-          {
-            id: `mock-${crypto.randomUUID()}`,
-            statement: "What is $2+2$?",
-          },
-          {
-            id: `mock-${crypto.randomUUID()}`,
-            statement: "Solve for $x$: $x^2 - 4 = 0$",
-          },
-        ],
-      };
+  async ({ sheetId, fileData, mimeType, fileName }) => {
+    const event = getRequestEvent();
+    const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
+      ?.AI_QUEUE;
+
+    if (!queue) {
+      throw new Error("Queue not available");
     }
 
-    const base64Data = fileData.includes(",")
-      ? fileData.split(",")[1]
-      : fileData;
-
-    const validated = await structuredLLMCall({
-      prompt: EXTRACT_PROMPT(fileName || "document"),
-      imageData: base64Data,
+    // Enqueue extraction job
+    await enqueueJob(queue, {
+      type: "extract",
+      sheetId,
+      fileData,
       mimeType,
-      schema: v.object({
-        problems: v.array(
-          v.object({
-            id: v.string(),
-            statement: v.string(),
-          }),
-        ),
-      }),
+      fileName,
     });
 
-    return validated;
+    return { success: true };
   },
 );
-
-const SOLVE_PROMPT = (statement: string) => `
-Provide a detailed solution and progressive hints for this problem.
-Problem: ${statement}`;
 
 export const solveProblem = command(
   v.object({
@@ -154,43 +135,22 @@ export const solveProblem = command(
     statement: v.string(),
   }),
   async ({ problemId, statement }) => {
-    const db = getDb();
-    if (env.MOCK_AI === "true") {
-      const mockSolution = `Mock solution for: ${statement.slice(0, 50)}${statement.length > 50 ? "..." : ""}`;
-      const mockHintSteps = [
-        "First, consider the basic principles involved.",
-        "Then, apply the relevant formulas.",
-        "Finally, verify your result.",
-      ];
-      await db
-        .update(schema.problems)
-        .set({
-          agentSolution: mockSolution,
-          hintSteps: JSON.stringify(mockHintSteps),
-          state: "solved",
-        })
-        .where(eq(schema.problems.id, problemId));
-      return { solution: mockSolution, hintSteps: mockHintSteps };
+    const event = getRequestEvent();
+    const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
+      ?.AI_QUEUE;
+
+    if (!queue) {
+      throw new Error("Queue not available");
     }
 
-    const validated = await structuredLLMCall({
-      prompt: SOLVE_PROMPT(statement),
-      schema: v.object({
-        solution: v.string(),
-        hintSteps: v.array(v.string()),
-      }),
+    // Enqueue solve job
+    await enqueueJob(queue, {
+      type: "solve",
+      problemId,
+      statement,
     });
 
-    await db
-      .update(schema.problems)
-      .set({
-        agentSolution: validated.solution,
-        hintSteps: JSON.stringify(validated.hintSteps),
-        state: "solved",
-      })
-      .where(eq(schema.problems.id, problemId));
-
-    return validated;
+    return { success: true };
   },
 );
 
@@ -231,5 +191,37 @@ export const checkAnswer = command(
     });
 
     return validated;
+  },
+);
+
+export const retryProblemSolving = command(
+  v.object({
+    problemId: v.string(),
+    statement: v.string(),
+  }),
+  async ({ problemId, statement }) => {
+    const db = getDb();
+    const event = getRequestEvent();
+    const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
+      ?.AI_QUEUE;
+
+    if (!queue) {
+      throw new Error("Queue not available");
+    }
+
+    // Reset problem state
+    await db
+      .update(schema.problems)
+      .set({ state: "pending", errorMessage: null })
+      .where(eq(schema.problems.id, problemId));
+
+    // Enqueue solve job
+    await enqueueJob(queue, {
+      type: "solve",
+      problemId,
+      statement,
+    });
+
+    return { success: true };
   },
 );

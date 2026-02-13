@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
-import type { Sheet } from "$lib/server/db/schema";
+
 import { and, eq, sql, isNull, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
 
@@ -92,13 +92,15 @@ export const getSheetByPath = query(
     collectionPath: v.string(),
     sheetSlug: v.string(),
   }),
-  async ({ collectionPath, sheetSlug }): Promise<Sheet> => {
+  async ({ collectionPath, sheetSlug }) => {
     const db = getDb();
     const sheet = await db
       .select({
         id: schema.sheets.id,
         name: schema.sheets.name,
         slug: schema.sheets.slug,
+        state: schema.sheets.state,
+        errorMessage: schema.sheets.errorMessage,
         collectionId: schema.sheets.collectionId,
         createdAt: schema.sheets.createdAt,
       })

@@ -1,17 +1,20 @@
 import * as v from "valibot";
-import { query, command } from "$app/server";
+import { query, command, getRequestEvent } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 import { eq, and, isNull, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
+
+import { enqueueJob } from "$lib/server/queue/producer";
 
 export const createSheet = command(
   v.object({
     id: v.string(),
     name: v.string(),
     collectionId: v.string(),
+    state: v.string(),
     createdAt: v.number(),
   }),
-  async ({ id, name, collectionId, createdAt }) => {
+  async ({ id, name, collectionId, state, createdAt }) => {
     const db = getDb();
 
     // Check for duplicate sheet names within collection
@@ -33,9 +36,14 @@ export const createSheet = command(
     }
 
     // Insert new sheet
-    await db
-      .insert(schema.sheets)
-      .values({ id, name, slug: slugify(name), collectionId, createdAt });
+    await db.insert(schema.sheets).values({
+      id,
+      name,
+      slug: slugify(name),
+      collectionId,
+      state,
+      createdAt,
+    });
 
     // Refresh queries
     getSheetsByCollectionId(collectionId).refresh();
@@ -50,6 +58,8 @@ export const getSheetsByCollectionId = query(
       .select({
         id: schema.sheets.id,
         name: schema.sheets.name,
+        state: schema.sheets.state,
+        errorMessage: schema.sheets.errorMessage,
         slug: schema.sheets.slug,
         collectionId: schema.sheets.collectionId,
         createdAt: schema.sheets.createdAt,
@@ -146,5 +156,46 @@ export const deleteSheet = command(
 
     // Then delete the sheet
     await db.delete(schema.sheets).where(eq(schema.sheets.id, id));
+  },
+);
+
+export const retrySheetExtraction = command(
+  v.object({
+    sheetId: v.string(),
+    fileData: v.string(),
+    mimeType: v.string(),
+    fileName: v.optional(v.string()),
+  }),
+  async ({ sheetId, fileData, mimeType, fileName }) => {
+    const db = getDb();
+    const event = getRequestEvent();
+    const queue = (event.platform?.env as { AI_QUEUE?: Queue } | undefined)
+      ?.AI_QUEUE;
+
+    if (!queue) {
+      throw new Error("Queue not available");
+    }
+
+    // Reset sheet state
+    await db
+      .update(schema.sheets)
+      .set({ state: "processing", errorMessage: null })
+      .where(eq(schema.sheets.id, sheetId));
+
+    // Delete existing problems for this sheet
+    await db
+      .delete(schema.problems)
+      .where(eq(schema.problems.sheetId, sheetId));
+
+    // Enqueue extraction job
+    await enqueueJob(queue, {
+      type: "extract",
+      sheetId,
+      fileData,
+      mimeType,
+      fileName,
+    });
+
+    return { success: true };
   },
 );

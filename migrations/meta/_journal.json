@@ -15,6 +15,13 @@
       "when": 1770941470251,
       "tag": "0001_spicy_klaw",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1771017134401,
+      "tag": "0002_cooing_thunderbolt",
+      "breakpoints": true
     }
   ]
 }

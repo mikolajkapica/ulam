@@ -15,3 +15,12 @@ migrations_dir = "./migrations"
 [assets]
 binding = "ASSETS"
 directory = ".svelte-kit/cloudflare/assets"
+
+[[queues.producers]]
+queue = "ai-processing"
+binding = "AI_QUEUE"
+
+[[queues.consumers]]
+queue = "ai-processing"
+max_batch_size = 1
+max_batch_timeout = 120

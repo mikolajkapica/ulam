@@ -20,22 +20,7 @@
     collectionId: string;
   }>();
 
-  let sheets = $state<Sheet[]>([]);
-  let collections = $state<Awaited<ReturnType<typeof getCollections>>>([]);
-
-  $effect(() => {
-    getSheetsByCollectionId(collectionId).then((data) => {
-      sheets = data;
-    });
-  });
-
-  $effect(() => {
-    if (isMoveDialogOpen) {
-      getCollections().then((data) => {
-        collections = data;
-      });
-    }
-  });
+  let sheets = $derived(await getSheetsByCollectionId(collectionId));
 
   let uploading = $state(false);
   let fileInput: HTMLInputElement | undefined;
@@ -45,7 +30,7 @@
   let isDeleteDialogOpen = $state(false);
   let isMoveDialogOpen = $state(false);
 
-  async function onFileChange(e: Event): Promise<void> {
+  async function onFileChange(e: Event) {
     const target = e.target as HTMLInputElement;
     const collection = await getCollectionByPath(collectionPath);
 
@@ -152,7 +137,7 @@
   />
   <MoveSheetDialog
     sheet={activeSheet}
-    {collections}
+    collections={await getCollections()}
     isOpen={isMoveDialogOpen}
     onOpenChange={(v) => (isMoveDialogOpen = v)}
     onConfirm={handleMove}
