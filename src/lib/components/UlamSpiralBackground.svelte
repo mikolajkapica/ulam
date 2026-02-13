@@ -36,8 +36,8 @@
 
     ctx.scale(dpr, dpr);
 
-    const cellSize = 4;
-    const gap = 1;
+    const cellSize = 8;
+    const gap = 2;
     const cols = Math.ceil(rect.width / (cellSize + gap));
     const rows = Math.ceil(rect.height / (cellSize + gap));
     const centerX = Math.floor(cols / 2);
