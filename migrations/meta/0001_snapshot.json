@@ -46,9 +46,7 @@
       "indexes": {
         "collections_name_unique": {
           "name": "collections_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         }
       },
@@ -124,12 +122,8 @@
           "name": "problems_sheetId_sheets_id_fk",
           "tableFrom": "problems",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheetId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheetId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -183,12 +177,8 @@
           "name": "sheets_collectionId_collections_id_fk",
           "tableFrom": "sheets",
           "tableTo": "collections",
-          "columnsFrom": [
-            "collectionId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["collectionId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
