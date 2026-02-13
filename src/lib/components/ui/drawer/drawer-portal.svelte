@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { Drawer as DrawerPrimitive } from "vaul-svelte";
-  import type { Dialog as DialogPrimitive } from "bits-ui";
+	import { Drawer as DrawerPrimitive } from "vaul-svelte";
 
-  let { ...restProps }: DialogPrimitive.PortalProps = $props();
+	let { ...restProps }: DrawerPrimitive.PortalProps = $props();
 </script>
 
 <DrawerPrimitive.Portal {...restProps} />

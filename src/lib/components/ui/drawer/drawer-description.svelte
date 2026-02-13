@@ -1,13 +1,12 @@
 <script lang="ts">
   import { Drawer as DrawerPrimitive } from "vaul-svelte";
-  import type { Dialog as DialogPrimitive } from "bits-ui";
   import { cn } from "$lib/utils";
 
-  let { class: className, ...restProps }: DialogPrimitive.DescriptionProps =
-    $props();
+  let { ref = $bindable(null), class: className, ...restProps } = $props();
 </script>
 
 <DrawerPrimitive.Description
+  bind:el={ref}
   data-slot="drawer-description"
   class={cn("text-muted-foreground text-sm", className)}
   {...restProps}

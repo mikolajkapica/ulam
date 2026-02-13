@@ -1,8 +1,11 @@
 <script lang="ts">
   import { Drawer as DrawerPrimitive } from "vaul-svelte";
-  import type { Dialog as DialogPrimitive } from "bits-ui";
 
-  let { ...restProps }: DialogPrimitive.TriggerProps = $props();
+  let { ref = $bindable(null), ...restProps } = $props();
 </script>
 
-<DrawerPrimitive.Trigger data-slot="drawer-trigger" {...restProps} />
+<DrawerPrimitive.Trigger
+  bind:el={ref}
+  data-slot="drawer-trigger"
+  {...restProps}
+/>
