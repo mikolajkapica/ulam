@@ -5,6 +5,7 @@
   import { List, ChevronLeft } from "@lucide/svelte";
   import { getSheetByPath } from "@/collections/api.remote";
   import { getProblemsForSheet } from "@/problems/api.remote";
+  import { usePollingRefresh } from "@/utils/polling.svelte";
   import { page } from "$app/state";
   import { ScrollArea } from "@/components/ui/scroll-area";
   import { cn } from "@/utils";
@@ -19,6 +20,15 @@
   }
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
 
+  const problems = $derived(await getProblemsForSheet(sheet.id));
+
+  // Poll problems list while any problem is in a processing state
+  usePollingRefresh({
+    shouldPoll: () =>
+      problems.some((p) => p.state === "pending" || p.state === "solving"),
+    refresh: () => getProblemsForSheet(sheet.id).refresh(),
+  });
+
   const problemId = $derived(page.params.problemId);
   let isDrawerOpen = $state(false);
 </script>
@@ -27,7 +37,7 @@
   <div class="flex flex-col h-full">
     <ScrollArea class="flex-1">
       <div class="divide-y">
-        {#each await getProblemsForSheet(sheet.id) as p (p.id)}
+        {#each problems as p (p.id)}
           <a
             href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
             class={cn(
