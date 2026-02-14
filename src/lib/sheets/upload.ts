@@ -1,6 +1,7 @@
 import { toast } from "svelte-sonner";
 import { createSheet, updateSheetState } from "./api.remote";
 import { extractProblems } from "@/problems/api.remote";
+import { fileToBase64 } from "@/utils";
 
 export async function handleUpload({
   files,
@@ -31,10 +32,10 @@ export async function handleUpload({
   try {
     await Promise.all(
       files.map(async (file) => {
-        const text = await file.text();
+        const base64 = await fileToBase64(file);
         return extractProblems({
           sheetId,
-          fileData: text,
+          fileData: base64,
           mimeType: file.type,
           fileName: file.name,
         });

@@ -3,6 +3,7 @@ import { getDb, schema } from "$lib/server/db";
 import { eq } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
+import { bytesToBase64 } from "$lib/utils";
 
 const MAX_RETRIES = 2;
 
@@ -38,7 +39,10 @@ export async function processSheetExtraction(
         `File data not found in R2 for key: ${uploadRecord.r2Key}`,
       );
     }
-    const fileData = await object.text();
+    // Read binary from R2 and convert to base64
+    const base64Data = bytesToBase64(
+      new Uint8Array(await object.arrayBuffer()),
+    );
 
     const { mimeType, fileName } = uploadRecord;
 
@@ -59,25 +63,17 @@ export async function processSheetExtraction(
         },
       ];
     } else {
-      const base64Data = fileData.includes(",")
-        ? fileData.split(",")[1]
-        : fileData;
-
       const validated = await structuredLLMCall({
         prompt: EXTRACT_PROMPT(fileName || "document"),
         imageData: base64Data,
         mimeType,
-        schema: v.object({
-          problems: v.array(
-            v.object({
-              id: v.string(),
-              statement: v.string(),
-            }),
-          ),
-        }),
+        schema: v.array(v.object({ statement: v.string() })),
       });
 
-      problems = validated.problems;
+      problems = validated.map((p) => ({
+        id: crypto.randomUUID(),
+        statement: p.statement,
+      }));
     }
 
     // Create problems in pending state

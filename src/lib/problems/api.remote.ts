@@ -8,6 +8,7 @@ import {
   processSheetExtraction,
   processProblemSolving,
 } from "$lib/server/processing";
+import { base64ToBytes } from "$lib/utils";
 
 export const createProblems = command(
   v.array(
@@ -125,8 +126,8 @@ export const extractProblems = command(
     const db = getDb();
     const r2Key = `sheet-${sheetId}`;
 
-    // Store file data in R2
-    await uploads.put(r2Key, fileData, {
+    // Decode base64 to binary and store in R2
+    await uploads.put(r2Key, base64ToBytes(fileData), {
       httpMetadata: { contentType: mimeType },
       customMetadata: { fileName: fileName || "unknown" },
     });
