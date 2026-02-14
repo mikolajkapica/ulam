@@ -11,6 +11,7 @@
     getProblemByPath,
     updateProblemUserSolution,
   } from "@/problems/api.remote";
+  import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
 
   const collectionPath = page.params.collectionPath ?? "";
   const sheetSlug = page.params.sheetSlug;
@@ -78,6 +79,18 @@
     <Button onclick={handleCheckAnswer} disabled={!userSolution || isChecking}>
       {isChecking ? "Checking..." : "Get Feedback"}
     </Button>
+
+    {#if problem.state === "processing" || problem.state === "pending"}
+      <p class="text-sm text-muted-foreground">
+        Solving in progress<AnimatedEllipsis />
+      </p>
+    {:else if problem.state === "failed"}
+      <p class="text-sm text-destructive">
+        {problem.errorMessage || "Failed to solve"}
+      </p>
+    {:else if problem.state === "solved"}
+      <p class="text-sm text-muted-foreground">Solution ready</p>
+    {/if}
 
     {#if feedback}
       <div
