@@ -24,8 +24,7 @@
 
   // Poll problems list while any problem is in a processing state
   usePollingRefresh({
-    shouldPoll: () =>
-      problems.some((p) => p.state === "pending" || p.state === "solving"),
+    shouldPoll: () => sheet.state === "processing",
     refresh: () => getProblemsForSheet(sheet.id).refresh(),
   });
 
@@ -36,7 +35,7 @@
 {#snippet list()}
   <div class="flex flex-col h-full">
     <ScrollArea class="flex-1">
-      <div class="divide-y">
+      <div class="divide-y border-b">
         {#each problems as p (p.id)}
           <a
             href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
@@ -48,6 +47,16 @@
             <p class="text-sm truncate">{p.statement}</p>
           </a>
         {/each}
+        {#if sheet.state === "processing" && problems.length === 0}
+          {#each Array(10) as _, i (i)}
+            <div class="p-4">
+              <div
+                class="h-4 w-full rounded bg-muted animate-pulse"
+                style="animation-delay: {i * 150}ms"
+              ></div>
+            </div>
+          {/each}
+        {/if}
       </div>
     </ScrollArea>
   </div>

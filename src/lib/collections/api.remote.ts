@@ -100,18 +100,21 @@ export const getSheetByPath = query(
         errorMessage: schema.sheets.errorMessage,
         collectionId: schema.sheets.collectionId,
         createdAt: schema.sheets.createdAt,
+        problemCount: sql<number>`count(${schema.problems.id})`,
       })
       .from(schema.sheets)
       .leftJoin(
         schema.collections,
         eq(schema.sheets.collectionId, schema.collections.id),
       )
+      .leftJoin(schema.problems, eq(schema.sheets.id, schema.problems.sheetId))
       .where(
         and(
           eq(schema.collections.path, collectionPath),
           eq(schema.sheets.slug, sheetSlug),
         ),
       )
+      .groupBy(schema.sheets.id)
       .get();
 
     if (!sheet) {

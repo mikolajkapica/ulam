@@ -8,7 +8,7 @@ import { bytesToBase64 } from "$lib/utils";
 const MAX_RETRIES = 2;
 
 const EXTRACT_PROMPT = (name: string) =>
-  `Extract all exercises from "${name}".`;
+  `Extract all exercises from "${name}". Each numbered exercise (e.g. "Zad. 1", "Zad. 2") is ONE problem — keep all sub-parts (a), (b), (c) etc. together as a single statement. Do NOT split sub-parts into separate problems.`;
 
 const SOLVE_PROMPT = (statement: string) => `
 Provide a detailed solution and progressive hints for this problem.
@@ -76,20 +76,23 @@ export async function processSheetExtraction(
       }));
     }
 
-    // Create problems in pending state
+    // Create problems in pending state (batch to stay under D1's 100 bind parameter limit)
     if (problems.length > 0) {
-      await db.insert(schema.problems).values(
-        problems.map((p) => ({
-          id: p.id,
-          sheetId,
-          statement: p.statement,
-          state: "pending" as const,
-          userSolution: null,
-          agentSolution: null,
-          hintSteps: null,
-          createdAt: Date.now(),
-        })),
-      );
+      const BATCH_SIZE = 10;
+      for (let i = 0; i < problems.length; i += BATCH_SIZE) {
+        await db.insert(schema.problems).values(
+          problems.slice(i, i + BATCH_SIZE).map((p) => ({
+            id: p.id,
+            sheetId,
+            statement: p.statement,
+            state: "pending" as const,
+            userSolution: null,
+            agentSolution: null,
+            hintSteps: null,
+            createdAt: Date.now(),
+          })),
+        );
+      }
 
       // Start solving each problem asynchronously (don't await - let them run in parallel)
       for (const problem of problems) {

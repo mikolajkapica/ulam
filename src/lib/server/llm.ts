@@ -28,7 +28,8 @@ export async function structuredLLMCall<
   imageData?: string;
   mimeType?: string;
 }) {
-  const jsonSchema = JSON.stringify(toJsonSchema(schema));
+  const wrappedSchema = v.object({ result: schema as TSchema });
+  const jsonSchema = JSON.stringify(toJsonSchema(wrappedSchema));
   const jsonPrompt = `${prompt}\n\nReturn JSON matching this schema: ${jsonSchema}`;
 
   const { text } = await callLLM({
@@ -42,18 +43,26 @@ export async function structuredLLMCall<
 
   let rawJson;
   try {
-    rawJson = JSON.parse(text.replace(/```json|```/gi, "").trim());
+    // Strip markdown fences, BOM, and all control/invisible characters
+    const cleaned = text
+      .replace(/```json|```/gi, "")
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFEFF]/g, "")
+      // Fix invalid JSON escape sequences (e.g. \p, \Y) by doubling the backslash
+      .replace(/\\(?!["\\/bfnrtu])/g, "\\\\")
+      .trim();
+    rawJson = JSON.parse(cleaned);
   } catch (_e) {
     throw new Error("Failed to parse AI response as JSON. Got: " + text);
   }
 
-  const validated = v.safeParse(schema, rawJson);
+  const validated = v.safeParse(wrappedSchema, rawJson);
   if (!validated.success) {
     console.error("LLM validation failed:", validated.issues);
     throw new Error("Invalid data structure from AI");
   }
 
-  return validated.output as v.InferOutput<TSchema>;
+  return validated.output.result as v.InferOutput<TSchema>;
 }
 
 async function callLLM({

@@ -175,6 +175,49 @@ export const updateSheetState = command(
   },
 );
 
+export const retryExtraction = command(
+  v.object({ sheetId: v.string() }),
+  async ({ sheetId }) => {
+    const db = getDb();
+    const event = getRequestEvent();
+    const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
+      ?.UPLOADS;
+    const context = event.platform?.context as
+      | { waitUntil?: (promise: Promise<unknown>) => void }
+      | undefined;
+
+    if (!uploads) {
+      throw new Error("R2 bucket not available");
+    }
+
+    // Reset sheet state
+    await db
+      .update(schema.sheets)
+      .set({ state: "processing", errorMessage: null })
+      .where(eq(schema.sheets.id, sheetId));
+
+    // Delete existing problems
+    await db
+      .delete(schema.problems)
+      .where(eq(schema.problems.sheetId, sheetId));
+
+    // Reset retry count
+    await db
+      .update(schema.uploads)
+      .set({ retryCount: 0 })
+      .where(eq(schema.uploads.sheetId, sheetId));
+
+    // Re-trigger processing from existing R2 data
+    if (context?.waitUntil) {
+      context.waitUntil(processSheetExtraction(sheetId, uploads));
+    } else {
+      await processSheetExtraction(sheetId, uploads);
+    }
+
+    return { success: true };
+  },
+);
+
 export const retrySheetExtraction = command(
   v.object({
     sheetId: v.string(),
