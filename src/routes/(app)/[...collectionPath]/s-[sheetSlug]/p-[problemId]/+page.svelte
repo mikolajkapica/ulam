@@ -151,7 +151,9 @@
       {/each}
       <Accordion.Item value="solution">
         <Accordion.Trigger>Solution</Accordion.Trigger>
-        <Accordion.Content class="prose prose-sm max-w-none dark:prose-invert leading-8">
+        <Accordion.Content
+          class="prose prose-sm max-w-none dark:prose-invert leading-8"
+        >
           {@html marked.parse(problem.agentSolution ?? "")}
         </Accordion.Content>
       </Accordion.Item>
