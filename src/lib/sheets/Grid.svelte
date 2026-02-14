@@ -13,6 +13,7 @@
   import DeleteSheetDialog from "./dialogs/DeleteSheetDialog.svelte";
   import MoveSheetDialog from "./dialogs/MoveSheetDialog.svelte";
   import { getCollections } from "@/collections/api.remote";
+  import { usePollingRefresh } from "@/utils/polling.svelte";
 
   let { collectionPath, collectionId } = $props<{
     collectionPath: string;
@@ -20,6 +21,11 @@
   }>();
 
   let sheets = $derived(await getSheetsByCollectionId(collectionId));
+
+  usePollingRefresh({
+    shouldPoll: () => sheets.some((s) => s.state === "processing"),
+    refresh: () => getSheetsByCollectionId(collectionId).refresh(),
+  });
 
   let uploading = $state(false);
   let fileInput: HTMLInputElement | undefined;

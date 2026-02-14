@@ -12,15 +12,14 @@
   const { children } = $props();
 
   const collectionPath = page.params.collectionPath ?? "";
+
   const sheetSlug = page.params.sheetSlug;
   if (!sheetSlug) {
     throw new Error("Missing sheetSlug in URL parameters");
   }
-  const problemId = $derived(page.params.problemId);
-
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
-  const problems = $derived(await getProblemsForSheet(sheet.id));
 
+  const problemId = $derived(page.params.problemId);
   let isDrawerOpen = $state(false);
 </script>
 
@@ -28,9 +27,9 @@
   <div class="flex flex-col h-full">
     <ScrollArea class="flex-1">
       <div class="divide-y">
-        {#each problems as p (p.id)}
+        {#each await getProblemsForSheet(sheet.id) as p (p.id)}
           <a
-            href={`/${collectionPath}/s-${sheetSlug}/p-${p.id}`}
+            href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
             class={cn(
               "block w-full text-left p-4 hover:bg-accent/50",
               problemId === p.id && "bg-accent",

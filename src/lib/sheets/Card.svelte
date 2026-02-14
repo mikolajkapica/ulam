@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as ContextMenu from "$lib/components/ui/context-menu";
+  import Loader2 from "@lucide/svelte/icons/loader-2";
   import type { Sheet } from "$lib/server/db/schema";
 
   let { sheet, collectionPath, onRename, onDelete, onMove } = $props<{
@@ -35,6 +36,9 @@
           <span class="text-xs text-muted-foreground">
             {new Date(sheet.createdAt).toLocaleDateString()}
           </span>
+          {#if sheet.state === "processing"}
+            <Loader2 class="w-4 h-4 animate-spin text-primary" />
+          {/if}
         </div>
       </div>
     </ContextMenu.Trigger>

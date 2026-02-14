@@ -45,6 +45,9 @@ export async function processSheetExtraction(
     let problems: Array<{ id: string; statement: string }>;
 
     if (env.MOCK_AI === "true") {
+      // Simulate processing delay
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+
       problems = [
         {
           id: `mock-${crypto.randomUUID()}`,
