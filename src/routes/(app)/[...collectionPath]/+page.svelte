@@ -6,26 +6,20 @@
   import DropZone from "@/components/DropZone.svelte";
   import { handleUpload } from "@/sheets/upload";
   import {
-    getCollectionByPath,
     createCollection,
     getDirectDescendantsOfCollection,
   } from "@/collections/api.remote";
-  import { getSheetsByCollectionId } from "@/sheets/api.remote";
   import { page } from "$app/state";
   import { Button } from "@/components/ui/button";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
   import { toast } from "svelte-sonner";
+  import type { PageData } from "./$types";
 
-  let collectionPath = $derived.by(() => {
-    const path = page.params.collectionPath;
-    if (!path) {
-      throw new Error("Missing collectionPath in URL parameters");
-    }
-    return path;
-  });
+  let { data }: { data: PageData } = $props();
 
-  const collection = $derived(await getCollectionByPath(collectionPath));
-  const sheets = $derived(await getSheetsByCollectionId(collection.id));
+  const collection = $derived(data.collection);
+  const sheets = $derived(data.sheets);
+  const collectionPath = $derived(data.collectionPath);
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
 

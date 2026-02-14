@@ -21,14 +21,14 @@
 </script>
 
 <div class="h-full flex flex-col items-center justify-center gap-4">
-  <div class="flex flex-col items-center gap-1">
-    <h1 class="text-2xl font-bold text-muted">{sheet.name}</h1>
+  <h1 class="text-2xl font-bold text-muted">{sheet.name}</h1>
+
+  {#if sheet.state === "ready"}
     <p class="text-sm text-muted">
       {sheet.problemCount}
       {sheet.problemCount === 1 ? "problem" : "problems"}
     </p>
-  </div>
-  {#if sheet.state === "processing"}
+  {:else if sheet.state === "processing"}
     <p class="text-muted">
       Extracting problems<AnimatedEllipsis />
     </p>

@@ -81,14 +81,18 @@
 </script>
 
 <ScrollArea class="h-full">
-  <div class="p-4 space-y-4">
-    {@html marked(problem.statement)}
+  <div class="py-2 space-y-8 max-w-2xl mx-auto">
+    <div
+      class="prose prose-base max-w-none dark:prose-invert [&>p]:my-5 text-foreground"
+    >
+      {@html marked.parse(problem.statement)}
+    </div>
 
     <Textarea
       value={userSolution}
       oninput={(e) => handleInput(e.currentTarget.value)}
       placeholder="Your solution..."
-      class="min-h-37.5 font-mono"
+      class="min-h-37.5"
     />
 
     <Button onclick={handleCheckAnswer} disabled={!userSolution || isChecking}>
@@ -113,8 +117,6 @@
           {isRetrying ? "Retrying..." : "Retry"}
         </Button>
       </div>
-    {:else if problem.state === "solved"}
-      <p class="text-sm text-muted-foreground">Solution ready</p>
     {/if}
 
     {#if feedback}
@@ -136,19 +138,21 @@
       </div>
     {/if}
 
-    <Accordion.Root type="multiple" class="w-full">
+    <Accordion.Root type="multiple">
       {#each problem.hintSteps ?? [] as step, index (step)}
         <Accordion.Item value="step-{index}">
           <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
-          <Accordion.Content>
-            {step}
+          <Accordion.Content
+            class="prose prose-sm max-w-none dark:prose-invert "
+          >
+            {@html marked.parse(step)}
           </Accordion.Content>
         </Accordion.Item>
       {/each}
       <Accordion.Item value="solution">
         <Accordion.Trigger>Solution</Accordion.Trigger>
-        <Accordion.Content>
-          {problem.agentSolution}
+        <Accordion.Content class="prose prose-sm max-w-none dark:prose-invert leading-8">
+          {@html marked.parse(problem.agentSolution ?? "")}
         </Accordion.Content>
       </Accordion.Item>
     </Accordion.Root>

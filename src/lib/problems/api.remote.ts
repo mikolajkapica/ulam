@@ -182,7 +182,17 @@ const CHECK_ANSWER_PROMPT = (
   statement: string,
   agentSolution: string,
   userSolution: string,
-) => `Compare student solution to model answer.Problem: ${statement}
+) => `Compare student solution to model answer.
+
+Format your response using Markdown:
+- Use **bold** for emphasis
+- Use bullet points or numbered lists where appropriate
+- Use code blocks for any code or algorithms
+- Use LaTeX math notation with dollar signs for all mathematical expressions:
+  - Use $...$ for inline math (e.g., $x^2 + y^2 = z^2$)
+  - Use $$...$$ for display math (e.g., $$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$)
+
+Problem: ${statement}
 Model: ${agentSolution}
 Student: ${userSolution}`;
 

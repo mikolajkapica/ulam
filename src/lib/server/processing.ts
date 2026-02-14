@@ -8,10 +8,23 @@ import { bytesToBase64 } from "$lib/utils";
 const MAX_RETRIES = 2;
 
 const EXTRACT_PROMPT = (name: string) =>
-  `Extract all exercises from "${name}". Each numbered exercise (e.g. "Zad. 1", "Zad. 2") is ONE problem — keep all sub-parts (a), (b), (c) etc. together as a single statement. Do NOT split sub-parts into separate problems.`;
+  `Extract all exercises from "${name}". Each numbered exercise (e.g. "Zad. 1", "Zad. 2") is ONE problem — keep all sub-parts (a), (b), (c) etc. together as a single statement. Do NOT split sub-parts into separate problems.
+
+IMPORTANT: Use LaTeX math notation with dollar signs for all mathematical expressions in the extracted statements:
+- Use $...$ for inline math (e.g., $x^2 + y^2 = z^2$)
+- Use $$...$$ for display math (e.g., $$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$)`;
 
 const SOLVE_PROMPT = (statement: string) => `
 Provide a detailed solution and progressive hints for this problem.
+
+Format your response using Markdown:
+- Use **bold** for emphasis
+- Use bullet points or numbered lists where appropriate
+- Use code blocks for any code or algorithms
+- Use LaTeX math notation with dollar signs for all mathematical expressions:
+  - Use $...$ for inline math (e.g., $x^2 + y^2 = z^2$)
+  - Use $$...$$ for display math (e.g., $$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$)
+
 Problem: ${statement}`;
 
 export async function processSheetExtraction(

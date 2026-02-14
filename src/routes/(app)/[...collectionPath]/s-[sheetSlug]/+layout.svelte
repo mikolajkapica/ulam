@@ -40,11 +40,13 @@
           <a
             href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
             class={cn(
-              "block w-full text-left p-4 hover:bg-accent/50",
+              "block w-full text-left p-4 pr-0 hover:bg-accent/50",
               problemId === p.id && "bg-accent",
             )}
           >
-            <p class="text-sm truncate">{p.statement}</p>
+            <p class="text-sm overflow-hidden whitespace-nowrap">
+              {p.statement}
+            </p>
           </a>
         {/each}
         {#if sheet.state === "processing" && problems.length === 0}
