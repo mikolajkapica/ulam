@@ -5,29 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1770931581771,
-      "tag": "0000_thin_piledriver",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1770941470251,
-      "tag": "0001_spicy_klaw",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1771017134401,
-      "tag": "0002_cooing_thunderbolt",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1771026509121,
-      "tag": "0003_wide_radioactive_man",
+      "when": 1771031550874,
+      "tag": "0000_supreme_dormammu",
       "breakpoints": true
     }
   ]

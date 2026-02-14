@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 
-import { and, eq, sql, isNull, desc } from "drizzle-orm";
+import { and, eq, sql, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
 
 export const createCollection = command(
@@ -53,11 +53,7 @@ export const getCollectionByPath = query(v.string(), async (path) => {
   const collection = await db
     .select()
     .from(schema.collections)
-    .where(
-      path === ""
-        ? isNull(schema.collections.path)
-        : eq(schema.collections.path, path),
-    )
+    .where(eq(schema.collections.path, path))
     .get();
 
   if (!collection) {
@@ -81,7 +77,8 @@ export const getDirectDescendantsOfCollection = query(
       .from(schema.collections)
       .where(
         sql`${schema.collections.path} LIKE ${likePattern}
-        AND (length(${schema.collections.path}) - length(replace(${schema.collections.path}, '/', ''))) = ${targetSlashCount}`,
+        AND (length(${schema.collections.path}) - length(replace(${schema.collections.path}, '/', ''))) = ${targetSlashCount}
+        AND ${schema.collections.path} != ${collectionPath}`,
       )
       .orderBy(sql`${schema.collections.path}`);
   },

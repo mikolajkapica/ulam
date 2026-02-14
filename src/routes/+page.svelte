@@ -6,7 +6,10 @@
   import { Button } from "@/components/ui/button";
   import { handleUpload } from "@/sheets/upload";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
-  import { createCollection } from "@/collections/api.remote";
+  import {
+    createCollection,
+    getDirectDescendantsOfCollection,
+  } from "@/collections/api.remote";
   import {
     ROOT_COLLECTION_ID,
     ROOT_COLLECTION_PATH,
@@ -22,7 +25,11 @@
         parentPath: ROOT_COLLECTION_PATH,
         colorHue: Math.floor(Math.random() * 360),
         createdAt: Date.now(),
-      });
+      }).updates(
+        getDirectDescendantsOfCollection({
+          collectionPath: ROOT_COLLECTION_PATH,
+        }),
+      );
     } catch (error) {
       console.error("Error creating collection:", error);
       toast("Error creating collection");

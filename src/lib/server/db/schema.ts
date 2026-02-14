@@ -2,8 +2,8 @@ import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 
 export const collections = sqliteTable("collections", {
   id: text("id").primaryKey(),
-  name: text("name").notNull().unique(),
-  path: text("path").notNull(),
+  name: text("name").notNull(),
+  path: text("path").notNull().unique(),
   colorHue: integer("colorHue").notNull(),
   createdAt: integer("createdAt").notNull(),
 });

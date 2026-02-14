@@ -43,7 +43,10 @@
         placeholder="Collection name"
         bind:value={newCollectionName}
         onkeydown={(e: KeyboardEvent) => {
-          if (e.key === "Enter") handleConfirm();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            handleConfirm();
+          }
         }}
       />
     </div>

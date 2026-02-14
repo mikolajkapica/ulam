@@ -42,7 +42,10 @@
         placeholder="Sheet name"
         bind:value={newSheetName}
         onkeydown={(e: KeyboardEvent) => {
-          if (e.key === "Enter") handleConfirm();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            handleConfirm();
+          }
         }}
       />
     </div>

@@ -8,6 +8,7 @@
   import {
     getCollectionByPath,
     createCollection,
+    getDirectDescendantsOfCollection,
   } from "@/collections/api.remote";
   import { getSheetsByCollectionId } from "@/sheets/api.remote";
   import { page } from "$app/state";
@@ -37,7 +38,7 @@
         parentPath: collectionPath,
         colorHue: Math.floor(Math.random() * 360),
         createdAt: Date.now(),
-      });
+      }).updates(getDirectDescendantsOfCollection({ collectionPath }));
     } catch (error) {
       console.error("Error creating collection:", error);
       toast("Error creating collection");
