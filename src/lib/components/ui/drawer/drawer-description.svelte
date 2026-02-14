@@ -6,7 +6,7 @@
 </script>
 
 <DrawerPrimitive.Description
-  bind:el={ref}
+  bind:ref
   data-slot="drawer-description"
   class={cn("text-muted-foreground text-sm", className)}
   {...restProps}

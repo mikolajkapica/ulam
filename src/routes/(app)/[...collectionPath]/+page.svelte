@@ -9,7 +9,6 @@
     createCollection,
     getDirectDescendantsOfCollection,
   } from "@/collections/api.remote";
-  import { page } from "$app/state";
   import { Button } from "@/components/ui/button";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
   import { toast } from "svelte-sonner";

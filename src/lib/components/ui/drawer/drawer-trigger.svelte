@@ -4,8 +4,4 @@
   let { ref = $bindable(null), ...restProps } = $props();
 </script>
 
-<DrawerPrimitive.Trigger
-  bind:el={ref}
-  data-slot="drawer-trigger"
-  {...restProps}
-/>
+<DrawerPrimitive.Trigger bind:ref data-slot="drawer-trigger" {...restProps} />

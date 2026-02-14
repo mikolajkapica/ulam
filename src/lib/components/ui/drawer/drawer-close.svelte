@@ -4,4 +4,4 @@
   let { ref = $bindable(null), ...restProps } = $props();
 </script>
 
-<DrawerPrimitive.Close bind:el={ref} data-slot="drawer-close" {...restProps} />
+<DrawerPrimitive.Close bind:ref data-slot="drawer-close" {...restProps} />

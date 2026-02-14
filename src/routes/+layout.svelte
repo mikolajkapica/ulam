@@ -12,20 +12,10 @@
     }),
   );
 
-  // Configure marked to convert single newlines to <br> tags
   marked.setOptions({
     breaks: true,
     gfm: true,
   });
-
-  // Wrap parse to unescape \n sequences
-  const originalParse = marked.parse.bind(marked);
-  marked.parse = (src: string | undefined | null) => {
-    if (!src) return "";
-    // Convert literal \n to actual newlines
-    const unescaped = src.replace(/\\n/g, "\n");
-    return originalParse(unescaped);
-  };
 
   const { children } = $props();
 </script>
