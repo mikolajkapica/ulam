@@ -151,7 +151,8 @@ export const deleteSheet = command(
   async ({ id }) => {
     const db = getDb();
 
-    // Delete all problems first
+    // Delete all dependent rows first
+    await db.delete(schema.uploads).where(eq(schema.uploads.sheetId, id));
     await db.delete(schema.problems).where(eq(schema.problems.sheetId, id));
 
     // Then delete the sheet
