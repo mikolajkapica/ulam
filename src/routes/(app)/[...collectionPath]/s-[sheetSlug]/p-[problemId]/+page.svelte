@@ -9,6 +9,7 @@
   import {
     checkAnswer,
     getProblemByPath,
+    retryProblemSolving,
     updateProblemUserSolution,
   } from "@/problems/api.remote";
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
@@ -31,6 +32,7 @@
     await getProblemByPath({ collectionPath, sheetSlug, problemId }),
   );
 
+  let isRetrying = $state(false);
   let isChecking = $state(false);
   let userSolution = $derived(problem.userSolution || "");
   let feedback = $state<{
@@ -54,6 +56,19 @@
       });
     } finally {
       isChecking = false;
+    }
+  }
+
+  async function handleRetry() {
+    if (isRetrying) return;
+    isRetrying = true;
+    try {
+      await retryProblemSolving({
+        problemId: problem.id,
+        statement: problem.statement,
+      });
+    } finally {
+      isRetrying = false;
     }
   }
 
@@ -85,9 +100,19 @@
         Solving in progress<AnimatedEllipsis />
       </p>
     {:else if problem.state === "failed"}
-      <p class="text-sm text-destructive">
-        {problem.errorMessage || "Failed to solve"}
-      </p>
+      <div class="flex flex-col items-start gap-2">
+        <p class="text-sm text-destructive">
+          {problem.errorMessage}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          onclick={handleRetry}
+          disabled={isRetrying}
+        >
+          {isRetrying ? "Retrying..." : "Retry"}
+        </Button>
+      </div>
     {:else if problem.state === "solved"}
       <p class="text-sm text-muted-foreground">Solution ready</p>
     {/if}
@@ -112,7 +137,7 @@
     {/if}
 
     <Accordion.Root type="multiple" class="w-full">
-      {#each [problem.hintSteps] as step, index (step)}
+      {#each problem.hintSteps ?? [] as step, index (step)}
         <Accordion.Item value="step-{index}">
           <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
           <Accordion.Content>

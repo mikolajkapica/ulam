@@ -198,7 +198,7 @@ export async function processProblemSolving(
       .update(schema.problems)
       .set({
         agentSolution: solution,
-        hintSteps: JSON.stringify(hintSteps),
+        hintSteps,
         state: "solved",
       })
       .where(eq(schema.problems.id, problemId));

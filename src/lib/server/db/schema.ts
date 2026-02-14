@@ -32,7 +32,7 @@ export const problems = sqliteTable("problems", {
   errorMessage: text("errorMessage"),
   userSolution: text("userSolution"),
   agentSolution: text("agentSolution"),
-  hintSteps: text("hintSteps"),
+  hintSteps: text("hintSteps", { mode: "json" }).$type<string[]>(),
   createdAt: integer("createdAt").notNull(),
 });
 export type Problem = typeof problems.$inferSelect;

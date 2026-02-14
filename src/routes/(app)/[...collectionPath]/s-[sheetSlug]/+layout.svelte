@@ -65,7 +65,7 @@
 {#snippet desktop()}
   <main class="flex-1 overflow-hidden h-full">
     <Resizable.PaneGroup direction="horizontal" class="h-full">
-      <Resizable.Pane defaultSize={20} minSize={20}>
+      <Resizable.Pane defaultSize={20} minSize={10}>
         <div class="flex flex-col h-full">
           <header class="flex items-center p-2 border-b bg-background shrink-0">
             <a href={`/${collectionPath}`}>
