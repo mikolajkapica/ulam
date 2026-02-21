@@ -1,20 +1,12 @@
 name = "ulam"
-main = ".svelte-kit/cloudflare/index.js"
 compatibility_date = "2026-02-10"
 compatibility_flags = ["nodejs_compat"]
-
-[build]
-command = "bun run build"
+pages_build_output_dir = ".svelte-kit/cloudflare"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "ulam-db"
 database_id = "your-database-id-here"
-migrations_dir = "./migrations"
-
-[assets]
-binding = "ASSETS"
-directory = ".svelte-kit/cloudflare/assets"
 
 [[r2_buckets]]
 binding = "UPLOADS"
