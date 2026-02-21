@@ -10,7 +10,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint . --ext .js,.ts,.svelte",
     "format": "prettier --write .",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler pages deploy"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260212.0",
