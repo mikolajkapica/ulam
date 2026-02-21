@@ -14,8 +14,8 @@ export async function initDb(d1Database: D1Database) {
   _db = drizzle(d1Database, { schema });
 
   if (!_initialized) {
-    _initialized = true;
     await ensureRootCollection();
+    _initialized = true;
   }
 }
 

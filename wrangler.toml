@@ -6,7 +6,7 @@ pages_build_output_dir = ".svelte-kit/cloudflare"
 [[d1_databases]]
 binding = "DB"
 database_name = "ulam-db"
-database_id = "your-database-id-here"
+database_id = "396cbef5-bdb4-4a5b-9576-a59b3c6339a7"
 
 [[r2_buckets]]
 binding = "UPLOADS"

@@ -13,6 +13,7 @@
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
   import { toast } from "svelte-sonner";
   import type { PageData } from "./$types";
+  import ClientOnly from "@/components/ClientOnly.svelte";
 
   let { data }: { data: PageData } = $props();
 
@@ -96,9 +97,11 @@
   </div></DropZone
 >
 
-<CreateCollectionDialog
-  isOpen={isCreateDialogOpen}
-  onOpenChange={(v) => (isCreateDialogOpen = v)}
-  onConfirm={handleCreateCollection}
-  onCancel={() => {}}
-/>
+<ClientOnly>
+  <CreateCollectionDialog
+    isOpen={isCreateDialogOpen}
+    onOpenChange={(v) => (isCreateDialogOpen = v)}
+    onConfirm={handleCreateCollection}
+    onCancel={() => {}}
+  />
+</ClientOnly>
