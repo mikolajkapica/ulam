@@ -1,7 +1,7 @@
 <script lang="ts">
   import { marked } from "marked";
   import { Button } from "$lib/components/ui/button";
-  import { Textarea } from "$lib/components/ui/textarea";
+  import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
   import { ScrollArea } from "$lib/components/ui/scroll-area";
   import {
     Tabs,
@@ -89,16 +89,20 @@
 </script>
 
 <ScrollArea class="h-full">
-  <div class="py-2 space-y-8 max-w-2xl mx-auto">
-    <div
-      class="prose prose-base max-w-none dark:prose-invert [&>p]:my-5 text-foreground"
-    >
-      {@html marked.parse(problem.statement)}
+  <div class="py-2 space-y-8 w-full">
+    <div class="max-w-3xl mx-auto">
+      <div
+        class="prose prose-base max-w-none dark:prose-invert [&>p]:my-5 text-foreground"
+      >
+        {@html marked.parse(problem.statement)}
+      </div>
     </div>
 
-    <div class="border border-border rounded-lg overflow-hidden bg-background">
-      <Tabs bind:value={inputTab} class="w-full gap-0">
-        <div class="bg-muted">
+    <div
+      class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto"
+    >
+      <Tabs bind:value={inputTab} class="gap-0">
+        <div class="w-full bg-muted">
           <TabsList>
             <TabsTrigger value="text">Type</TabsTrigger>
             <TabsTrigger value="handwriting">Draw</TabsTrigger>
@@ -106,9 +110,10 @@
         </div>
 
         <TabsContent value="text" class="m-0 p-0">
-          <Textarea
+          <TextareaWithLineNumbers
             value={userSolution}
-            oninput={(e) => handleInput(e.currentTarget.value)}
+            oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
+              handleInput(e.currentTarget.value)}
             placeholder="Your solution..."
             class="min-h-100 rounded-none border-0 focus-visible:ring-0"
           />
@@ -125,68 +130,73 @@
       </Tabs>
     </div>
 
-    <Button onclick={handleCheckAnswer} disabled={!userSolution || isChecking}>
-      {isChecking ? "Checking..." : "Get Feedback"}
-    </Button>
-
-    {#if problem.state === "processing" || problem.state === "pending"}
-      <p class="text-sm text-muted-foreground">
-        Solving in progress<AnimatedEllipsis />
-      </p>
-    {:else if problem.state === "failed"}
-      <div class="flex flex-col items-start">
-        <p class="text-sm text-destructive">
-          {problem.errorMessage}
-        </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onclick={handleRetry}
-          disabled={isRetrying}
-        >
-          {isRetrying ? "Retrying..." : "Retry"}
-        </Button>
-      </div>
-    {/if}
-
-    {#if feedback}
-      <div
-        class={cn(
-          "p-4 rounded-md ",
-          feedback.isCorrect
-            ? "bg-muted"
-            : "bg-destructive/10 text-destructive",
-        )}
+    <div class="max-w-3xl mx-auto space-y-8">
+      <Button
+        onclick={handleCheckAnswer}
+        disabled={!userSolution || isChecking}
       >
-        <h3 class="font-semibold mb-2">
-          {feedback.isCorrect ? "Correct!" : "Incorrect"}
-        </h3>
-        <p class="mb-2">{feedback.verdict}</p>
-        {#if feedback.details}
-          <pre class="whitespace-pre-wrap text-sm">{feedback.details}</pre>
-        {/if}
-      </div>
-    {/if}
+        {isChecking ? "Checking..." : "Get Feedback"}
+      </Button>
 
-    <Accordion.Root type="multiple">
-      {#each problem.hintSteps ?? [] as step, index (step)}
-        <Accordion.Item value="step-{index}">
-          <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
-          <Accordion.Content
-            class="prose prose-sm max-w-none dark:prose-invert "
+      {#if problem.state === "processing" || problem.state === "pending"}
+        <p class="text-sm text-muted-foreground">
+          Solving in progress<AnimatedEllipsis />
+        </p>
+      {:else if problem.state === "failed"}
+        <div class="flex flex-col items-start">
+          <p class="text-sm text-destructive">
+            {problem.errorMessage}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onclick={handleRetry}
+            disabled={isRetrying}
           >
-            {@html marked.parse(step)}
+            {isRetrying ? "Retrying..." : "Retry"}
+          </Button>
+        </div>
+      {/if}
+
+      {#if feedback}
+        <div
+          class={cn(
+            "p-4 rounded-md ",
+            feedback.isCorrect
+              ? "bg-muted"
+              : "bg-destructive/10 text-destructive",
+          )}
+        >
+          <h3 class="font-semibold mb-2">
+            {feedback.isCorrect ? "Correct!" : "Incorrect"}
+          </h3>
+          <p class="mb-2">{feedback.verdict}</p>
+          {#if feedback.details}
+            <pre class="whitespace-pre-wrap text-sm">{feedback.details}</pre>
+          {/if}
+        </div>
+      {/if}
+
+      <Accordion.Root type="multiple">
+        {#each problem.hintSteps ?? [] as step, index (step)}
+          <Accordion.Item value="step-{index}">
+            <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
+            <Accordion.Content
+              class="prose prose-sm max-w-none dark:prose-invert "
+            >
+              {@html marked.parse(step)}
+            </Accordion.Content>
+          </Accordion.Item>
+        {/each}
+        <Accordion.Item value="solution">
+          <Accordion.Trigger>Solution</Accordion.Trigger>
+          <Accordion.Content
+            class="prose prose-sm max-w-none dark:prose-invert leading-8"
+          >
+            {@html marked.parse(problem.agentSolution ?? "")}
           </Accordion.Content>
         </Accordion.Item>
-      {/each}
-      <Accordion.Item value="solution">
-        <Accordion.Trigger>Solution</Accordion.Trigger>
-        <Accordion.Content
-          class="prose prose-sm max-w-none dark:prose-invert leading-8"
-        >
-          {@html marked.parse(problem.agentSolution ?? "")}
-        </Accordion.Content>
-      </Accordion.Item>
-    </Accordion.Root>
+      </Accordion.Root>
+    </div>
   </div>
 </ScrollArea>
