@@ -3,6 +3,12 @@
   import { Button } from "$lib/components/ui/button";
   import { Textarea } from "$lib/components/ui/textarea";
   import { ScrollArea } from "$lib/components/ui/scroll-area";
+  import {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+  } from "$lib/components/ui/tabs";
   import * as Accordion from "$lib/components/ui/accordion";
   import { cn } from "$lib/utils";
   import { page } from "$app/state";
@@ -13,6 +19,7 @@
     updateProblemUserSolution,
   } from "@/problems/api.remote";
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
+  import HandwritingInput from "@/components/HandwritingInput/HandwritingInput.svelte";
 
   const collectionPath = page.params.collectionPath ?? "";
   const sheetSlug = page.params.sheetSlug;
@@ -35,6 +42,7 @@
   let isRetrying = $state(false);
   let isChecking = $state(false);
   let userSolution = $derived(problem.userSolution || "");
+  let inputTab = $state("text");
   let feedback = $state<{
     isCorrect: boolean;
     verdict: string;
@@ -88,12 +96,34 @@
       {@html marked.parse(problem.statement)}
     </div>
 
-    <Textarea
-      value={userSolution}
-      oninput={(e) => handleInput(e.currentTarget.value)}
-      placeholder="Your solution..."
-      class="min-h-37.5"
-    />
+    <div class="border border-border rounded-lg overflow-hidden bg-background">
+      <Tabs bind:value={inputTab} class="w-full gap-0">
+        <div class="bg-muted">
+          <TabsList>
+            <TabsTrigger value="text">Type</TabsTrigger>
+            <TabsTrigger value="handwriting">Draw</TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="text" class="m-0 p-0">
+          <Textarea
+            value={userSolution}
+            oninput={(e) => handleInput(e.currentTarget.value)}
+            placeholder="Your solution..."
+            class="min-h-100 rounded-none border-0 focus-visible:ring-0"
+          />
+        </TabsContent>
+
+        <TabsContent
+          value="handwriting"
+          class="m-0 p-0 border-none shadow-none"
+        >
+          <div class="h-100">
+            <HandwritingInput />
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
 
     <Button onclick={handleCheckAnswer} disabled={!userSolution || isChecking}>
       {isChecking ? "Checking..." : "Get Feedback"}
@@ -104,7 +134,7 @@
         Solving in progress<AnimatedEllipsis />
       </p>
     {:else if problem.state === "failed"}
-      <div class="flex flex-col items-start gap-2">
+      <div class="flex flex-col items-start">
         <p class="text-sm text-destructive">
           {problem.errorMessage}
         </p>
