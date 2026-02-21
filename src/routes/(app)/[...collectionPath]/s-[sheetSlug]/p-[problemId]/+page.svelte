@@ -20,6 +20,7 @@
   } from "@/problems/api.remote";
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
   import HandwritingInput from "@/components/HandwritingInput/HandwritingInput.svelte";
+  import { GripHorizontal } from "@lucide/svelte";
 
   const collectionPath = page.params.collectionPath ?? "";
   const sheetSlug = page.params.sheetSlug;
@@ -48,6 +49,26 @@
     verdict: string;
     details: string;
   } | null>(null);
+
+  // Resizable container logic
+  let containerHeight = $state(500);
+  let isResizing = $state(false);
+
+  function handleResizeStart(e: PointerEvent) {
+    isResizing = true;
+    (e.target as Element).setPointerCapture(e.pointerId);
+  }
+
+  function handleResizeMove(e: PointerEvent) {
+    if (!isResizing) return;
+    containerHeight = Math.max(200, containerHeight + e.movementY);
+  }
+
+  function handleResizeEnd(e: PointerEvent) {
+    if (!isResizing) return;
+    isResizing = false;
+    (e.target as Element).releasePointerCapture(e.pointerId);
+  }
 
   async function handleCheckAnswer() {
     if (!problem.userSolution || !problem.agentSolution || isChecking) {
@@ -99,35 +120,50 @@
     </div>
 
     <div
-      class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto"
+      class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
+      style="height: {containerHeight}px"
     >
-      <Tabs bind:value={inputTab} class="gap-0">
-        <div class="w-full bg-muted">
+      <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
+        <div class="w-full bg-muted shrink-0">
           <TabsList>
             <TabsTrigger value="text">Type</TabsTrigger>
             <TabsTrigger value="handwriting">Draw</TabsTrigger>
           </TabsList>
         </div>
 
-        <TabsContent value="text" class="m-0 p-0">
+        <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
           <TextareaWithLineNumbers
             value={userSolution}
             oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
               handleInput(e.currentTarget.value)}
             placeholder="Your solution..."
-            class="min-h-100 rounded-none border-0 focus-visible:ring-0"
+            class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
           />
         </TabsContent>
 
         <TabsContent
           value="handwriting"
-          class="m-0 p-0 border-none shadow-none"
+          class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
         >
-          <div class="h-100">
+          <div class="h-full w-full">
             <HandwritingInput />
           </div>
         </TabsContent>
       </Tabs>
+
+      <!-- Resize Handle -->
+      <div
+        role="button"
+        tabindex="0"
+        aria-label="Resize handle"
+        class="h-4 w-full bg-muted border-t border-border flex items-center justify-center cursor-ns-resize hover:bg-muted/80 touch-none shrink-0"
+        onpointerdown={handleResizeStart}
+        onpointermove={handleResizeMove}
+        onpointerup={handleResizeEnd}
+        onpointercancel={handleResizeEnd}
+      >
+        <GripHorizontal class="w-4 h-4 text-muted-foreground" />
+      </div>
     </div>
 
     <div class="max-w-3xl mx-auto space-y-8">

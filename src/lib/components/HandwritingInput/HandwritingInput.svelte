@@ -10,8 +10,12 @@
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { cn } from "$lib/utils";
+  import ColorPicker from "$lib/components/ColorPicker.svelte";
   import { computeStrokePath, strokeHitsPoint } from "./strokeUtils";
   import type { Stroke, DrawMode } from "./types";
+
+  // Component Props
+  let { minHeight = 500 }: { minHeight?: number } = $props();
 
   // Component State
   let strokes: Stroke[] = $state([]);
@@ -151,6 +155,7 @@
     if (drawMode === "pen" && currentStroke) {
       pushState();
       currentStroke.pathData = computeStrokePath(currentStroke);
+
       strokes = [...strokes, currentStroke];
       currentStroke = null;
     }
@@ -207,15 +212,15 @@
   class="flex flex-col w-full h-full overflow-hidden bg-transparent text-foreground"
 >
   <div
-    class="flex items-center justify-between gap-2 pr-2 h-10 bg-muted/40 border-b border-border flex-wrap"
+    class="flex items-center justify-between gap-2 pr-2 h-9 bg-muted/40 border-b border-border flex-wrap"
   >
     <!-- Left Tools: Modes | Color | Size -->
-    <div class="flex items-center gap-3 h-full">
+    <div class="flex items-center gap-2.5 h-full">
       <!-- Drawing Modes -->
       <div class="flex items-stretch h-full border-r border-border bg-muted/20">
         <button
           class={cn(
-            "inline-flex items-center justify-center px-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+            "inline-flex items-center justify-center px-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
             drawMode === "pen"
               ? "bg-background text-foreground shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)]"
               : "hover:bg-background/40 text-muted-foreground",
@@ -223,12 +228,12 @@
           onclick={() => (drawMode = "pen")}
           title="Pencil"
         >
-          <Pencil class="size-[1.125rem]" />
+          <Pencil class="size-[1.05rem]" />
         </button>
         <div class="w-px h-full bg-border"></div>
         <button
           class={cn(
-            "inline-flex items-center justify-center px-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+            "inline-flex items-center justify-center px-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
             drawMode === "eraser"
               ? "bg-background text-foreground shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)]"
               : "hover:bg-background/40 text-muted-foreground",
@@ -236,27 +241,16 @@
           onclick={() => (drawMode = "eraser")}
           title="Eraser"
         >
-          <Eraser class="size-[1.125rem]" />
+          <Eraser class="size-[1.05rem]" />
         </button>
       </div>
 
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-3">
         <!-- Color Picker -->
-        <div
-          class="relative flex items-center group cursor-pointer"
-          title="Ink Color"
-        >
-          <div
-            class="w-6 h-6 rounded-full border border-border shadow-sm ring-offset-background transition-transform group-hover:scale-110"
-            style="background-color: {penColor}"
-          ></div>
-          <input
-            type="color"
-            bind:value={penColor}
-            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            onchange={() => (userPickedColor = true)}
-          />
-        </div>
+        <ColorPicker
+          bind:value={penColor}
+          onchange={() => (userPickedColor = true)}
+        />
 
         <!-- Size Slider -->
         <div
@@ -264,7 +258,7 @@
           title="Brush Size: {penSize}px"
         >
           <div
-            class="text-xs font-semibold text-muted-foreground w-8 text-right tabular-nums"
+            class="text-xs font-semibold text-muted-foreground w-7 text-right tabular-nums"
           >
             {penSize}px
           </div>
@@ -273,20 +267,20 @@
             min="1"
             max="20"
             bind:value={penSize}
-            class="w-20 h-4 accent-primary cursor-pointer"
+            class="w-28 h-4 accent-primary cursor-pointer scale-95 origin-left"
           />
         </div>
       </div>
     </div>
 
     <!-- Right Controls: Zoom | History | Actions -->
-    <div class="flex items-center gap-1.5">
+    <div class="flex items-center gap-1">
       <!-- Zoom -->
       <div class="flex items-center">
         <Button
           variant="ghost"
           size="sm"
-          class="h-8 w-8 p-0 text-muted-foreground hover:bg-background/80"
+          class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-background/80"
           onclick={handleZoomOut}
           title="Zoom Out"
         >
@@ -295,7 +289,7 @@
         <Button
           variant="ghost"
           size="sm"
-          class="h-8 w-8 p-0 text-muted-foreground hover:bg-background/80"
+          class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-background/80"
           onclick={handleZoomIn}
           title="Zoom In"
         >
@@ -310,7 +304,7 @@
           size="sm"
           onclick={handleUndo}
           disabled={undoStack.length === 0}
-          class="h-8 w-8 p-0 text-muted-foreground hover:bg-background/80"
+          class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-background/80"
           title="Undo"
         >
           <Undo2 class="h-4 w-4" />
@@ -320,7 +314,7 @@
           size="sm"
           onclick={handleRedo}
           disabled={redoStack.length === 0}
-          class="h-8 w-8 p-0 text-muted-foreground hover:bg-background/80"
+          class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-background/80"
           title="Redo"
         >
           <Redo2 class="h-4 w-4" />
@@ -331,7 +325,7 @@
         variant="ghost"
         size="sm"
         onclick={handleClear}
-        class="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+        class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
         title="Clear All"
       >
         <Trash2 class="h-4 w-4" />

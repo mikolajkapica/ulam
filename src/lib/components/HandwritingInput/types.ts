@@ -6,6 +6,7 @@ export type Stroke = {
   color: string;
   size: number;
   pathData?: string;
+  maxY?: number;
 };
 
 export type InputMode = "text" | "draw";
