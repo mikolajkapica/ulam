@@ -249,7 +249,7 @@
         bind:open={isDrawerOpen}
         bind:activeSnapPoint
       >
-        <Drawer.Content showOverlay={true}>
+        <Drawer.Content>
           <div class="h-full overflow-hidden">
             {@render list()}
           </div>
