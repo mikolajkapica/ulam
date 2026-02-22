@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { getDb, schema } from "$lib/server/db";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 import { bytesToBase64 } from "$lib/utils";
@@ -30,86 +30,93 @@ Problem: ${statement}`;
 export async function processSheetExtraction(
   sheetId: string,
   uploads: R2Bucket,
+  uploadId?: string,
 ) {
   const db = getDb();
 
   try {
+    const uploadWhere = uploadId
+      ? and(eq(schema.uploads.sheetId, sheetId), eq(schema.uploads.id, uploadId))
+      : eq(schema.uploads.sheetId, sheetId);
+
     // Get upload info from database
-    const uploadRecord = await db
+    const uploadRecords = await db
       .select()
       .from(schema.uploads)
-      .where(eq(schema.uploads.sheetId, sheetId))
-      .get();
+      .where(uploadWhere)
+      .orderBy(asc(schema.uploads.createdAt));
 
-    if (!uploadRecord) {
+    if (uploadRecords.length === 0) {
       throw new Error(`Upload record not found for sheet: ${sheetId}`);
     }
 
-    // Read file data from R2
-    const object = await uploads.get(uploadRecord.r2Key);
-    if (!object) {
-      throw new Error(
-        `File data not found in R2 for key: ${uploadRecord.r2Key}`,
-      );
-    }
-    // Read binary from R2 and convert to base64
-    const base64Data = bytesToBase64(
-      new Uint8Array(await object.arrayBuffer()),
-    );
-
-    const { mimeType, fileName } = uploadRecord;
-
-    let problems: Array<{ id: string; statement: string }>;
-
-    if (env.MOCK_AI === "true") {
-      // Simulate processing delay
-      await new Promise((resolve) => setTimeout(resolve, 4000));
-
-      problems = [
-        {
-          id: `mock-${crypto.randomUUID()}`,
-          statement: "What is $2+2$?",
-        },
-        {
-          id: `mock-${crypto.randomUUID()}`,
-          statement: "Solve for $x$: $x^2 - 4 = 0$",
-        },
-      ];
-    } else {
-      const validated = await structuredLLMCall({
-        prompt: EXTRACT_PROMPT(fileName || "document"),
-        imageData: base64Data,
-        mimeType,
-        schema: v.array(v.object({ statement: v.string() })),
-      });
-
-      problems = validated.map((p) => ({
-        id: crypto.randomUUID(),
-        statement: p.statement,
-      }));
-    }
-
-    // Create problems in pending state (batch to stay under D1's 100 bind parameter limit)
-    if (problems.length > 0) {
-      const BATCH_SIZE = 10;
-      for (let i = 0; i < problems.length; i += BATCH_SIZE) {
-        await db.insert(schema.problems).values(
-          problems.slice(i, i + BATCH_SIZE).map((p) => ({
-            id: p.id,
-            sheetId,
-            statement: p.statement,
-            state: "pending" as const,
-            userSolution: null,
-            agentSolution: null,
-            hintSteps: null,
-            createdAt: Date.now(),
-          })),
+    for (const uploadRecord of uploadRecords) {
+      // Read file data from R2
+      const object = await uploads.get(uploadRecord.r2Key);
+      if (!object) {
+        throw new Error(
+          `File data not found in R2 for key: ${uploadRecord.r2Key}`,
         );
       }
+      // Read binary from R2 and convert to base64
+      const base64Data = bytesToBase64(
+        new Uint8Array(await object.arrayBuffer()),
+      );
 
-      // Start solving each problem asynchronously (don't await - let them run in parallel)
-      for (const problem of problems) {
-        processProblemSolving(problem.id, problem.statement);
+      const { mimeType, fileName } = uploadRecord;
+
+      let problems: Array<{ id: string; statement: string }>;
+
+      if (env.MOCK_AI === "true") {
+        // Simulate processing delay
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+
+        problems = [
+          {
+            id: `mock-${crypto.randomUUID()}`,
+            statement: "What is $2+2$?",
+          },
+          {
+            id: `mock-${crypto.randomUUID()}`,
+            statement: "Solve for $x$: $x^2 - 4 = 0$",
+          },
+        ];
+      } else {
+        const validated = await structuredLLMCall({
+          prompt: EXTRACT_PROMPT(fileName || "document"),
+          imageData: base64Data,
+          mimeType,
+          schema: v.array(v.object({ statement: v.string() })),
+        });
+
+        problems = validated.map((p) => ({
+          id: crypto.randomUUID(),
+          statement: p.statement,
+        }));
+      }
+
+      // Create problems in pending state (batch to stay under D1's 100 bind parameter limit)
+      if (problems.length > 0) {
+        const BATCH_SIZE = 10;
+        for (let i = 0; i < problems.length; i += BATCH_SIZE) {
+          await db.insert(schema.problems).values(
+            problems.slice(i, i + BATCH_SIZE).map((p) => ({
+              id: p.id,
+              sheetId,
+              statement: p.statement,
+              state: "pending" as const,
+              userSolution: null,
+              agentSolution: null,
+              hintSteps: null,
+              createdAt: Date.now(),
+            })),
+          );
+        }
+
+        // Start solving each problem asynchronously (don't await - let them run in parallel)
+        for (const problem of problems) {
+          processProblemSolving(problem.id, problem.statement);
+        }
       }
     }
 
@@ -122,9 +129,9 @@ export async function processSheetExtraction(
     await db
       .update(schema.uploads)
       .set({ retryCount: 0 })
-      .where(eq(schema.uploads.sheetId, sheetId));
+      .where(uploadWhere);
   } catch (error) {
-    await handleExtractionFailure(sheetId, error, uploads);
+    await handleExtractionFailure(sheetId, error, uploads, uploadId);
   }
 }
 
@@ -132,14 +139,18 @@ async function handleExtractionFailure(
   sheetId: string,
   error: unknown,
   uploads: R2Bucket,
+  uploadId?: string,
 ) {
   const db = getDb();
   const errorMessage = error instanceof Error ? error.message : "Unknown error";
+  const uploadWhere = uploadId
+    ? and(eq(schema.uploads.sheetId, sheetId), eq(schema.uploads.id, uploadId))
+    : eq(schema.uploads.sheetId, sheetId);
 
   const uploadRecord = await db
     .select()
     .from(schema.uploads)
-    .where(eq(schema.uploads.sheetId, sheetId))
+    .where(uploadWhere)
     .get();
 
   const currentRetryCount = uploadRecord?.retryCount ?? 0;
@@ -149,7 +160,7 @@ async function handleExtractionFailure(
     await db
       .update(schema.uploads)
       .set({ retryCount: currentRetryCount + 1 })
-      .where(eq(schema.uploads.sheetId, sheetId));
+      .where(uploadWhere);
 
     // Wait a bit before retry (exponential backoff: 1s, 2s)
     await new Promise((resolve) =>
@@ -157,7 +168,7 @@ async function handleExtractionFailure(
     );
 
     // Retry
-    await processSheetExtraction(sheetId, uploads);
+    await processSheetExtraction(sheetId, uploads, uploadId);
   } else {
     // Max retries reached, mark as failed
     await db
@@ -168,7 +179,7 @@ async function handleExtractionFailure(
     await db
       .update(schema.uploads)
       .set({ retryCount: 0 })
-      .where(eq(schema.uploads.sheetId, sheetId));
+      .where(uploadWhere);
   }
 }
 

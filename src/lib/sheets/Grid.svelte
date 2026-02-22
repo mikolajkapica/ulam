@@ -43,6 +43,7 @@
         files: Array.from(target.files),
         collectionId,
       });
+      target.value = "";
     }
   }
 
@@ -119,6 +120,7 @@
 <input
   bind:this={fileInput}
   type="file"
+  multiple
   class="hidden"
   onchange={(e) => onFileChange(e)}
   accept=".pdf,image/*"

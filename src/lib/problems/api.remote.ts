@@ -110,8 +110,9 @@ export const extractProblems = command(
     fileData: v.string(),
     mimeType: v.string(),
     fileName: v.optional(v.string()),
+    processAfterUpload: v.optional(v.boolean()),
   }),
-  async ({ sheetId, fileData, mimeType, fileName }) => {
+  async ({ sheetId, fileData, mimeType, fileName, processAfterUpload }) => {
     const event = getRequestEvent();
     const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
       ?.UPLOADS;
@@ -124,7 +125,14 @@ export const extractProblems = command(
     }
 
     const db = getDb();
-    const r2Key = `sheet-${sheetId}`;
+    const uploadId = crypto.randomUUID();
+    const r2Key = `sheet-${sheetId}/upload-${uploadId}`;
+
+    // Keep the sheet in processing state while this file is being extracted.
+    await db
+      .update(schema.sheets)
+      .set({ state: "processing", errorMessage: null })
+      .where(eq(schema.sheets.id, sheetId));
 
     // Decode base64 to binary and store in R2
     await uploads.put(r2Key, base64ToBytes(fileData), {
@@ -134,7 +142,7 @@ export const extractProblems = command(
 
     // Create upload record
     await db.insert(schema.uploads).values({
-      id: crypto.randomUUID(),
+      id: uploadId,
       sheetId,
       mimeType,
       fileName: fileName || null,
@@ -143,12 +151,15 @@ export const extractProblems = command(
       createdAt: Date.now(),
     });
 
-    // Start async processing
-    if (context?.waitUntil) {
-      context.waitUntil(processSheetExtraction(sheetId, uploads));
-    } else {
-      // Fallback: process synchronously in dev
-      await processSheetExtraction(sheetId, uploads);
+    // Optionally defer processing until all files for this sheet are uploaded.
+    const shouldProcessNow = processAfterUpload ?? true;
+    if (shouldProcessNow) {
+      if (context?.waitUntil) {
+        context.waitUntil(processSheetExtraction(sheetId, uploads));
+      } else {
+        // Fallback: process synchronously in dev
+        await processSheetExtraction(sheetId, uploads);
+      }
     }
 
     return { success: true };

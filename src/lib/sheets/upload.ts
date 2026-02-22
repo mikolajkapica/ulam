@@ -10,7 +10,15 @@ export async function handleUpload({
   files: File[];
   collectionId: string;
 }) {
-  const sheetName = files[0].name.replace(/\.[^/.]+$/, "");
+  if (files.length === 0) {
+    return;
+  }
+
+  const baseNames = files.map((file) => file.name.replace(/\.[^/.]+$/, ""));
+  const sheetName =
+    baseNames.length === 1
+      ? baseNames[0]
+      : `${baseNames.join(" + ")}`;
   const sheetId = crypto.randomUUID();
 
   // Create sheet in processing state
@@ -28,19 +36,18 @@ export async function handleUpload({
     return;
   }
 
-  // Start extraction for each file
+  // Start extraction for each file in order to avoid race conditions
   try {
-    await Promise.all(
-      files.map(async (file) => {
-        const base64 = await fileToBase64(file);
-        return extractProblems({
-          sheetId,
-          fileData: base64,
-          mimeType: file.type,
-          fileName: file.name,
-        });
-      }),
-    );
+    for (const [index, file] of files.entries()) {
+      const base64 = await fileToBase64(file);
+      await extractProblems({
+        sheetId,
+        fileData: base64,
+        mimeType: file.type,
+        fileName: file.name,
+        processAfterUpload: index === files.length - 1,
+      });
+    }
   } catch (error) {
     console.error("Error extracting problems:", error);
     const errorMessage =
