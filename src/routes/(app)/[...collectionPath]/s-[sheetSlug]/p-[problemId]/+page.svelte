@@ -127,157 +127,153 @@
       </div>
     </div>
 
-    {#if hasMounted}
-      <div
-        class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
-        style="height: {containerHeight}px"
-      >
-        <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
-          <div
-            class="w-full bg-muted shrink-0 flex items-center justify-between"
-          >
-            <TabsList>
-              <TabsTrigger value="handwriting">Draw</TabsTrigger>
-              <TabsTrigger value="text">Type</TabsTrigger>
-            </TabsList>
+    <div
+      class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
+      style="height: {containerHeight}px"
+    >
+      <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
+        <div class="w-full bg-muted shrink-0 flex items-center justify-between">
+          <TabsList>
+            <TabsTrigger value="handwriting">Draw</TabsTrigger>
+            <TabsTrigger value="text">Type</TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
+          <TextareaWithLineNumbers
+            value={userSolution}
+            language={inputLanguage}
+            oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
+              handleInput(e.currentTarget.value)}
+            placeholder="Your solution..."
+            class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
+          />
+          <div class="absolute bottom-2 right-2 z-10">
+            <Select.Root
+              type="single"
+              value={inputLanguage}
+              onValueChange={(v: string | undefined) =>
+                (inputLanguage = v ?? "text")}
+            >
+              <Select.Trigger class="text-[12px] h-7! px-2 bg-background/80">
+                {inputLanguage === "text"
+                  ? "Txt"
+                  : inputLanguage === "tex"
+                    ? "TeX"
+                    : "Typst"}
+              </Select.Trigger>
+              <Select.Content side="top">
+                <Select.Item value="text" class="text-[12px] h-7!"
+                  >Txt</Select.Item
+                >
+                <Select.Item value="tex" class="text-[12px] h-7!"
+                  >TeX</Select.Item
+                >
+                <Select.Item value="typst" class="text-[12px] h-7!"
+                  >Typst</Select.Item
+                >
+              </Select.Content>
+            </Select.Root>
           </div>
+        </TabsContent>
 
-          <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
-            <TextareaWithLineNumbers
-              value={userSolution}
-              language={inputLanguage}
-              oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
-                handleInput(e.currentTarget.value)}
-              placeholder="Your solution..."
-              class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
-            />
-            <div class="absolute bottom-2 right-2 z-10">
-              <Select.Root
-                type="single"
-                value={inputLanguage}
-                onValueChange={(v: string | undefined) =>
-                  (inputLanguage = v ?? "text")}
-              >
-                <Select.Trigger class="text-[12px] h-7! px-2 bg-background/80">
-                  {inputLanguage === "text"
-                    ? "Txt"
-                    : inputLanguage === "tex"
-                      ? "TeX"
-                      : "Typst"}
-                </Select.Trigger>
-                <Select.Content side="top">
-                  <Select.Item value="text" class="text-[12px] h-7!"
-                    >Txt</Select.Item
-                  >
-                  <Select.Item value="tex" class="text-[12px] h-7!"
-                    >TeX</Select.Item
-                  >
-                  <Select.Item value="typst" class="text-[12px] h-7!"
-                    >Typst</Select.Item
-                  >
-                </Select.Content>
-              </Select.Root>
-            </div>
-          </TabsContent>
-
-          <TabsContent
-            value="handwriting"
-            class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
-          >
+        <TabsContent
+          value="handwriting"
+          class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
+        >
+          {#if hasMounted}
             <div class="h-full w-full">
               <HandwritingInput />
             </div>
-          </TabsContent>
-        </Tabs>
+          {:else}
+            <div class="h-full w-full bg-background">
+              <div class="h-9 bg-muted/40 border-b border-border"></div>
+            </div>
+          {/if}
+        </TabsContent>
+      </Tabs>
 
-        <div
-          role="button"
-          tabindex="0"
-          aria-label="Resize handle"
-          class="h-4 w-full bg-muted border-t border-border flex items-center justify-center cursor-ns-resize hover:bg-muted/80 touch-none shrink-0"
-          onpointerdown={handleResizeStart}
-          onpointermove={handleResizeMove}
-          onpointerup={handleResizeEnd}
-          onpointercancel={handleResizeEnd}
-        >
-          <GripHorizontal class="w-4 h-4 text-muted-foreground" />
-        </div>
-      </div>
-    {:else}
       <div
-        class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto h-[320px] animate-pulse"
-      ></div>
-    {/if}
+        role="button"
+        tabindex="0"
+        aria-label="Resize handle"
+        class="h-4 w-full bg-muted border-t border-border flex items-center justify-center cursor-ns-resize hover:bg-muted/80 touch-none shrink-0"
+        onpointerdown={handleResizeStart}
+        onpointermove={handleResizeMove}
+        onpointerup={handleResizeEnd}
+        onpointercancel={handleResizeEnd}
+      >
+        <GripHorizontal class="w-4 h-4 text-muted-foreground" />
+      </div>
+    </div>
 
-    {#if hasMounted}
-      <div class="max-w-3xl mx-auto space-y-8">
-        <Button
-          onclick={handleCheckAnswer}
-          disabled={!userSolution || isChecking}
-        >
-          {isChecking ? "Checking..." : "Get Feedback"}
-        </Button>
+    <div class="max-w-3xl mx-auto space-y-8">
+      <Button
+        onclick={handleCheckAnswer}
+        disabled={!userSolution || isChecking}
+      >
+        {isChecking ? "Checking..." : "Get Feedback"}
+      </Button>
 
-        {#if problem.state === "processing" || problem.state === "pending"}
-          <p class="text-sm text-muted-foreground">
-            Solving in progress<AnimatedEllipsis />
+      {#if problem.state === "processing" || problem.state === "pending"}
+        <p class="text-sm text-muted-foreground">
+          Solving in progress<AnimatedEllipsis />
+        </p>
+      {:else if problem.state === "failed"}
+        <div class="flex flex-col items-start">
+          <p class="text-sm text-destructive">
+            {problem.errorMessage}
           </p>
-        {:else if problem.state === "failed"}
-          <div class="flex flex-col items-start">
-            <p class="text-sm text-destructive">
-              {problem.errorMessage}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onclick={handleRetry}
-              disabled={isRetrying}
-            >
-              {isRetrying ? "Retrying..." : "Retry"}
-            </Button>
-          </div>
-        {/if}
-
-        {#if feedback}
-          <div
-            class={cn(
-              "p-4 rounded-md ",
-              feedback.isCorrect
-                ? "bg-muted"
-                : "bg-destructive/10 text-destructive",
-            )}
+          <Button
+            variant="outline"
+            size="sm"
+            onclick={handleRetry}
+            disabled={isRetrying}
           >
-            <h3 class="font-semibold mb-2">
-              {feedback.isCorrect ? "Correct!" : "Incorrect"}
-            </h3>
-            <p class="mb-2">{feedback.verdict}</p>
-            {#if feedback.details}
-              <pre class="whitespace-pre-wrap text-sm">{feedback.details}</pre>
-            {/if}
-          </div>
-        {/if}
+            {isRetrying ? "Retrying..." : "Retry"}
+          </Button>
+        </div>
+      {/if}
 
-        <Accordion.Root type="multiple">
-          {#each problem.hintSteps ?? [] as step, index (step)}
-            <Accordion.Item value={`step-${index}`}>
-              <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
-              <Accordion.Content
-                class="prose prose-sm max-w-none dark:prose-invert "
-              >
-                {@html marked.parse(step)}
-              </Accordion.Content>
-            </Accordion.Item>
-          {/each}
-          <Accordion.Item value="solution">
-            <Accordion.Trigger>Solution</Accordion.Trigger>
+      {#if feedback}
+        <div
+          class={cn(
+            "p-4 rounded-md ",
+            feedback.isCorrect
+              ? "bg-muted"
+              : "bg-destructive/10 text-destructive",
+          )}
+        >
+          <h3 class="font-semibold mb-2">
+            {feedback.isCorrect ? "Correct!" : "Incorrect"}
+          </h3>
+          <p class="mb-2">{feedback.verdict}</p>
+          {#if feedback.details}
+            <pre class="whitespace-pre-wrap text-sm">{feedback.details}</pre>
+          {/if}
+        </div>
+      {/if}
+
+      <Accordion.Root type="multiple">
+        {#each problem.hintSteps ?? [] as step, index (step)}
+          <Accordion.Item value={`step-${index}`}>
+            <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
             <Accordion.Content
-              class="prose prose-sm max-w-none dark:prose-invert leading-8"
+              class="prose prose-sm max-w-none dark:prose-invert "
             >
-              {@html marked.parse(problem.agentSolution ?? "")}
+              {@html marked.parse(step)}
             </Accordion.Content>
           </Accordion.Item>
-        </Accordion.Root>
-      </div>
-    {/if}
+        {/each}
+        <Accordion.Item value="solution">
+          <Accordion.Trigger>Solution</Accordion.Trigger>
+          <Accordion.Content
+            class="prose prose-sm max-w-none dark:prose-invert leading-8"
+          >
+            {@html marked.parse(problem.agentSolution ?? "")}
+          </Accordion.Content>
+        </Accordion.Item>
+      </Accordion.Root>
+    </div>
   </div>
 </ScrollArea>

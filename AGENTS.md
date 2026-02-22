@@ -1,9 +1,8 @@
 # Ulam
 
-```bash
-# Before committing
-bun run check
+Commit with an appropriate message after full and successful run. Don't push.
 
+```bash
 # Migrating database
 bun drizzle-kit generate
 bun wrangler d1 migrations apply ulam-db --local
