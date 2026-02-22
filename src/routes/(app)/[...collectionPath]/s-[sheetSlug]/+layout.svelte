@@ -178,13 +178,23 @@
 {/snippet}
 
 <div class="h-screen overflow-hidden flex flex-col">
-  <header class="flex items-center justify-between p-2 border-b bg-background md:hidden">
+  <header
+    class="flex items-center justify-between p-2 border-b bg-background md:hidden"
+  >
     <a href={`/${collectionPath}`}>
-      <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" aria-label="Back to collection">
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-8 w-8 shrink-0"
+        aria-label="Back to collection"
+      >
         <ChevronLeft class="h-4 w-4" />
       </Button>
     </a>
-    <a href={sheetHref} class="mx-2 flex-1 font-semibold text-sm truncate text-center hover:underline">
+    <a
+      href={sheetHref}
+      class="mx-2 flex-1 font-semibold text-sm truncate text-center hover:underline"
+    >
       {sheet.name}
     </a>
     <Drawer.Root bind:open={isDrawerOpen}>
@@ -205,15 +215,25 @@
   </header>
   <div class="flex-1 overflow-hidden">
     <Resizable.PaneGroup direction="horizontal" class="h-full">
-      <Resizable.Pane class="hidden md:block" defaultSize={24} minSize={16} maxSize={40}>
-        <aside class="h-full border-r bg-background flex-col overflow-hidden md:flex">
+      <Resizable.Pane
+        class="hidden md:block"
+        defaultSize={24}
+        minSize={16}
+        maxSize={40}
+      >
+        <aside
+          class="h-full border-r bg-background flex-col overflow-hidden md:flex"
+        >
           <header class="flex items-center p-2 border-b shrink-0">
             <a href={`/${collectionPath}`}>
               <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                 <ChevronLeft class="h-4 w-4" />
               </Button>
             </a>
-            <a href={sheetHref} class="ml-2 font-semibold text-sm truncate hover:underline">
+            <a
+              href={sheetHref}
+              class="ml-2 font-semibold text-sm truncate hover:underline"
+            >
               {sheet.name}
             </a>
           </header>

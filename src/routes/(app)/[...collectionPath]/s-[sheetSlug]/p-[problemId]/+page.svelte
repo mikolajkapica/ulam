@@ -97,9 +97,8 @@
     );
 
     // Protect inline code spans.
-    protectedText = protectedText.replace(
-      /`[^`\n]*`/g,
-      (segment: string) => stash(segment),
+    protectedText = protectedText.replace(/`[^`\n]*`/g, (segment: string) =>
+      stash(segment),
     );
 
     return {
