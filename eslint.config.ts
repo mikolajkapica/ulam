@@ -3,6 +3,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import { defineConfig } from "eslint/config";
 import svelte from "eslint-plugin-svelte";
+import tailwindCanonicalClasses from "eslint-plugin-tailwind-canonical-classes";
 import svelteConfig from "./svelte.config.js";
 
 export default defineConfig([
@@ -70,6 +71,19 @@ export default defineConfig([
       // 'svelte/rule-name': 'error'
       "svelte/no-navigation-without-resolve": "off",
       "svelte/no-at-html-tags": "off",
+    },
+  },
+  {
+    plugins: {
+      "tailwind-canonical-classes": tailwindCanonicalClasses,
+    },
+    rules: {
+      "tailwind-canonical-classes/tailwind-canonical-classes": [
+        "warn",
+        {
+          cssPath: "./src/app.css",
+        },
+      ],
     },
   },
 ]);
