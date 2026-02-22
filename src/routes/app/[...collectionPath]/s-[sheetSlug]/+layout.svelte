@@ -45,53 +45,51 @@
 
   type Problem = (typeof problems)[number];
   type Upload = (typeof uploads)[number];
-  type ListGroup = {
-    key: string;
-    label: string;
-    items: Problem[];
-    pendingCount: number;
-  };
 
   function groupProblemsBySource(problemItems: Problem[]) {
-    const groups = new Map<
+    const grouped: Record<
       string,
       { key: string; label: string; items: Problem[] }
-    >();
+    > = {};
+    const orderedKeys: string[] = [];
 
     for (const problem of problemItems) {
       const key = problem.sourceFileName ?? "__unknown__";
       const label = problem.sourceFileName ?? "Unknown source file";
-      const existing = groups.get(key);
+      const existing = grouped[key];
 
       if (existing) {
         existing.items.push(problem);
       } else {
-        groups.set(key, { key, label, items: [problem] });
+        grouped[key] = { key, label, items: [problem] };
+        orderedKeys.push(key);
       }
     }
 
-    return Array.from(groups.values());
+    return orderedKeys.map((key) => grouped[key]);
   }
 
   function groupUploadsByFile(uploadItems: Upload[]) {
-    const groups = new Map<
+    const grouped: Record<
       string,
       { key: string; label: string; pendingCount: number }
-    >();
+    > = {};
+    const orderedKeys: string[] = [];
 
     for (const upload of uploadItems) {
       const label = upload.fileName ?? "Unknown source file";
       const key = label;
-      const existing = groups.get(key);
+      const existing = grouped[key];
 
       if (existing) {
         existing.pendingCount += 1;
       } else {
-        groups.set(key, { key, label, pendingCount: 1 });
+        grouped[key] = { key, label, pendingCount: 1 };
+        orderedKeys.push(key);
       }
     }
 
-    return Array.from(groups.values());
+    return orderedKeys.map((key) => grouped[key]);
   }
 
   const listGroups = $derived.by(() => {
@@ -128,7 +126,8 @@
     shouldPoll: () =>
       sheetState === "processing" ||
       problems.some((p) => p.state === "pending" || p.state === "solving"),
-    refresh: () => (problemsQuery ? problemsQuery.refresh() : Promise.resolve()),
+    refresh: () =>
+      problemsQuery ? problemsQuery.refresh() : Promise.resolve(),
   });
 
   const problemId = $derived(page.params.problemId);

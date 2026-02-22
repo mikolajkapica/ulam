@@ -36,7 +36,10 @@ export async function processSheetExtraction(
 
   try {
     const uploadWhere = uploadId
-      ? and(eq(schema.uploads.sheetId, sheetId), eq(schema.uploads.id, uploadId))
+      ? and(
+          eq(schema.uploads.sheetId, sheetId),
+          eq(schema.uploads.id, uploadId),
+        )
       : eq(schema.uploads.sheetId, sheetId);
 
     // Get upload info from database
@@ -128,10 +131,7 @@ export async function processSheetExtraction(
       .where(eq(schema.sheets.id, sheetId));
 
     // Clean up retry count on success
-    await db
-      .update(schema.uploads)
-      .set({ retryCount: 0 })
-      .where(uploadWhere);
+    await db.update(schema.uploads).set({ retryCount: 0 }).where(uploadWhere);
   } catch (error) {
     await handleExtractionFailure(sheetId, error, uploads, uploadId);
   }
@@ -178,10 +178,7 @@ async function handleExtractionFailure(
       .set({ state: "failed", errorMessage })
       .where(eq(schema.sheets.id, sheetId));
 
-    await db
-      .update(schema.uploads)
-      .set({ retryCount: 0 })
-      .where(uploadWhere);
+    await db.update(schema.uploads).set({ retryCount: 0 }).where(uploadWhere);
   }
 }
 

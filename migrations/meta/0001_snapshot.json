@@ -46,9 +46,7 @@
       "indexes": {
         "collections_path_unique": {
           "name": "collections_path_unique",
-          "columns": [
-            "path"
-          ],
+          "columns": ["path"],
           "isUnique": true
         }
       },
@@ -144,12 +142,8 @@
           "name": "problems_sheetId_sheets_id_fk",
           "tableFrom": "problems",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheetId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheetId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -157,12 +151,8 @@
           "name": "problems_sourceUploadId_uploads_id_fk",
           "tableFrom": "problems",
           "tableTo": "uploads",
-          "columnsFrom": [
-            "sourceUploadId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sourceUploadId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -230,12 +220,8 @@
           "name": "sheets_collectionId_collections_id_fk",
           "tableFrom": "sheets",
           "tableTo": "collections",
-          "columnsFrom": [
-            "collectionId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["collectionId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -304,12 +290,8 @@
           "name": "uploads_sheetId_sheets_id_fk",
           "tableFrom": "uploads",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheetId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheetId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }

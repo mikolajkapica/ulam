@@ -16,9 +16,7 @@ export async function handleUpload({
 
   const baseNames = files.map((file) => file.name.replace(/\.[^/.]+$/, ""));
   const sheetName =
-    baseNames.length === 1
-      ? baseNames[0]
-      : `${baseNames.join(" + ")}`;
+    baseNames.length === 1 ? baseNames[0] : `${baseNames.join(" + ")}`;
   const sheetId = crypto.randomUUID();
 
   // Create sheet in processing state

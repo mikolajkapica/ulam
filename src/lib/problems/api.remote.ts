@@ -166,7 +166,9 @@ export const extractProblems = command(
     if (shouldProcessNow) {
       const targetUploadId = processCurrentUploadOnly ? uploadId : undefined;
       if (context?.waitUntil) {
-        context.waitUntil(processSheetExtraction(sheetId, uploads, targetUploadId));
+        context.waitUntil(
+          processSheetExtraction(sheetId, uploads, targetUploadId),
+        );
       } else {
         // Fallback: process synchronously in dev
         await processSheetExtraction(sheetId, uploads, targetUploadId);
