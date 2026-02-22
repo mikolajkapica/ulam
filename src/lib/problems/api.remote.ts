@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { query, command, getRequestEvent } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
-import { and, eq, asc, isNull } from "drizzle-orm";
+import { and, eq, asc } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 import {
@@ -55,10 +55,6 @@ export const getProblemByPath = query(
   }),
   async ({ collectionPath, sheetSlug, problemId }) => {
     const db = getDb();
-    const collectionCondition =
-      collectionPath === ""
-        ? isNull(schema.sheets.collectionId)
-        : eq(schema.collections.path, collectionPath);
     const problem = await db
       .select({
         id: schema.problems.id,
@@ -83,7 +79,7 @@ export const getProblemByPath = query(
         and(
           eq(schema.problems.id, problemId),
           eq(schema.sheets.slug, sheetSlug),
-          collectionCondition,
+          eq(schema.collections.path, collectionPath),
         ),
       )
       .get();
