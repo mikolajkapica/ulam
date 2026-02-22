@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { marked } from "marked";
-  import markedKatex from "marked-katex-extension";
   import katex from "katex";
   import { Button } from "$lib/components/ui/button";
   import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
@@ -59,22 +58,6 @@
   // Resizable container logic
   let containerHeight = $state(500);
   let isResizing = $state(false);
-  let markedInitialized = false;
-
-  function ensureMarked() {
-    if (markedInitialized) return;
-    markedInitialized = true;
-    marked.use(
-      markedKatex({
-        throwOnError: false,
-        nonStandard: true,
-      }),
-    );
-    marked.setOptions({
-      breaks: true,
-      gfm: true,
-    });
-  }
 
   onMount(() => {
     hasMounted = true;
@@ -91,17 +74,54 @@
     });
   }
 
-  function renderDisplayMath(markdown: string): string {
-    return markdown.replace(/\$\$\s*([\s\S]*?)\s*\$\$/g, (_, rawContent: string) =>
-      katex.renderToString(rawContent.trim(), {
-        throwOnError: false,
-        displayMode: true,
-      }),
+  function maskCodeSegments(markdown: string): {
+    text: string;
+    restore: (input: string) => string;
+  } {
+    const segments: string[] = [];
+    let protectedText = markdown;
+
+    const stash = (segment: string): string => {
+      const id = segments.length;
+      segments.push(segment);
+      return `@@CODE_SEGMENT_${id}@@`;
+    };
+
+    // Protect fenced code blocks first so inline-code regex does not affect them.
+    protectedText = protectedText.replace(
+      /```[\s\S]*?```/g,
+      (segment: string) => stash(segment),
     );
+
+    // Protect inline code spans.
+    protectedText = protectedText.replace(
+      /`[^`\n]*`/g,
+      (segment: string) => stash(segment),
+    );
+
+    return {
+      text: protectedText,
+      restore: (input: string) =>
+        input.replace(/@@CODE_SEGMENT_(\d+)@@/g, (_, index: string) => {
+          return segments[Number(index)] ?? "";
+        }),
+    };
+  }
+
+  function renderDisplayMath(markdown: string): string {
+    const { text, restore } = maskCodeSegments(markdown);
+    const rendered = text.replace(
+      /\$\$\s*([\s\S]*?)\s*\$\$/g,
+      (_, rawContent: string) =>
+        katex.renderToString(rawContent.trim(), {
+          throwOnError: false,
+          displayMode: true,
+        }),
+    );
+    return restore(rendered);
   }
 
   function renderMarkdown(markdown: string): string {
-    ensureMarked();
     const withDisplayMath = renderDisplayMath(normalizeDisplayMath(markdown));
     return marked.parse(withDisplayMath) as string;
   }
