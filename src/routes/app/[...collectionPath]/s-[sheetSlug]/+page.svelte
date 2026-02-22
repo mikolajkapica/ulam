@@ -136,7 +136,7 @@
   }
 </script>
 
-<div class="w-full max-w-4xl mx-auto py-10 px-6 space-y-8">
+<div class="w-full max-w-4xl mx-auto py-10 space-y-8">
   <header class="flex flex-col md:flex-row md:items-end justify-between gap-6">
     <div class="space-y-1.5 w-full md:w-auto">
       <div class="flex items-center gap-3">
