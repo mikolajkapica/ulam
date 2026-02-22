@@ -24,10 +24,33 @@
   );
 
   const problems = $derived(await getProblemsForSheet(sheet.id));
+  const groupedProblems = $derived.by(() => {
+    const groups = new Map<
+      string,
+      { key: string; label: string; items: Array<(typeof problems)[number]> }
+    >();
+
+    for (const problem of problems) {
+      const key = problem.sourceFileName ?? "__unknown__";
+      const label = problem.sourceFileName ?? "Unknown source file";
+      const existing = groups.get(key);
+
+      if (existing) {
+        existing.items.push(problem);
+      } else {
+        groups.set(key, { key, label, items: [problem] });
+      }
+    }
+
+    return Array.from(groups.values());
+  });
+  const showFileGroups = $derived(groupedProblems.length > 1);
 
   // Poll problems list while any problem is in a processing state
   usePollingRefresh({
-    shouldPoll: () => sheet.state === "processing",
+    shouldPoll: () =>
+      sheet.state === "processing" ||
+      problems.some((p) => p.state === "pending" || p.state === "solving"),
     refresh: () => getProblemsForSheet(sheet.id).refresh(),
   });
 
@@ -39,22 +62,44 @@
   <div class="flex flex-col h-full">
     <ScrollArea class="flex-1">
       <div class="divide-y border-b">
-        {#each problems as p (p.id)}
-          <a
-            href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
-            onclick={() => (isDrawerOpen = false)}
-            class={cn(
-              "block w-full text-left p-4 pr-0 hover:bg-accent/50",
-              problemId === p.id && "bg-accent",
-            )}
-          >
-            <p class="text-sm overflow-hidden whitespace-nowrap">
-              {p.statement}
-            </p>
-          </a>
-        {/each}
-        {#if sheet.state === "processing" && problems.length === 0}
-          {#each Array(10) as _, i (i)}
+        {#if showFileGroups}
+          {#each groupedProblems as group (group.key)}
+            <div class="px-4 py-2 bg-muted/40 border-t text-xs font-medium text-muted-foreground truncate">
+              {group.label}
+            </div>
+            {#each group.items as p (p.id)}
+              <a
+                href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
+                onclick={() => (isDrawerOpen = false)}
+                class={cn(
+                  "block w-full text-left py-3 pl-8 pr-2 hover:bg-accent/50",
+                  problemId === p.id && "bg-accent",
+                )}
+              >
+                <p class="text-sm overflow-hidden whitespace-nowrap">
+                  {p.statement}
+                </p>
+              </a>
+            {/each}
+          {/each}
+        {:else}
+          {#each problems as p (p.id)}
+            <a
+              href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
+              onclick={() => (isDrawerOpen = false)}
+              class={cn(
+                "block w-full text-left p-4 pr-0 hover:bg-accent/50",
+                problemId === p.id && "bg-accent",
+              )}
+            >
+              <p class="text-sm overflow-hidden whitespace-nowrap">
+                {p.statement}
+              </p>
+            </a>
+          {/each}
+        {/if}
+        {#if sheet.state === "processing"}
+          {#each Array(problems.length > 0 ? 3 : 10) as _, i (i)}
             <div class="p-4">
               <div
                 class="h-4 w-full rounded bg-muted animate-pulse"

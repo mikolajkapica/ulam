@@ -59,6 +59,8 @@ export const getProblemByPath = query(
       .select({
         id: schema.problems.id,
         sheetId: schema.problems.sheetId,
+        sourceUploadId: schema.problems.sourceUploadId,
+        sourceFileName: schema.problems.sourceFileName,
         statement: schema.problems.statement,
         state: schema.problems.state,
         errorMessage: schema.problems.errorMessage,

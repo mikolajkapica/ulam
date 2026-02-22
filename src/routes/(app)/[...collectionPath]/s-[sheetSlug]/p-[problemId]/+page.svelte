@@ -24,6 +24,7 @@
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
   import HandwritingInput from "@/components/HandwritingInput/HandwritingInput.svelte";
   import { GripHorizontal } from "@lucide/svelte";
+  import { usePollingRefresh } from "@/utils/polling.svelte";
 
   const collectionPath = page.params.collectionPath ?? "";
   const sheetSlug = page.params.sheetSlug;
@@ -43,10 +44,17 @@
     await getProblemByPath({ collectionPath, sheetSlug, problemId }),
   );
 
+  usePollingRefresh({
+    shouldPoll: () =>
+      problem.state === "pending" || problem.state === "solving",
+    refresh: () =>
+      getProblemByPath({ collectionPath, sheetSlug, problemId }).refresh(),
+  });
+
   let isRetrying = $state(false);
   let isChecking = $state(false);
   let userSolution = $derived(problem.userSolution || "");
-  let inputTab = $state("handwriting");
+  let inputTab = $state("text");
   let inputLanguage = $state("text");
   let feedback = $state<{
     isCorrect: boolean;
@@ -274,9 +282,13 @@
         {isChecking ? "Checking..." : "Get Feedback"}
       </Button>
 
-      {#if problem.state === "processing" || problem.state === "pending"}
+      {#if problem.state === "pending"}
         <p class="text-sm text-muted-foreground">
-          Solving in progress<AnimatedEllipsis />
+          Waiting in solving queue<AnimatedEllipsis />
+        </p>
+      {:else if problem.state === "solving" || problem.state === "processing"}
+        <p class="text-sm text-muted-foreground">
+          Generating solution and hints<AnimatedEllipsis />
         </p>
       {:else if problem.state === "failed"}
         <div class="flex flex-col items-start">

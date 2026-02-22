@@ -103,6 +103,8 @@ export async function processSheetExtraction(
             problems.slice(i, i + BATCH_SIZE).map((p) => ({
               id: p.id,
               sheetId,
+              sourceUploadId: uploadRecord.id,
+              sourceFileName: uploadRecord.fileName,
               statement: p.statement,
               state: "pending" as const,
               userSolution: null,
