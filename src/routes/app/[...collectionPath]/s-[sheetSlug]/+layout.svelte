@@ -244,11 +244,12 @@
   <div class="h-screen overflow-hidden flex flex-col">
     <div class="md:hidden">
       <Drawer.Root
+        modal={true}
         snapPoints={[1, 1.2]}
         bind:open={isDrawerOpen}
         bind:activeSnapPoint
       >
-        <Drawer.Content class="h-dvh" showOverlay={false}>
+        <Drawer.Content class="h-dvh" showOverlay={true}>
           <div class="h-full overflow-hidden">
             {@render list()}
           </div>
