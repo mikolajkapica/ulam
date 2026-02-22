@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { Tooltip as TooltipPrimitive } from "bits-ui";
 
   let {
@@ -9,5 +10,5 @@
 </script>
 
 <TooltipPrimitive.Root bind:open {...restProps}>
-  {@render children?.()}
+  {@render (children as Snippet)?.()}
 </TooltipPrimitive.Root>
