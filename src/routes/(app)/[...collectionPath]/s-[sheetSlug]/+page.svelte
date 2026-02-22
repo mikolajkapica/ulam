@@ -19,6 +19,8 @@
       ? `/${collectionPath}/s-${sheetSlug}/raw`
       : `/s-${sheetSlug}/raw`,
   );
+  const getRawUrl = (uploadId: string, fileName: string | null) =>
+    `${rawBaseUrl}/${encodeURIComponent(fileName ?? `upload-${uploadId}`)}?id=${uploadId}`;
   const showUploads = $derived(!problemId);
 
   usePollingRefresh({
@@ -69,7 +71,7 @@
               >
                 {#if upload.mimeType.startsWith("image/")}
                   <img
-                    src={`${rawBaseUrl}?id=${upload.id}`}
+                    src={getRawUrl(upload.id, upload.fileName)}
                     alt={upload.fileName}
                     class="h-full w-full object-cover"
                   />
@@ -96,7 +98,7 @@
               <Button
                 variant="outline"
                 size="sm"
-                href={`${rawBaseUrl}?id=${upload.id}`}
+                href={getRawUrl(upload.id, upload.fileName)}
                 target="_blank"
                 rel="noreferrer"
               >
