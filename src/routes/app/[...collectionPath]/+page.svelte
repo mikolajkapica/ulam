@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { ChevronLeft } from "@lucide/svelte";
+  import { ChevronLeft, CircleHelp, CreditCard, LogOut, Settings } from "@lucide/svelte";
   import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import { authClient } from "$lib/auth-client";
   import { textBookColors } from "@/collections/utils";
   import DropZone from "@/components/DropZone.svelte";
   import { handleUpload } from "@/sheets/upload";
@@ -13,12 +15,33 @@
   import { runRemoteAction } from "@/utils";
   import type { PageData } from "./$types";
   import ClientOnly from "@/components/ClientOnly.svelte";
+  import { toast } from "svelte-sonner";
+
+  type AppUser = {
+    name?: string | null;
+    email?: string | null;
+    image?: string | null;
+  };
+
+  type PageDataWithUser = PageData & { user?: AppUser | null };
 
   let { data }: { data: PageData } = $props();
 
   const collection = $derived(data.collection);
   const sheets = $derived(data.sheets);
   const collectionPath = $derived(data.collectionPath);
+  const user = $derived((data as PageDataWithUser).user ?? null);
+  const displayName = $derived(
+    user?.name?.trim() || user?.email?.trim() || "User",
+  );
+  const initials = $derived(
+    displayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "U",
+  );
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
 
@@ -36,6 +59,20 @@
         }).updates(getDirectDescendantsOfCollection({ collectionPath })),
     });
   }
+
+  function handleMenuAction(label: string) {
+    toast(`${label} coming soon`);
+  }
+
+  async function handleSignOut() {
+    await authClient.signOut({
+      fetchOptions: {
+        onSuccess: () => {
+          window.location.href = "/auth";
+        },
+      },
+    });
+  }
 </script>
 
 <DropZone
@@ -47,21 +84,65 @@
 
   <div class="mx-auto px-4 max-w-7xl space-y-8">
     <!-- Navigation -->
-    <div class="flex items-center gap-3">
-      <a
-        href="/app/{collectionPath.split('/').slice(0, -1).join('/')}"
-        class="flex items-center justify-center w-10 h-10 rounded-lg bg-card border hover:bg-accent/50 transition-colors"
-      >
-        <ChevronLeft class="w-5 h-5" />
-      </a>
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">
-          {collection.name}
-        </h1>
-        <p class="text-sm text-muted-foreground">
-          {sheets?.length ?? 0} sheet{sheets?.length !== 1 ? "s" : ""}
-        </p>
+    <div class="flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a
+          href="/app/{collectionPath.split('/').slice(0, -1).join('/')}"
+          class="flex items-center justify-center w-10 h-10 rounded-lg bg-card border hover:bg-accent/50 transition-colors"
+        >
+          <ChevronLeft class="w-5 h-5" />
+        </a>
+        <div>
+          <h1 class="text-2xl font-bold tracking-tight">
+            {collection.name}
+          </h1>
+          <p class="text-sm text-muted-foreground">
+            {sheets?.length ?? 0} sheet{sheets?.length !== 1 ? "s" : ""}
+          </p>
+        </div>
       </div>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger
+          class="h-10 w-10 rounded-full border border-border/70 bg-muted/40 text-sm font-semibold shadow-xs transition-colors hover:bg-muted/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden flex items-center justify-center overflow-hidden"
+          aria-label="Open account menu"
+        >
+          {#if user?.image}
+            <img
+              src={user.image}
+              alt={displayName}
+              class="h-full w-full object-cover"
+            />
+          {:else}
+            <span>{initials}</span>
+          {/if}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end" class="w-56">
+          <DropdownMenu.Label class="pb-2">
+            <p class="font-medium leading-none">{displayName}</p>
+            {#if user?.email}
+              <p class="text-xs text-muted-foreground mt-1">{user.email}</p>
+            {/if}
+          </DropdownMenu.Label>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item onclick={() => handleMenuAction("Settings")}>
+            <Settings />
+            Settings
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onclick={() => handleMenuAction("Subscription")}>
+            <CreditCard />
+            Subscription
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onclick={() => handleMenuAction("Help")}>
+            <CircleHelp />
+            Help
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item variant="destructive" onclick={handleSignOut}>
+            <LogOut />
+            Log out
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
     </div>
 
     <CollectionsSection

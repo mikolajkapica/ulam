@@ -17,6 +17,7 @@
     checkAnswer,
     getProblemByPath,
     retryProblemSolving,
+    updateProblemDrawingBoardHeight,
     updateProblemUserDrawing,
     updateProblemUserSolution,
   } from "@/problems/api.remote";
@@ -43,6 +44,8 @@
   const problem = $derived(
     await getProblemByPath({ collectionPath, sheetSlug, problemId }),
   );
+  const MIN_CONTAINER_HEIGHT = 200;
+  const DEFAULT_CONTAINER_HEIGHT = 500;
 
   usePollingRefresh({
     shouldPoll: () =>
@@ -81,6 +84,12 @@
         (userSolution.trim().length > 0 || drawingStrokes.length > 0),
     ),
   );
+  const persistedContainerHeight = $derived(
+    Math.max(
+      MIN_CONTAINER_HEIGHT,
+      Math.round(problem.drawingBoardHeight ?? DEFAULT_CONTAINER_HEIGHT),
+    ),
+  );
 
   const textDraftStorageKey = $derived(`problem-draft:text:${problem.id}`);
   const drawDraftStorageKey = $derived(`problem-draft:draw:${problem.id}`);
@@ -88,7 +97,7 @@
   let lastDrawingFingerprint = $state("");
 
   // Resizable container logic
-  let containerHeight = $state(500);
+  let containerHeight = $state(DEFAULT_CONTAINER_HEIGHT);
   let isResizing = $state(false);
 
   function handleResizeStart(e: PointerEvent) {
@@ -99,7 +108,7 @@
 
   function handleResizeMove(e: PointerEvent) {
     if (!isResizing) return;
-    containerHeight = Math.max(200, containerHeight + e.movementY);
+    containerHeight = Math.max(MIN_CONTAINER_HEIGHT, containerHeight + e.movementY);
   }
 
   function handleResizeEnd(e: PointerEvent) {
@@ -182,6 +191,24 @@
     } catch {
       return [];
     }
+  }
+
+  function getRequiredContainerHeight(strokes: Stroke[]) {
+    let maxY = 0;
+
+    for (const stroke of strokes) {
+      if (typeof stroke.maxY === "number") {
+        maxY = Math.max(maxY, stroke.maxY);
+        continue;
+      }
+
+      for (const point of stroke.points) {
+        maxY = Math.max(maxY, point.y);
+      }
+    }
+
+    // Includes drawing-area padding and fixed panel chrome (tabs/toolbar/handle).
+    return Math.max(DEFAULT_CONTAINER_HEIGHT, Math.ceil(maxY + 140));
   }
 
   function sampleStrokePoints(stroke: Stroke) {
@@ -322,6 +349,10 @@
     const hasLocalDrawingDraft = storedDrawingRaw !== null;
     const localDrawing = parseStoredStrokes(storedDrawingRaw);
     drawingStrokes = hasLocalDrawingDraft ? localDrawing : persistedDrawing;
+    containerHeight = Math.max(
+      persistedContainerHeight,
+      getRequiredContainerHeight(drawingStrokes),
+    );
     lastDrawingFingerprint = drawingFingerprint(drawingStrokes);
     feedback = null;
   });
@@ -343,6 +374,25 @@
       drawDraftStorageKey,
       drawingFingerprint(drawingStrokes),
     );
+  });
+
+  $effect(() => {
+    if (hydratedProblemId !== problem.id) {
+      return;
+    }
+
+    if (containerHeight === persistedContainerHeight) {
+      return;
+    }
+
+    const saveTimeout = setTimeout(() => {
+      void updateProblemDrawingBoardHeight({
+        id: problem.id,
+        drawingBoardHeight: containerHeight,
+      });
+    }, 350);
+
+    return () => clearTimeout(saveTimeout);
   });
 
   $effect(() => {

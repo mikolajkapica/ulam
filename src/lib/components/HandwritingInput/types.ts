@@ -10,4 +10,4 @@ export type Stroke = {
 };
 
 export type InputMode = "text" | "draw";
-export type DrawMode = "pen" | "eraser";
+export type DrawMode = "pen" | "eraser" | "hand";

@@ -5,6 +5,7 @@
     Trash2,
     Pencil,
     Eraser,
+    Hand,
     ZoomIn,
     ZoomOut,
   } from "@lucide/svelte";
@@ -34,15 +35,20 @@
   let pan = $state({ x: 0, y: 0 });
   let containerWidth = $state(0);
   let containerHeight = $state(0);
+  let handPanStart: {
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+    panX: number;
+    panY: number;
+  } | null = $state(null);
 
   let svgElement: SVGSVGElement | null = $state(null);
 
   function attachSvg(element: SVGSVGElement) {
     svgElement = element;
-    element.addEventListener("wheel", handleWheel, { passive: true });
 
     return () => {
-      element.removeEventListener("wheel", handleWheel);
       if (svgElement === element) {
         svgElement = null;
       }
@@ -147,11 +153,29 @@
       };
     } else if (drawMode === "eraser") {
       eraseAtPoint({ x, y });
+    } else if (drawMode === "hand") {
+      handPanStart = {
+        pointerId: e.pointerId,
+        clientX: e.clientX,
+        clientY: e.clientY,
+        panX: pan.x,
+        panY: pan.y,
+      };
     }
   }
 
   function handlePointerMove(e: PointerEvent) {
     if (!svgElement) return;
+
+    if (
+      drawMode === "hand" &&
+      handPanStart &&
+      e.pointerId === handPanStart.pointerId
+    ) {
+      pan.x = handPanStart.panX + (e.clientX - handPanStart.clientX);
+      pan.y = handPanStart.panY + (e.clientY - handPanStart.clientY);
+      return;
+    }
 
     const { x, y } = getDrawingCoordinates(e);
     const pressure = e.pressure !== 0 ? e.pressure : 0.5;
@@ -176,12 +200,17 @@
       strokes = [...strokes, currentStroke];
       currentStroke = null;
     }
+
+    if (drawMode === "hand") {
+      handPanStart = null;
+    }
   }
 
   function handlePointerCancel(e: PointerEvent) {
     if (!svgElement) return;
     svgElement.releasePointerCapture(e.pointerId);
     currentStroke = null;
+    handPanStart = null;
   }
 
   function eraseAtPoint(p: { x: number; y: number }) {
@@ -205,15 +234,6 @@
     }
   }
 
-  function handleWheel(e: WheelEvent) {
-    if (e.ctrlKey || e.metaKey) {
-      return;
-    }
-
-    // Pan
-    pan.x -= e.deltaX;
-    pan.y -= e.deltaY;
-  }
 </script>
 
 <div
@@ -250,6 +270,22 @@
           title="Eraser"
         >
           <Eraser class="size-[1.05rem]" />
+        </button>
+        <div class="w-px h-full bg-border"></div>
+        <button
+          class={cn(
+            "inline-flex items-center justify-center px-3.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+            drawMode === "hand"
+              ? "bg-background text-foreground shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)]"
+              : "hover:bg-background/40 text-muted-foreground",
+          )}
+          onclick={() => {
+            drawMode = "hand";
+            currentStroke = null;
+          }}
+          title="Hand Tool"
+        >
+          <Hand class="size-[1.05rem]" />
         </button>
       </div>
 
@@ -353,7 +389,14 @@
   >
     <svg
       {@attach attachSvg}
-      class="block w-full h-full touch-none cursor-crosshair bg-background text-foreground"
+      class={cn(
+        "block w-full h-full touch-none bg-background text-foreground",
+        drawMode === "hand"
+          ? handPanStart
+            ? "cursor-grabbing"
+            : "cursor-grab"
+          : "cursor-crosshair",
+      )}
       role="presentation"
       aria-label="Handwriting canvas"
       onpointerdown={handlePointerDown}

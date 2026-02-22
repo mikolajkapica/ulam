@@ -34,6 +34,7 @@ export const problems = sqliteTable("problems", {
   errorMessage: text("errorMessage"),
   userSolution: text("userSolution"),
   userDrawing: text("userDrawing", { mode: "json" }),
+  drawingBoardHeight: integer("drawingBoardHeight"),
   agentSolution: text("agentSolution"),
   hintSteps: text("hintSteps", { mode: "json" }).$type<string[]>(),
   createdAt: integer("createdAt").notNull(),

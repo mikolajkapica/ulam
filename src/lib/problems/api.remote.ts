@@ -49,6 +49,7 @@ export const createProblems = command(
         errorMessage: null,
         userSolution: null,
         userDrawing: null,
+        drawingBoardHeight: null,
         agentSolution: null,
         hintSteps: null,
         createdAt: Date.now(),
@@ -85,6 +86,7 @@ export const getProblemByPath = query(
         errorMessage: schema.problems.errorMessage,
         userSolution: schema.problems.userSolution,
         userDrawing: schema.problems.userDrawing,
+        drawingBoardHeight: schema.problems.drawingBoardHeight,
         agentSolution: schema.problems.agentSolution,
         hintSteps: schema.problems.hintSteps,
         createdAt: schema.problems.createdAt,
@@ -136,6 +138,20 @@ export const updateProblemUserDrawing = command(
     await db
       .update(schema.problems)
       .set({ userDrawing })
+      .where(eq(schema.problems.id, id));
+  },
+);
+
+export const updateProblemDrawingBoardHeight = command(
+  v.object({
+    id: v.string(),
+    drawingBoardHeight: v.number(),
+  }),
+  async ({ id, drawingBoardHeight }) => {
+    const db = getDb();
+    await db
+      .update(schema.problems)
+      .set({ drawingBoardHeight: Math.round(drawingBoardHeight) })
       .where(eq(schema.problems.id, id));
   },
 );

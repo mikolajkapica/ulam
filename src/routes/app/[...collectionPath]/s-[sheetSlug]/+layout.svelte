@@ -151,7 +151,6 @@
 
   const problemId = $derived(page.params.problemId);
   let isDrawerOpen = $state(false);
-  let activeSnapPoint = $state<number | string | null>(1);
   let collapsedGroups = $state<Record<string, boolean>>({});
 
   function isGroupCollapsed(groupKey: string): boolean {
@@ -244,12 +243,9 @@
   <div class="h-screen overflow-hidden flex flex-col">
     <div class="md:hidden">
       <Drawer.Root
-        modal={true}
         snapPoints={[1, 1.2]}
-        shouldScaleBackground={true}
         fadeFromIndex={0}
         bind:open={isDrawerOpen}
-        bind:activeSnapPoint
       >
         <Drawer.Content>
           <div class="h-full overflow-hidden">
