@@ -37,6 +37,67 @@ function toTimestampMs(unixSeconds: number | null | undefined) {
   return unixSeconds * 1000;
 }
 
+function redactSecret(secret: string) {
+  if (secret.length <= 10) {
+    return `len=${secret.length}`;
+  }
+
+  return `${secret.slice(0, 6)}...${secret.slice(-4)} (len=${secret.length})`;
+}
+
+function getSignatureDebugInfo(signature: string | null) {
+  if (!signature) {
+    return {
+      present: false,
+      length: 0,
+      timestamp: null as string | null,
+      v1Count: 0,
+      preview: null as string | null,
+    };
+  }
+
+  const parts = signature.split(",");
+  const timestampPart = parts.find((part) => part.startsWith("t="));
+  const v1Count = parts.filter((part) => part.startsWith("v1=")).length;
+
+  return {
+    present: true,
+    length: signature.length,
+    timestamp: timestampPart?.slice(2) ?? null,
+    v1Count,
+    preview: signature.slice(0, 20),
+  };
+}
+
+function getPayloadDebugInfo(payload: string) {
+  try {
+    const parsed = JSON.parse(payload) as {
+      id?: string;
+      type?: string;
+      livemode?: boolean;
+      created?: number;
+    };
+
+    return {
+      bytes: payload.length,
+      parseOk: true,
+      eventId: typeof parsed.id === "string" ? parsed.id : null,
+      eventType: typeof parsed.type === "string" ? parsed.type : null,
+      livemode: typeof parsed.livemode === "boolean" ? parsed.livemode : null,
+      created: typeof parsed.created === "number" ? parsed.created : null,
+    };
+  } catch {
+    return {
+      bytes: payload.length,
+      parseOk: false,
+      eventId: null,
+      eventType: null,
+      livemode: null,
+      created: null,
+    };
+  }
+}
+
 async function upsertSubscription(data: SubscriptionUpsert) {
   try {
     const db = getDb();
@@ -148,7 +209,16 @@ function getUserIdFromSubscription(subscription: Stripe.Subscription) {
 }
 
 export const POST: RequestHandler = async ({ request, platform }) => {
+  const debugEnabled = true;
   const signature = request.headers.get("stripe-signature");
+
+  if (debugEnabled) {
+    console.info("[stripe-webhook] request_received", {
+      url: request.url,
+      signature: getSignatureDebugInfo(signature),
+    });
+  }
+
   if (!signature) {
     return json({ error: "Missing stripe-signature header." }, { status: 400 });
   }
@@ -157,11 +227,34 @@ export const POST: RequestHandler = async ({ request, platform }) => {
   const webhookSecret = getStripeWebhookSecretOrThrow(platform?.env);
   const payload = await request.text();
 
+  if (debugEnabled) {
+    console.info("[stripe-webhook] verification_input", {
+      payload: getPayloadDebugInfo(payload),
+      webhookSecret: redactSecret(webhookSecret),
+    });
+  }
+
   let event: Stripe.Event;
   try {
     event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
-  } catch {
+  } catch (err) {
+    if (debugEnabled) {
+      console.error("[stripe-webhook] signature_verification_failed", {
+        reason: err instanceof Error ? err.message : String(err),
+        signature: getSignatureDebugInfo(signature),
+        webhookSecret: redactSecret(webhookSecret),
+        payload: getPayloadDebugInfo(payload),
+      });
+    }
     return json({ error: "Invalid Stripe webhook signature." }, { status: 400 });
+  }
+
+  if (debugEnabled) {
+    console.info("[stripe-webhook] signature_verified", {
+      eventId: event.id,
+      eventType: event.type,
+      livemode: event.livemode,
+    });
   }
 
   switch (event.type) {
