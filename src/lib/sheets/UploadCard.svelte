@@ -13,7 +13,7 @@
 <button
   onclick={onClick}
   disabled={uploading}
-  class="group relative flex flex-col items-center justify-center rounded-lg border border-dashed border-muted-foreground/25 bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 hover:border-muted-foreground/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed w-40 h-60"
+  class="group relative flex flex-col items-center justify-center rounded-lg border border-dashed border-muted-foreground/25 bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 hover:border-muted-foreground/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed w-36 h-52 sm:w-40 sm:h-60"
 >
   {#if uploading}
     <div class="flex flex-col items-center gap-3">

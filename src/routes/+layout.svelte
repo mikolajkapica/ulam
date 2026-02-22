@@ -42,6 +42,13 @@
 <ModeWatcher />
 <Toaster />
 
-<main>
+<main class="min-h-screen">
   {@render children()}
 </main>
+
+<style>
+  main {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+</style>

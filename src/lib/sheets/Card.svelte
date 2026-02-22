@@ -12,10 +12,10 @@
   }>();
 </script>
 
-<a href={`${collectionPath ?? ""}/s-${sheet.slug}`}>
+<a href={`${collectionPath ?? ""}/s-${sheet.slug}`} class="block w-36 sm:w-40">
   <ContextMenu.Root>
     <ContextMenu.Trigger
-      class="group relative flex flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer w-40 h-60 max-w-full"
+      class="group relative flex flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer w-36 h-52 max-w-full sm:w-40 sm:h-60"
     >
       <!-- Left border accent -->
       <div

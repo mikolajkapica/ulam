@@ -79,7 +79,7 @@
 </script>
 
 {#if collections.length > 0}
-  <div class="flex flex-wrap gap-4">
+  <div class="flex flex-wrap gap-3 sm:gap-4">
     {#each collections as collection (collection.id)}
       <Card
         {collection}
