@@ -131,7 +131,12 @@
   });
 
   const problemId = $derived(page.params.problemId);
-  let isDrawerOpen = $state(false);
+  const mobileDrawerPeekHeight = "120px";
+  const mobileDrawerExpandedHeight = "85vh";
+  let isDrawerOpen = $state(true);
+  let mobileActiveSnapPoint = $state<number | string | null>(
+    mobileDrawerPeekHeight,
+  );
   let collapsedGroups = $state<Record<string, boolean>>({});
 
   function isGroupCollapsed(groupKey: string): boolean {
@@ -144,10 +149,25 @@
       [groupKey]: !isGroupCollapsed(groupKey),
     };
   }
+
+  function collapseMobileDrawer() {
+    isDrawerOpen = true;
+    mobileActiveSnapPoint = mobileDrawerPeekHeight;
+  }
+
+  function expandMobileDrawer() {
+    isDrawerOpen = true;
+    mobileActiveSnapPoint = mobileDrawerExpandedHeight;
+  }
 </script>
 
 {#snippet list()}
   <div class="flex flex-col h-full">
+    <div
+      class="shrink-0 px-4 py-2 border-b bg-background/95 text-xs font-semibold tracking-wide text-muted-foreground"
+    >
+      Problems list
+    </div>
     <ScrollArea class="flex-1">
       <div class="divide-y border-b">
         {#if showFileGroups}
@@ -173,7 +193,7 @@
               {#each group.items as p (p.id)}
                 <ProblemListItem
                   href={`${sheetHref}/p-${p.id}`}
-                  onClick={() => (isDrawerOpen = false)}
+                  onClick={collapseMobileDrawer}
                   statement={p.statement}
                   active={problemId === p.id}
                 />
@@ -184,7 +204,7 @@
           {#each problems as p (p.id)}
             <ProblemListItem
               href={`${sheetHref}/p-${p.id}`}
-              onClick={() => (isDrawerOpen = false)}
+              onClick={collapseMobileDrawer}
               statement={p.statement}
               active={problemId === p.id}
             />
@@ -225,16 +245,22 @@
     >
       {sheetName}
     </a>
-    <Drawer.Root bind:open={isDrawerOpen}>
+    <Drawer.Root
+      bind:open={isDrawerOpen}
+      bind:activeSnapPoint={mobileActiveSnapPoint}
+      snapPoints={[mobileDrawerPeekHeight, mobileDrawerExpandedHeight]}
+      dismissible={false}
+      modal={false}
+    >
       <Button
         variant="ghost"
         size="icon"
-        onclick={() => (isDrawerOpen = true)}
+        onclick={expandMobileDrawer}
         aria-label="Open problems list"
       >
         <List class="h-5 w-5" />
       </Button>
-      <Drawer.Content class="h-[80vh]">
+      <Drawer.Content class="h-[85vh]">
         <div class="h-full overflow-hidden">
           {@render list()}
         </div>
