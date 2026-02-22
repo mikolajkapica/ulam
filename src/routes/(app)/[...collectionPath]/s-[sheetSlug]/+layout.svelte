@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as Drawer from "$lib/components/ui/drawer";
   import { Button } from "$lib/components/ui/button";
-  import { List, ChevronLeft } from "@lucide/svelte";
+  import { List, ChevronLeft, ChevronDown, ChevronRight } from "@lucide/svelte";
   import { getSheetByPath } from "@/collections/api.remote";
   import { getProblemsForSheet } from "@/problems/api.remote";
   import { usePollingRefresh } from "@/utils/polling.svelte";
@@ -56,6 +56,18 @@
 
   const problemId = $derived(page.params.problemId);
   let isDrawerOpen = $state(false);
+  let collapsedGroups = $state<Record<string, boolean>>({});
+
+  function isGroupCollapsed(groupKey: string): boolean {
+    return collapsedGroups[groupKey] === true;
+  }
+
+  function toggleGroup(groupKey: string) {
+    collapsedGroups = {
+      ...collapsedGroups,
+      [groupKey]: !isGroupCollapsed(groupKey),
+    };
+  }
 </script>
 
 {#snippet list()}
@@ -64,23 +76,35 @@
       <div class="divide-y border-b">
         {#if showFileGroups}
           {#each groupedProblems as group (group.key)}
-            <div class="px-4 py-2 bg-muted/40 border-t text-xs font-medium text-muted-foreground truncate">
-              {group.label}
-            </div>
-            {#each group.items as p (p.id)}
-              <a
-                href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
-                onclick={() => (isDrawerOpen = false)}
-                class={cn(
-                  "block w-full text-left py-3 pl-8 pr-2 hover:bg-accent/50",
-                  problemId === p.id && "bg-accent",
-                )}
-              >
-                <p class="text-sm overflow-hidden whitespace-nowrap">
-                  {p.statement}
-                </p>
-              </a>
-            {/each}
+            <button
+              type="button"
+              onclick={() => toggleGroup(group.key)}
+              class="w-full px-4 py-2 bg-muted/40 border-t text-xs font-medium text-muted-foreground flex items-center gap-2 hover:bg-muted/60"
+            >
+              {#if isGroupCollapsed(group.key)}
+                <ChevronRight class="h-3 w-3 shrink-0" />
+              {:else}
+                <ChevronDown class="h-3 w-3 shrink-0" />
+              {/if}
+              <span class="truncate text-left">{group.label}</span>
+              <span class="ml-auto shrink-0 text-[10px]">{group.items.length}</span>
+            </button>
+            {#if !isGroupCollapsed(group.key)}
+              {#each group.items as p (p.id)}
+                <a
+                  href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
+                  onclick={() => (isDrawerOpen = false)}
+                  class={cn(
+                    "block w-full text-left py-3 pl-8 pr-2 hover:bg-accent/50",
+                    problemId === p.id && "bg-accent",
+                  )}
+                >
+                  <p class="text-sm overflow-hidden whitespace-nowrap">
+                    {p.statement}
+                  </p>
+                </a>
+              {/each}
+            {/if}
           {/each}
         {:else}
           {#each problems as p (p.id)}
