@@ -172,6 +172,8 @@ export const deleteCollection = command(
       await db
         .delete(schema.problems)
         .where(eq(schema.problems.sheetId, sheet.id));
+
+      await db.delete(schema.uploads).where(eq(schema.uploads.sheetId, sheet.id));
     }
 
     // Delete all sheets in the collection

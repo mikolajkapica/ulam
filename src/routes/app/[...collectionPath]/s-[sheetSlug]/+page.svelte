@@ -25,8 +25,17 @@
   const sheetSlug = $derived(page.params.sheetSlug!);
   const problemId = $derived(page.params.problemId);
 
-  const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
-  const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
+  const pageData = $derived(
+    await (async () => {
+      const sheet = await getSheetByPath({ collectionPath, sheetSlug });
+      const uploads = await getSheetUploads({ sheetId: sheet.id });
+      return { sheet, uploads };
+    })(),
+  );
+  const sheet = $derived(pageData?.sheet ?? null);
+  const uploads = $derived(
+    Array.isArray(pageData?.uploads) ? pageData.uploads : [],
+  );
   const rawBaseUrl = $derived(
     collectionPath
       ? `/${collectionPath}/s-${sheetSlug}/raw`
@@ -36,7 +45,7 @@
     `${rawBaseUrl}/${encodeURIComponent(fileName ?? `upload-${uploadId}`)}?id=${uploadId}`;
   const showUploads = $derived(!problemId);
 
-  let fileInput: HTMLInputElement | undefined;
+  let fileInput = $state<HTMLInputElement | undefined>(undefined);
   let isAddingFiles = $state(false);
 
   let isEditingName = $state(false);
@@ -45,8 +54,11 @@
   let nameInputRef: HTMLInputElement | null = $state(null);
 
   usePollingRefresh({
-    shouldPoll: () => sheet.state === "processing",
+    shouldPoll: () => sheet?.state === "processing",
     refresh: () => {
+      if (!sheet) {
+        return;
+      }
       getSheetByPath({
         collectionPath,
         sheetSlug,
@@ -56,7 +68,7 @@
   });
 
   async function handleAddFiles(files: FileList | null) {
-    if (!files || files.length === 0 || isAddingFiles) {
+    if (!sheet || !files || files.length === 0 || isAddingFiles) {
       return;
     }
 
@@ -98,6 +110,9 @@
   }
 
   function startEditingName() {
+    if (!sheet) {
+      return;
+    }
     editingName = sheet.name;
     isEditingName = true;
     setTimeout(() => nameInputRef?.focus(), 0);
@@ -110,7 +125,7 @@
     }
 
     const newName = editingName.trim();
-    if (!newName || newName === sheet.name) {
+    if (!sheet || !newName || newName === sheet.name) {
       isEditingName = false;
       return;
     }
@@ -136,7 +151,8 @@
   }
 </script>
 
-<div class="w-full max-w-4xl mx-auto py-10 space-y-8">
+{#if sheet}
+  <div class="w-full max-w-4xl mx-auto py-10 space-y-8">
   <header class="flex flex-col md:flex-row md:items-end justify-between gap-6">
     <div class="space-y-1.5 w-full md:w-auto">
       <div class="flex items-center gap-3">
@@ -332,4 +348,5 @@
       </div>
     </section>
   {/if}
-</div>
+  </div>
+{/if}

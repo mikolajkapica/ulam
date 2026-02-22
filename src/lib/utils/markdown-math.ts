@@ -1,6 +1,9 @@
 import katex from "katex";
 import { marked } from "marked";
 
+const MARKDOWN_CACHE_MAX_SIZE = 200;
+const markdownRenderCache = new Map<string, string>();
+
 function normalizeDisplayMath(markdown: string): string {
   // marked-katex-extension requires $$ delimiters to be on separate lines.
   return markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, rawContent: string) => {
@@ -55,6 +58,22 @@ function renderDisplayMath(markdown: string): string {
 }
 
 export function renderMarkdownWithKatex(markdown: string): string {
+  const cached = markdownRenderCache.get(markdown);
+  if (cached !== undefined) {
+    return cached;
+  }
+
   const withDisplayMath = renderDisplayMath(normalizeDisplayMath(markdown));
-  return marked.parse(withDisplayMath) as string;
+  const parsed = marked.parse(withDisplayMath) as string;
+  markdownRenderCache.set(markdown, parsed);
+
+  // Trim oldest cache entry to keep memory bounded.
+  if (markdownRenderCache.size > MARKDOWN_CACHE_MAX_SIZE) {
+    const oldestKey = markdownRenderCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      markdownRenderCache.delete(oldestKey);
+    }
+  }
+
+  return parsed;
 }

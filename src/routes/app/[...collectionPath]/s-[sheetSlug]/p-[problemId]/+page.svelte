@@ -59,6 +59,18 @@
     verdict: string;
     details: string;
   } | null>(null);
+  const renderedStatementHtml = $derived(
+    renderMarkdownWithKatex(problem.statement),
+  );
+  const renderedHintSteps = $derived(
+    (problem.hintSteps ?? []).map((step) => ({
+      key: step,
+      html: renderMarkdownWithKatex(step),
+    })),
+  );
+  const renderedSolutionHtml = $derived(
+    renderMarkdownWithKatex(problem.agentSolution ?? ""),
+  );
 
   // Resizable container logic
   let containerHeight = $state(500);
@@ -129,7 +141,7 @@
       <div
         class="prose prose-base max-w-none dark:prose-invert [&>p]:my-5 text-foreground"
       >
-        {@html renderMarkdownWithKatex(problem.statement)}
+        {@html renderedStatementHtml}
       </div>
     </div>
 
@@ -261,13 +273,13 @@
       {/if}
 
       <Accordion.Root type="multiple">
-        {#each problem.hintSteps ?? [] as step, index (step)}
+        {#each renderedHintSteps as step, index (step.key)}
           <Accordion.Item value={`step-${index}`}>
             <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
             <Accordion.Content
               class="prose prose-sm max-w-none dark:prose-invert "
             >
-              {@html renderMarkdownWithKatex(step)}
+              {@html step.html}
             </Accordion.Content>
           </Accordion.Item>
         {/each}
@@ -276,7 +288,7 @@
           <Accordion.Content
             class="prose prose-sm max-w-none dark:prose-invert leading-8"
           >
-            {@html renderMarkdownWithKatex(problem.agentSolution ?? "")}
+            {@html renderedSolutionHtml}
           </Accordion.Content>
         </Accordion.Item>
       </Accordion.Root>

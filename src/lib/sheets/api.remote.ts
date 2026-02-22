@@ -152,9 +152,10 @@ export const deleteSheet = command(
   async ({ id }) => {
     const db = getDb();
 
-    // Delete all dependent rows first
-    await db.delete(schema.uploads).where(eq(schema.uploads.sheetId, id));
+    // Delete dependents in FK-safe order:
+    // problems.sourceUploadId -> uploads.id, so problems must go first.
     await db.delete(schema.problems).where(eq(schema.problems.sheetId, id));
+    await db.delete(schema.uploads).where(eq(schema.uploads.sheetId, id));
 
     // Then delete the sheet
     await db.delete(schema.sheets).where(eq(schema.sheets.id, id));

@@ -15,9 +15,18 @@
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived(page.params.sheetSlug!);
-  const sheetQuery = $derived(getSheetByPath({ collectionPath, sheetSlug }));
-  const sheet = $derived(sheetQuery.current);
-  const sheetId = $derived(sheet?.id ?? null);
+  const sheetData = $derived(
+    await (async () => {
+      const sheet = await getSheetByPath({ collectionPath, sheetSlug });
+      const [problems, uploads] = await Promise.all([
+        getProblemsForSheet(sheet.id),
+        getSheetUploads({ sheetId: sheet.id }),
+      ]);
+      return { sheet, problems, uploads };
+    })(),
+  );
+  const sheet = $derived(sheetData?.sheet ?? null);
+  const sheetId = $derived(sheet?.id ?? "");
   const sheetName = $derived(sheet?.name ?? "Sheet");
   const sheetState = $derived(sheet?.state ?? "processing");
   const sheetHref = $derived(
@@ -25,23 +34,12 @@
       ? `/app/${collectionPath}/s-${sheetSlug}`
       : `/app/s-${sheetSlug}`,
   );
-
-  const problemsQuery = $derived.by(() => {
-    if (!sheetId) {
-      return null;
-    }
-
-    return getProblemsForSheet(sheetId);
-  });
-  const uploadsQuery = $derived.by(() => {
-    if (!sheetId) {
-      return null;
-    }
-
-    return getSheetUploads({ sheetId });
-  });
-  const problems = $derived(problemsQuery?.current ?? []);
-  const uploads = $derived(uploadsQuery?.current ?? []);
+  const problems = $derived(
+    Array.isArray(sheetData?.problems) ? sheetData.problems : [],
+  );
+  const uploads = $derived(
+    Array.isArray(sheetData?.uploads) ? sheetData.uploads : [],
+  );
 
   type Problem = (typeof problems)[number];
   type Upload = (typeof uploads)[number];
@@ -120,14 +118,26 @@
     listGroups.length > 1 ||
       (sheetState === "processing" && listGroups.length > 0),
   );
+  const showProcessingSkeletons = $derived(
+    sheetState === "processing" && problems.length === 0,
+  );
 
   // Poll problems list while any problem is in a processing state
   usePollingRefresh({
     shouldPoll: () =>
       sheetState === "processing" ||
       problems.some((p) => p.state === "pending" || p.state === "solving"),
-    refresh: () =>
-      problemsQuery ? problemsQuery.refresh() : Promise.resolve(),
+    refresh: () => {
+      if (!sheetId) {
+        return;
+      }
+      getSheetByPath({
+        collectionPath,
+        sheetSlug,
+      }).refresh();
+      getProblemsForSheet(sheetId).refresh();
+      getSheetUploads({ sheetId }).refresh();
+    },
   });
 
   const problemId = $derived(page.params.problemId);
@@ -163,11 +173,6 @@
 
 {#snippet list()}
   <div class="flex flex-col h-full">
-    <div
-      class="shrink-0 px-4 py-2 border-b bg-background/95 text-xs font-semibold tracking-wide text-muted-foreground"
-    >
-      Problems list
-    </div>
     <ScrollArea class="flex-1">
       <div class="divide-y border-b">
         {#if showFileGroups}
@@ -190,14 +195,25 @@
               </span>
             </button>
             {#if !isGroupCollapsed(group.key)}
-              {#each group.items as p (p.id)}
-                <ProblemListItem
-                  href={`${sheetHref}/p-${p.id}`}
-                  onClick={collapseMobileDrawer}
-                  statement={p.statement}
-                  active={problemId === p.id}
-                />
-              {/each}
+              {#if group.items.length > 0}
+                {#each group.items as p (p.id)}
+                  <ProblemListItem
+                    href={`${sheetHref}/p-${p.id}`}
+                    onClick={collapseMobileDrawer}
+                    statement={p.statement}
+                    active={problemId === p.id}
+                  />
+                {/each}
+              {:else if sheetState === "processing"}
+                {#each Array(3) as _, i (i)}
+                  <div class="px-4 py-3">
+                    <div
+                      class="h-4 w-full rounded bg-muted animate-pulse"
+                      style="animation-delay: {i * 120}ms"
+                    ></div>
+                  </div>
+                {/each}
+              {/if}
             {/if}
           {/each}
         {:else}
@@ -210,8 +226,8 @@
             />
           {/each}
         {/if}
-        {#if sheetState === "processing"}
-          {#each Array(problems.length > 0 ? 3 : 10) as _, i (i)}
+        {#if showProcessingSkeletons}
+          {#each Array(10) as _, i (i)}
             <div class="p-4">
               <div
                 class="h-4 w-full rounded bg-muted animate-pulse"
@@ -225,7 +241,8 @@
   </div>
 {/snippet}
 
-<div class="h-screen overflow-hidden flex flex-col">
+{#if sheet}
+  <div class="h-screen overflow-hidden flex flex-col">
   <header
     class="flex items-center justify-between p-2 border-b bg-background md:hidden"
   >
@@ -306,4 +323,5 @@
       </Resizable.Pane>
     </Resizable.PaneGroup>
   </div>
-</div>
+  </div>
+{/if}
