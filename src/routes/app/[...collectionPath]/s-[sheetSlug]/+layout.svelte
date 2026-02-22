@@ -70,12 +70,6 @@
     return Array.from(groups.values());
   });
 
-  // Eagerly consume async-derived values so they don't trigger await_waterfall warnings.
-  $effect(() => {
-    problems;
-    uploads;
-  });
-  
   const listGroups = $derived.by(() => {
     if (groupedProblems.length > 0) {
       return groupedProblems.map((group) => ({
@@ -97,7 +91,7 @@
       pendingCount: group.pendingCount,
     }));
   });
-  
+
   const showFileGroups = $derived(
     listGroups.length > 1 ||
       (sheet.state === "processing" && listGroups.length > 0),
