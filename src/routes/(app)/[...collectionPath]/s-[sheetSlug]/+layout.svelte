@@ -95,7 +95,7 @@
                   href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
                   onclick={() => (isDrawerOpen = false)}
                   class={cn(
-                    "block w-full text-left py-3 pl-8 pr-2 hover:bg-accent/50",
+                    "block w-full text-left p-4 pr-0 hover:bg-accent/50",
                     problemId === p.id && "bg-accent",
                   )}
                 >
