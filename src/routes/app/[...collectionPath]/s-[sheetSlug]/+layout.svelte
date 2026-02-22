@@ -1,7 +1,13 @@
 <script lang="ts">
   import * as Drawer from "$lib/components/ui/drawer";
   import { Button } from "$lib/components/ui/button";
-  import { ChevronLeft, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import {
+    ChevronLeft,
+    ChevronDown,
+    ChevronRight,
+    ListTree,
+    FileText,
+  } from "@lucide/svelte";
   import { getSheetByPath } from "@/collections/api.remote";
   import { getSheetUploads } from "@/sheets/api.remote";
   import { getProblemsForSheet } from "@/problems/api.remote";
@@ -33,6 +39,9 @@
     collectionPath
       ? `/app/${collectionPath}/s-${sheetSlug}`
       : `/app/s-${sheetSlug}`,
+  );
+  const collectionHref = $derived(
+    collectionPath ? `/app/${collectionPath}` : "/app",
   );
   const problems = $derived(
     Array.isArray(sheetData?.problems) ? sheetData.problems : [],
@@ -141,7 +150,7 @@
   });
 
   const problemId = $derived(page.params.problemId);
-  let activeSnapPoint = $state<number | string | null>(0.3);
+  let isDrawerOpen = $state(false);
   let collapsedGroups = $state<Record<string, boolean>>({});
 
   function isGroupCollapsed(groupKey: string): boolean {
@@ -153,6 +162,10 @@
       ...collapsedGroups,
       [groupKey]: !isGroupCollapsed(groupKey),
     };
+  }
+
+  function closeDrawer() {
+    isDrawerOpen = false;
   }
 </script>
 
@@ -186,6 +199,7 @@
                     href={`${sheetHref}/p-${p.id}`}
                     statement={p.statement}
                     active={problemId === p.id}
+                    onClick={closeDrawer}
                   />
                 {/each}
               {:else if sheetState === "processing"}
@@ -206,6 +220,7 @@
               href={`${sheetHref}/p-${p.id}`}
               statement={p.statement}
               active={problemId === p.id}
+              onClick={closeDrawer}
             />
           {/each}
         {/if}
@@ -227,19 +242,47 @@
 {#if sheet}
   <div class="h-screen overflow-hidden flex flex-col">
     <div class="md:hidden">
-      <Drawer.Root
-        snapPoints={[0.3, 1.2]}
-        modal={false}
-        open={true}
-        defaultOpen
-        bind:activeSnapPoint
-      >
+      <Drawer.Root modal={false} bind:open={isDrawerOpen}>
         <Drawer.Content class="h-dvh" showOverlay={false}>
           <div class="h-full overflow-hidden">
             {@render list()}
           </div>
         </Drawer.Content>
       </Drawer.Root>
+    </div>
+    <div class="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+      <nav
+        aria-label="Mobile sheet navigation"
+        class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
+      >
+        <Button
+          href={collectionHref}
+          variant="ghost"
+          size="icon"
+          class="size-10 rounded-full"
+          aria-label="Back to collection"
+        >
+          <ChevronLeft class="h-4 w-4" />
+        </Button>
+        <Button
+          variant={isDrawerOpen ? "secondary" : "default"}
+          size="icon"
+          class="size-11 rounded-full shadow-none ring-1 ring-border/40"
+          onclick={() => (isDrawerOpen = !isDrawerOpen)}
+          aria-label={isDrawerOpen ? "Hide problems list" : "Show problems list"}
+        >
+          <ListTree class="h-4 w-4" />
+        </Button>
+        <Button
+          href={sheetHref}
+          variant="ghost"
+          size="icon"
+          class="size-10 rounded-full"
+          aria-label="Go to sheet"
+        >
+          <FileText class="h-4 w-4" />
+        </Button>
+      </nav>
     </div>
     <div class="flex-1 overflow-hidden">
       <Resizable.PaneGroup direction="horizontal" class="h-full">
@@ -253,7 +296,7 @@
             class="h-full border-r bg-background flex-col overflow-hidden md:flex"
           >
             <header class="flex items-center p-2 border-b shrink-0">
-              <a href={`/app/${collectionPath}`}>
+              <a href={collectionHref}>
                 <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                   <ChevronLeft class="h-4 w-4" />
                 </Button>
@@ -272,7 +315,9 @@
         </Resizable.Pane>
         <Resizable.Handle class="hidden md:flex hover:bg-border/80 w-0" />
         <Resizable.Pane defaultSize={76} minSize={40}>
-          <main class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8">
+          <main
+            class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8"
+          >
             {#key problemId}
               {@render children()}
             {/key}
