@@ -35,7 +35,7 @@ export const createAuth = () => {
   const origin =
     runtimeEnv.BETTER_AUTH_URL ??
     process.env.BETTER_AUTH_URL ??
-    "http://localhost:5173";
+    event.url.origin;
 
   return betterAuth({
     appName: "Ulam",
