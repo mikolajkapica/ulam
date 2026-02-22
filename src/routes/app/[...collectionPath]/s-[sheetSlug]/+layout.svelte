@@ -151,6 +151,7 @@
 
   const problemId = $derived(page.params.problemId);
   let isDrawerOpen = $state(false);
+  let activeSnapPoint = $state<number | string | null>(1);
   let collapsedGroups = $state<Record<string, boolean>>({});
 
   function isGroupCollapsed(groupKey: string): boolean {
@@ -242,7 +243,11 @@
 {#if sheet}
   <div class="h-screen overflow-hidden flex flex-col">
     <div class="md:hidden">
-      <Drawer.Root modal={false} bind:open={isDrawerOpen}>
+      <Drawer.Root
+        snapPoints={[1, 1.2]}
+        bind:open={isDrawerOpen}
+        bind:activeSnapPoint
+      >
         <Drawer.Content class="h-dvh" showOverlay={false}>
           <div class="h-full overflow-hidden">
             {@render list()}
@@ -250,7 +255,9 @@
         </Drawer.Content>
       </Drawer.Root>
     </div>
-    <div class="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+    <div
+      class="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
+    >
       <nav
         aria-label="Mobile sheet navigation"
         class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
@@ -269,7 +276,9 @@
           size="icon"
           class="size-11 rounded-full shadow-none ring-1 ring-border/40"
           onclick={() => (isDrawerOpen = !isDrawerOpen)}
-          aria-label={isDrawerOpen ? "Hide problems list" : "Show problems list"}
+          aria-label={isDrawerOpen
+            ? "Hide problems list"
+            : "Show problems list"}
         >
           <ListTree class="h-4 w-4" />
         </Button>
@@ -315,9 +324,7 @@
         </Resizable.Pane>
         <Resizable.Handle class="hidden md:flex hover:bg-border/80 w-0" />
         <Resizable.Pane defaultSize={76} minSize={40}>
-          <main
-            class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8"
-          >
+          <main class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8">
             {#key problemId}
               {@render children()}
             {/key}
