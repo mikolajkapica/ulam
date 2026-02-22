@@ -9,6 +9,7 @@
     TabsList,
     TabsTrigger,
   } from "$lib/components/ui/tabs";
+  import * as Select from "$lib/components/ui/select";
   import * as Accordion from "$lib/components/ui/accordion";
   import { cn } from "$lib/utils";
   import { page } from "$app/state";
@@ -43,7 +44,8 @@
   let isRetrying = $state(false);
   let isChecking = $state(false);
   let userSolution = $derived(problem.userSolution || "");
-  let inputTab = $state("text");
+  let inputTab = $state("handwriting");
+  let inputLanguage = $state("text");
   let feedback = $state<{
     isCorrect: boolean;
     verdict: string;
@@ -124,21 +126,49 @@
       style="height: {containerHeight}px"
     >
       <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
-        <div class="w-full bg-muted shrink-0">
+        <div class="w-full bg-muted shrink-0 flex items-center justify-between">
           <TabsList>
-            <TabsTrigger value="text">Type</TabsTrigger>
             <TabsTrigger value="handwriting">Draw</TabsTrigger>
+            <TabsTrigger value="text">Type</TabsTrigger>
           </TabsList>
         </div>
 
         <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
           <TextareaWithLineNumbers
             value={userSolution}
+            language={inputLanguage}
             oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
               handleInput(e.currentTarget.value)}
             placeholder="Your solution..."
             class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
           />
+          <div class="absolute bottom-2 right-2 z-10">
+            <Select.Root
+              type="single"
+              value={inputLanguage}
+              onValueChange={(v: string | undefined) =>
+                (inputLanguage = v ?? "text")}
+            >
+              <Select.Trigger class="text-[12px] h-7! px-2 bg-background/80">
+                {inputLanguage === "text"
+                  ? "Txt"
+                  : inputLanguage === "tex"
+                    ? "TeX"
+                    : "Typst"}
+              </Select.Trigger>
+              <Select.Content side="top">
+                <Select.Item value="text" class="text-[12px] h-7!"
+                  >Txt</Select.Item
+                >
+                <Select.Item value="tex" class="text-[12px] h-7!"
+                  >TeX</Select.Item
+                >
+                <Select.Item value="typst" class="text-[12px] h-7!"
+                  >Typst</Select.Item
+                >
+              </Select.Content>
+            </Select.Root>
+          </div>
         </TabsContent>
 
         <TabsContent

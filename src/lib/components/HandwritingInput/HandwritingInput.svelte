@@ -276,7 +276,7 @@
     <!-- Right Controls: Zoom | History | Actions -->
     <div class="flex items-center gap-1">
       <!-- Zoom -->
-      <div class="flex items-center">
+      <div class="flex items-center gap-1">
         <Button
           variant="ghost"
           size="sm"
@@ -286,6 +286,11 @@
         >
           <ZoomOut class="h-4 w-4" />
         </Button>
+        <div
+          class="min-w-[2.25rem] text-center text-[0.65rem] tabular-nums text-muted-foreground select-none"
+        >
+          {Math.round(scale * 100)}%
+        </div>
         <Button
           variant="ghost"
           size="sm"
