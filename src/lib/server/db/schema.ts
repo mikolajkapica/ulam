@@ -33,6 +33,7 @@ export const problems = sqliteTable("problems", {
   state: text("state").notNull(),
   errorMessage: text("errorMessage"),
   userSolution: text("userSolution"),
+  userDrawing: text("userDrawing", { mode: "json" }),
   agentSolution: text("agentSolution"),
   hintSteps: text("hintSteps", { mode: "json" }).$type<string[]>(),
   createdAt: integer("createdAt").notNull(),

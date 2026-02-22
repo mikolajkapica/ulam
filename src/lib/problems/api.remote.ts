@@ -13,6 +13,21 @@ import {
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
 
+const strokePointSchema = v.object({
+  x: v.number(),
+  y: v.number(),
+  pressure: v.number(),
+});
+
+const strokeSchema = v.object({
+  id: v.string(),
+  points: v.array(strokePointSchema),
+  color: v.string(),
+  size: v.number(),
+  pathData: v.optional(v.string()),
+  maxY: v.optional(v.number()),
+});
+
 export const createProblems = command(
   v.array(
     v.object({
@@ -33,6 +48,7 @@ export const createProblems = command(
         state: p.state,
         errorMessage: null,
         userSolution: null,
+        userDrawing: null,
         agentSolution: null,
         hintSteps: null,
         createdAt: Date.now(),
@@ -68,6 +84,7 @@ export const getProblemByPath = query(
         state: schema.problems.state,
         errorMessage: schema.problems.errorMessage,
         userSolution: schema.problems.userSolution,
+        userDrawing: schema.problems.userDrawing,
         agentSolution: schema.problems.agentSolution,
         hintSteps: schema.problems.hintSteps,
         createdAt: schema.problems.createdAt,
@@ -105,6 +122,20 @@ export const updateProblemUserSolution = command(
     await db
       .update(schema.problems)
       .set({ userSolution })
+      .where(eq(schema.problems.id, id));
+  },
+);
+
+export const updateProblemUserDrawing = command(
+  v.object({
+    id: v.string(),
+    userDrawing: v.array(strokeSchema),
+  }),
+  async ({ id, userDrawing }) => {
+    const db = getDb();
+    await db
+      .update(schema.problems)
+      .set({ userDrawing })
       .where(eq(schema.problems.id, id));
   },
 );

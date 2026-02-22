@@ -17,6 +17,7 @@
     checkAnswer,
     getProblemByPath,
     retryProblemSolving,
+    updateProblemUserDrawing,
     updateProblemUserSolution,
   } from "@/problems/api.remote";
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
@@ -84,6 +85,7 @@
   const textDraftStorageKey = $derived(`problem-draft:text:${problem.id}`);
   const drawDraftStorageKey = $derived(`problem-draft:draw:${problem.id}`);
   let hydratedProblemId = $state<string | null>(null);
+  let lastDrawingFingerprint = $state("");
 
   // Resizable container logic
   let containerHeight = $state(500);
@@ -109,13 +111,31 @@
     }
   }
 
-  function parseStoredStrokes(raw: string | null): Stroke[] {
-    if (!raw) {
+  function toPersistedStrokes(strokes: Stroke[]) {
+    return strokes.map((stroke) => ({
+      id: stroke.id,
+      points: stroke.points.map((point) => ({
+        x: point.x,
+        y: point.y,
+        pressure: point.pressure,
+      })),
+      color: stroke.color,
+      size: stroke.size,
+    }));
+  }
+
+  function drawingFingerprint(strokes: Stroke[]) {
+    return JSON.stringify(toPersistedStrokes(strokes));
+  }
+
+  function parseStoredStrokes(raw: unknown): Stroke[] {
+    if (raw === null || raw === undefined) {
       return [];
     }
 
     try {
-      const parsed: unknown = JSON.parse(raw);
+      const parsed: unknown =
+        typeof raw === "string" ? JSON.parse(raw) : raw;
       if (!Array.isArray(parsed)) {
         return [];
       }
@@ -127,15 +147,36 @@
           }
 
           const candidate = stroke as Partial<Stroke>;
-          return (
+          return Array.isArray(candidate.points) &&
             typeof candidate.id === "string" &&
-            Array.isArray(candidate.points) &&
             typeof candidate.color === "string" &&
-            typeof candidate.size === "number"
-          );
+            typeof candidate.size === "number" &&
+            candidate.points.every((point) => {
+              if (!point || typeof point !== "object") {
+                return false;
+              }
+
+              const candidatePoint = point as {
+                x?: unknown;
+                y?: unknown;
+                pressure?: unknown;
+              };
+              return (
+                typeof candidatePoint.x === "number" &&
+                typeof candidatePoint.y === "number" &&
+                typeof candidatePoint.pressure === "number"
+              );
+            });
         })
         .map((stroke) => ({
-          ...stroke,
+          id: stroke.id,
+          points: stroke.points.map((point) => ({
+            x: point.x,
+            y: point.y,
+            pressure: point.pressure,
+          })),
+          color: stroke.color,
+          size: stroke.size,
           pathData: undefined,
         }));
     } catch {
@@ -187,8 +228,12 @@
     const storedText = window.localStorage.getItem(textDraftStorageKey);
     userSolution = storedText ?? (problem.userSolution || "");
 
-    const storedDrawing = window.localStorage.getItem(drawDraftStorageKey);
-    drawingStrokes = parseStoredStrokes(storedDrawing);
+    const persistedDrawing = parseStoredStrokes(problem.userDrawing);
+    const storedDrawingRaw = window.localStorage.getItem(drawDraftStorageKey);
+    const hasLocalDrawingDraft = storedDrawingRaw !== null;
+    const localDrawing = parseStoredStrokes(storedDrawingRaw);
+    drawingStrokes = hasLocalDrawingDraft ? localDrawing : persistedDrawing;
+    lastDrawingFingerprint = drawingFingerprint(drawingStrokes);
     feedback = null;
   });
 
@@ -207,7 +252,7 @@
 
     window.localStorage.setItem(
       drawDraftStorageKey,
-      JSON.stringify(drawingStrokes),
+      drawingFingerprint(drawingStrokes),
     );
   });
 
@@ -230,6 +275,45 @@
 
     return () => clearTimeout(saveTimeout);
   });
+
+  $effect(() => {
+    if (hydratedProblemId !== problem.id) {
+      return;
+    }
+
+    const persistedDrawing = parseStoredStrokes(problem.userDrawing);
+    if (drawingFingerprint(drawingStrokes) === drawingFingerprint(persistedDrawing)) {
+      return;
+    }
+
+    const saveTimeout = setTimeout(() => {
+      void updateProblemUserDrawing({
+        id: problem.id,
+        userDrawing: toPersistedStrokes(drawingStrokes),
+      });
+    }, 350);
+
+    return () => clearTimeout(saveTimeout);
+  });
+
+  $effect(() => {
+    if (hydratedProblemId !== problem.id) {
+      return;
+    }
+
+    const currentFingerprint = drawingFingerprint(drawingStrokes);
+    if (currentFingerprint === lastDrawingFingerprint) {
+      return;
+    }
+
+    lastDrawingFingerprint = currentFingerprint;
+    feedback = null;
+  });
+
+  function handleTextInput(val: string) {
+    userSolution = val;
+    feedback = null;
+  }
 
   async function handleCheckAnswer() {
     const submission = getSubmissionForFeedback();
@@ -291,6 +375,8 @@
           <TextareaWithLineNumbers
             bind:value={userSolution}
             language={inputLanguage}
+            oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
+              handleTextInput(e.currentTarget.value)}
             placeholder="Your solution..."
             class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
           />
