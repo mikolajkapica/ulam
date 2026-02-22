@@ -15,18 +15,33 @@
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived(page.params.sheetSlug!);
-  const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
+  const sheetQuery = $derived(getSheetByPath({ collectionPath, sheetSlug }));
+  const sheet = $derived(sheetQuery.current);
+  const sheetId = $derived(sheet?.id ?? null);
+  const sheetName = $derived(sheet?.name ?? "Sheet");
+  const sheetState = $derived(sheet?.state ?? "processing");
   const sheetHref = $derived(
     collectionPath
       ? `/app/${collectionPath}/s-${sheetSlug}`
       : `/app/s-${sheetSlug}`,
   );
 
-  const problemsRequest = $derived(getProblemsForSheet(sheet.id));
-  const uploadsRequest = $derived(getSheetUploads({ sheetId: sheet.id }));
+  const problemsQuery = $derived.by(() => {
+    if (!sheetId) {
+      return null;
+    }
 
-  const problems = $derived(await problemsRequest);
-  const uploads = $derived(await uploadsRequest);
+    return getProblemsForSheet(sheetId);
+  });
+  const uploadsQuery = $derived.by(() => {
+    if (!sheetId) {
+      return null;
+    }
+
+    return getSheetUploads({ sheetId });
+  });
+  const problems = $derived(problemsQuery?.current ?? []);
+  const uploads = $derived(uploadsQuery?.current ?? []);
 
   type Problem = (typeof problems)[number];
   type Upload = (typeof uploads)[number];
@@ -79,27 +94,23 @@
     return Array.from(groups.values());
   }
 
-  let listGroups = $state<ListGroup[]>([]);
-  $effect(() => {
+  const listGroups = $derived.by(() => {
     const problemGroups = groupProblemsBySource(problems);
-    const uploadGroups = groupUploadsByFile(uploads);
-
     if (problemGroups.length > 0) {
-      listGroups = problemGroups.map((group) => ({
+      return problemGroups.map((group) => ({
         key: group.key,
         label: group.label,
         items: group.items,
         pendingCount: 0,
       }));
-      return;
     }
 
-    if (sheet.state !== "processing") {
-      listGroups = [];
-      return;
+    if (sheetState !== "processing") {
+      return [];
     }
 
-    listGroups = uploadGroups.map((group) => ({
+    const uploadGroups = groupUploadsByFile(uploads);
+    return uploadGroups.map((group) => ({
       key: group.key,
       label: group.label,
       items: [],
@@ -109,15 +120,15 @@
 
   const showFileGroups = $derived(
     listGroups.length > 1 ||
-      (sheet.state === "processing" && listGroups.length > 0),
+      (sheetState === "processing" && listGroups.length > 0),
   );
 
   // Poll problems list while any problem is in a processing state
   usePollingRefresh({
     shouldPoll: () =>
-      sheet.state === "processing" ||
+      sheetState === "processing" ||
       problems.some((p) => p.state === "pending" || p.state === "solving"),
-    refresh: () => getProblemsForSheet(sheet.id).refresh(),
+    refresh: () => (problemsQuery ? problemsQuery.refresh() : Promise.resolve()),
   });
 
   const problemId = $derived(page.params.problemId);
@@ -192,7 +203,7 @@
             </a>
           {/each}
         {/if}
-        {#if sheet.state === "processing"}
+        {#if sheetState === "processing"}
           {#each Array(problems.length > 0 ? 3 : 10) as _, i (i)}
             <div class="p-4">
               <div
@@ -225,7 +236,7 @@
       href={sheetHref}
       class="mx-2 flex-1 font-semibold text-sm truncate text-center hover:underline"
     >
-      {sheet.name}
+      {sheetName}
     </a>
     <Drawer.Root bind:open={isDrawerOpen}>
       <Button
@@ -264,7 +275,7 @@
               href={sheetHref}
               class="ml-2 font-semibold text-sm truncate hover:underline"
             >
-              {sheet.name}
+              {sheetName}
             </a>
           </header>
           <div class="flex-1 overflow-hidden">
