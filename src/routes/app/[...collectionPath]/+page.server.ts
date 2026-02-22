@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { getDb, schema } from "$lib/server/db";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { directDescendantsWhere } from "$lib/server/db/predicates";
 
 export const load = async ({ params }) => {
   const collectionPath = params.collectionPath;
@@ -21,10 +22,6 @@ export const load = async ({ params }) => {
     throw error(404, "Not found");
   }
 
-  const parentSlashes = (collectionPath.match(/\//g) || []).length;
-  const likePattern = collectionPath === "" ? "%" : `${collectionPath}/%`;
-  const targetSlashCount = collectionPath === "" ? 0 : parentSlashes + 1;
-
   const [sheets, childCollections] = await Promise.all([
     db
       .select()
@@ -33,12 +30,8 @@ export const load = async ({ params }) => {
     db
       .select()
       .from(schema.collections)
-      .where(
-        sql`${schema.collections.path} LIKE ${likePattern}
-        AND (length(${schema.collections.path}) - length(replace(${schema.collections.path}, '/', ''))) = ${targetSlashCount}
-        AND ${schema.collections.path} != ${collectionPath}`,
-      )
-      .orderBy(sql`${schema.collections.path}`),
+      .where(directDescendantsWhere(collectionPath))
+      .orderBy(schema.collections.path),
   ]);
 
   return {

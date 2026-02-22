@@ -1,7 +1,7 @@
 import { toast } from "svelte-sonner";
 import { createSheet, updateSheetState } from "./api.remote";
 import { extractProblems } from "@/problems/api.remote";
-import { fileToBase64 } from "@/utils";
+import { fileToBase64, getErrorMessage } from "@/utils";
 
 export async function handleUpload({
   files,
@@ -48,8 +48,7 @@ export async function handleUpload({
     }
   } catch (error) {
     console.error("Error extracting problems:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
+    const errorMessage = getErrorMessage(error);
     await updateSheetState({
       id: sheetId,
       state: "failed",

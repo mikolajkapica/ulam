@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
+import { directDescendantsWhere } from "$lib/server/db/predicates";
 
 import { and, eq, sql, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
@@ -69,17 +70,10 @@ export const getDirectDescendantsOfCollection = query(
   }),
   ({ collectionPath }) => {
     const db = getDb();
-    const parentSlashes = (collectionPath.match(/\//g) || []).length;
-    const likePattern = collectionPath === "" ? "%" : `${collectionPath}/%`;
-    const targetSlashCount = collectionPath === "" ? 0 : parentSlashes + 1;
     return db
       .select()
       .from(schema.collections)
-      .where(
-        sql`${schema.collections.path} LIKE ${likePattern}
-        AND (length(${schema.collections.path}) - length(replace(${schema.collections.path}, '/', ''))) = ${targetSlashCount}
-        AND ${schema.collections.path} != ${collectionPath}`,
-      )
+      .where(directDescendantsWhere(collectionPath))
       .orderBy(sql`${schema.collections.path}`);
   },
 );

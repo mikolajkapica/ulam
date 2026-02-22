@@ -6,7 +6,7 @@
     updateCollection,
     deleteCollection,
   } from "./api.remote";
-  import { toast } from "svelte-sonner";
+  import { runRemoteAction } from "$lib/utils";
   import RenameCollectionDialog from "./dialogs/RenameCollectionDialog.svelte";
   import DeleteCollectionDialog from "./dialogs/DeleteCollectionDialog.svelte";
   import ChangeCollectionColorDialog from "./dialogs/ChangeCollectionColorDialog.svelte";
@@ -41,40 +41,40 @@
 
   async function handleRename(newName: string) {
     if (!activeCollection) return;
-    try {
-      await updateCollection({
-        id: activeCollection.id,
-        newName,
-      }).updates(getDirectDescendantsOfCollection({ collectionPath }));
-    } catch (error) {
-      console.error("Error renaming collection:", error);
-      toast("Error renaming collection");
-    }
+    const collection = activeCollection;
+    await runRemoteAction({
+      errorMessage: "Error renaming collection",
+      action: () =>
+        updateCollection({
+          id: collection.id,
+          newName,
+        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+    });
   }
 
   async function handleDelete() {
     if (!activeCollection) return;
-    try {
-      await deleteCollection({
-        id: activeCollection.id,
-      }).updates(getDirectDescendantsOfCollection({ collectionPath }));
-    } catch (error) {
-      console.error("Error deleting collection:", error);
-      toast("Error deleting collection");
-    }
+    const collection = activeCollection;
+    await runRemoteAction({
+      errorMessage: "Error deleting collection",
+      action: () =>
+        deleteCollection({
+          id: collection.id,
+        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+    });
   }
 
   async function handleChangeColor(newColorHue: number) {
     if (!activeCollection) return;
-    try {
-      await updateCollection({
-        id: activeCollection.id,
-        newColorHue,
-      }).updates(getDirectDescendantsOfCollection({ collectionPath }));
-    } catch (error) {
-      console.error("Error changing collection color:", error);
-      toast("Error changing collection color");
-    }
+    const collection = activeCollection;
+    await runRemoteAction({
+      errorMessage: "Error changing collection color",
+      action: () =>
+        updateCollection({
+          id: collection.id,
+          newColorHue,
+        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+    });
   }
 </script>
 

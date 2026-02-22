@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { query, command, getRequestEvent } from "$app/server";
+import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 import { and, eq, asc } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
@@ -9,6 +9,7 @@ import {
   processProblemSolving,
 } from "$lib/server/processing";
 import { base64ToBytes } from "$lib/utils";
+import { getUploadsBucketOrThrow, runInBackground } from "$lib/server/context";
 
 export const createProblems = command(
   v.array(
@@ -123,16 +124,7 @@ export const extractProblems = command(
     processAfterUpload,
     processCurrentUploadOnly,
   }) => {
-    const event = getRequestEvent();
-    const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
-      ?.UPLOADS;
-    const context = event.platform?.context as
-      | { waitUntil?: (promise: Promise<unknown>) => void }
-      | undefined;
-
-    if (!uploads) {
-      throw new Error("R2 bucket not available");
-    }
+    const uploads = getUploadsBucketOrThrow();
 
     const db = getDb();
     const uploadId = crypto.randomUUID();
@@ -165,14 +157,9 @@ export const extractProblems = command(
     const shouldProcessNow = processAfterUpload ?? true;
     if (shouldProcessNow) {
       const targetUploadId = processCurrentUploadOnly ? uploadId : undefined;
-      if (context?.waitUntil) {
-        context.waitUntil(
-          processSheetExtraction(sheetId, uploads, targetUploadId),
-        );
-      } else {
-        // Fallback: process synchronously in dev
-        await processSheetExtraction(sheetId, uploads, targetUploadId);
-      }
+      await runInBackground(
+        processSheetExtraction(sheetId, uploads, targetUploadId),
+      );
     }
 
     return { success: true };
@@ -185,18 +172,7 @@ export const solveProblem = command(
     statement: v.string(),
   }),
   async ({ problemId, statement }) => {
-    const event = getRequestEvent();
-    const context = event.platform?.context as
-      | { waitUntil?: (promise: Promise<unknown>) => void }
-      | undefined;
-
-    // Start async solving
-    if (context?.waitUntil) {
-      context.waitUntil(processProblemSolving(problemId, statement));
-    } else {
-      // Fallback: process synchronously in dev
-      await processProblemSolving(problemId, statement);
-    }
+    await runInBackground(processProblemSolving(problemId, statement));
 
     return { success: true };
   },
@@ -259,10 +235,6 @@ export const retryProblemSolving = command(
   }),
   async ({ problemId, statement }) => {
     const db = getDb();
-    const event = getRequestEvent();
-    const context = event.platform?.context as
-      | { waitUntil?: (promise: Promise<unknown>) => void }
-      | undefined;
 
     // Reset problem state
     await db
@@ -270,12 +242,7 @@ export const retryProblemSolving = command(
       .set({ state: "pending", errorMessage: null })
       .where(eq(schema.problems.id, problemId));
 
-    // Start async solving
-    if (context?.waitUntil) {
-      context.waitUntil(processProblemSolving(problemId, statement));
-    } else {
-      await processProblemSolving(problemId, statement);
-    }
+    await runInBackground(processProblemSolving(problemId, statement));
 
     return { success: true };
   },

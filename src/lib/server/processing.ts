@@ -6,6 +6,7 @@ import { env } from "$env/dynamic/private";
 import { bytesToBase64 } from "$lib/utils";
 
 const MAX_RETRIES = 2;
+const PROBLEM_INSERT_BATCH_SIZE = 10;
 
 const EXTRACT_PROMPT = (name: string) =>
   `Extract all exercises from "${name}". Each numbered exercise (e.g. "Zad. 1", "Zad. 2") is ONE problem — keep all sub-parts (a), (b), (c) etc. together as a single statement. Do NOT split sub-parts into separate problems.
@@ -100,10 +101,9 @@ export async function processSheetExtraction(
 
       // Create problems in pending state (batch to stay under D1's 100 bind parameter limit)
       if (problems.length > 0) {
-        const BATCH_SIZE = 10;
-        for (let i = 0; i < problems.length; i += BATCH_SIZE) {
+        for (let i = 0; i < problems.length; i += PROBLEM_INSERT_BATCH_SIZE) {
           await db.insert(schema.problems).values(
-            problems.slice(i, i + BATCH_SIZE).map((p) => ({
+            problems.slice(i, i + PROBLEM_INSERT_BATCH_SIZE).map((p) => ({
               id: p.id,
               sheetId,
               sourceUploadId: uploadRecord.id,
@@ -165,9 +165,7 @@ async function handleExtractionFailure(
       .where(uploadWhere);
 
     // Wait a bit before retry (exponential backoff: 1s, 2s)
-    await new Promise((resolve) =>
-      setTimeout(resolve, 1000 * (currentRetryCount + 1)),
-    );
+    await delayWithBackoff(currentRetryCount);
 
     // Retry
     await processSheetExtraction(sheetId, uploads, uploadId);
@@ -253,28 +251,19 @@ async function handleSolvingFailure(problemId: string, error: unknown) {
 
   if (currentRetryCount < MAX_RETRIES) {
     // Just retry immediately for solving, the extraction retry will handle backoff
-    await new Promise((resolve) =>
-      setTimeout(resolve, 1000 * (currentRetryCount + 1)),
-    );
-
-    const problemRecord = await db
-      .select({ statement: schema.problems.statement })
-      .from(schema.problems)
-      .where(eq(schema.problems.id, problemId))
-      .get();
-
-    if (problemRecord) {
-      // We need uploads here but don't have it, so just mark as failed
-      // In practice, this should be rare
-      await db
-        .update(schema.problems)
-        .set({ state: "failed", errorMessage })
-        .where(eq(schema.problems.id, problemId));
-    }
+    await delayWithBackoff(currentRetryCount);
+    await db
+      .update(schema.problems)
+      .set({ state: "failed", errorMessage })
+      .where(eq(schema.problems.id, problemId));
   } else {
     await db
       .update(schema.problems)
       .set({ state: "failed", errorMessage })
       .where(eq(schema.problems.id, problemId));
   }
+}
+
+async function delayWithBackoff(retryCount: number) {
+  await new Promise((resolve) => setTimeout(resolve, 1000 * (retryCount + 1)));
 }

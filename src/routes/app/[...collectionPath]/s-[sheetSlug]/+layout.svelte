@@ -9,7 +9,7 @@
   import { page } from "$app/state";
   import { ScrollArea } from "@/components/ui/scroll-area";
   import * as Resizable from "@/components/ui/resizable";
-  import { cn } from "@/utils";
+  import ProblemListItem from "@/components/problem-list/ProblemListItem.svelte";
 
   const { children } = $props();
 
@@ -171,35 +171,23 @@
             </button>
             {#if !isGroupCollapsed(group.key)}
               {#each group.items as p (p.id)}
-                <a
+                <ProblemListItem
                   href={`${sheetHref}/p-${p.id}`}
-                  onclick={() => (isDrawerOpen = false)}
-                  class={cn(
-                    "block w-full text-left p-4 pr-0 hover:bg-accent/50",
-                    problemId === p.id && "bg-accent",
-                  )}
-                >
-                  <p class="text-sm overflow-hidden whitespace-nowrap">
-                    {p.statement}
-                  </p>
-                </a>
+                  onClick={() => (isDrawerOpen = false)}
+                  statement={p.statement}
+                  active={problemId === p.id}
+                />
               {/each}
             {/if}
           {/each}
         {:else}
           {#each problems as p (p.id)}
-            <a
+            <ProblemListItem
               href={`${sheetHref}/p-${p.id}`}
-              onclick={() => (isDrawerOpen = false)}
-              class={cn(
-                "block w-full text-left p-4 pr-0 hover:bg-accent/50",
-                problemId === p.id && "bg-accent",
-              )}
-            >
-              <p class="text-sm overflow-hidden whitespace-nowrap">
-                {p.statement}
-              </p>
-            </a>
+              onClick={() => (isDrawerOpen = false)}
+              statement={p.statement}
+              active={problemId === p.id}
+            />
           {/each}
         {/if}
         {#if sheetState === "processing"}

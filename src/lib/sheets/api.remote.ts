@@ -1,8 +1,10 @@
 import * as v from "valibot";
-import { query, command, getRequestEvent } from "$app/server";
+import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 import { eq, and, isNull, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
+import { matchSheetCollectionId } from "$lib/server/db/predicates";
+import { getUploadsBucketOrThrow, runInBackground } from "$lib/server/context";
 
 import { processSheetExtraction } from "$lib/server/processing";
 
@@ -66,9 +68,7 @@ export const getSheetsByCollectionId = query(
       })
       .from(schema.sheets)
       .where(
-        collectionId === null
-          ? isNull(schema.sheets.collectionId)
-          : eq(schema.sheets.collectionId, collectionId),
+        matchSheetCollectionId(collectionId),
       )
       .groupBy(schema.sheets.id)
       .orderBy(desc(schema.sheets.createdAt));
@@ -179,16 +179,7 @@ export const retryExtraction = command(
   v.object({ sheetId: v.string() }),
   async ({ sheetId }) => {
     const db = getDb();
-    const event = getRequestEvent();
-    const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
-      ?.UPLOADS;
-    const context = event.platform?.context as
-      | { waitUntil?: (promise: Promise<unknown>) => void }
-      | undefined;
-
-    if (!uploads) {
-      throw new Error("R2 bucket not available");
-    }
+    const uploads = getUploadsBucketOrThrow();
 
     // Reset sheet state
     await db
@@ -208,11 +199,7 @@ export const retryExtraction = command(
       .where(eq(schema.uploads.sheetId, sheetId));
 
     // Re-trigger processing from existing R2 data
-    if (context?.waitUntil) {
-      context.waitUntil(processSheetExtraction(sheetId, uploads));
-    } else {
-      await processSheetExtraction(sheetId, uploads);
-    }
+    await runInBackground(processSheetExtraction(sheetId, uploads));
 
     return { success: true };
   },
@@ -227,16 +214,7 @@ export const retrySheetExtraction = command(
   }),
   async ({ sheetId, fileData, mimeType, fileName }) => {
     const db = getDb();
-    const event = getRequestEvent();
-    const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
-      ?.UPLOADS;
-    const context = event.platform?.context as
-      | { waitUntil?: (promise: Promise<unknown>) => void }
-      | undefined;
-
-    if (!uploads) {
-      throw new Error("R2 bucket not available");
-    }
+    const uploads = getUploadsBucketOrThrow();
 
     // Reset sheet state
     await db
@@ -281,11 +259,7 @@ export const retrySheetExtraction = command(
     });
 
     // Start async processing
-    if (context?.waitUntil) {
-      context.waitUntil(processSheetExtraction(sheetId, uploads));
-    } else {
-      await processSheetExtraction(sheetId, uploads);
-    }
+    await runInBackground(processSheetExtraction(sheetId, uploads));
 
     return { success: true };
   },

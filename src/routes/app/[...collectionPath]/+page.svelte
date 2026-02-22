@@ -1,7 +1,7 @@
 <script lang="ts">
-  import SheetsGrid from "$lib/sheets/Grid.svelte";
-  import CollectionsGrid from "$lib/collections/Grid.svelte";
-  import { BookOpen, ChevronLeft, FileText, Plus } from "@lucide/svelte";
+  import { ChevronLeft } from "@lucide/svelte";
+  import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
+  import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
   import { textBookColors } from "@/collections/utils";
   import DropZone from "@/components/DropZone.svelte";
   import { handleUpload } from "@/sheets/upload";
@@ -9,9 +9,8 @@
     createCollection,
     getDirectDescendantsOfCollection,
   } from "@/collections/api.remote";
-  import { Button } from "@/components/ui/button";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
-  import { toast } from "svelte-sonner";
+  import { runRemoteAction } from "@/utils";
   import type { PageData } from "./$types";
   import ClientOnly from "@/components/ClientOnly.svelte";
 
@@ -26,17 +25,16 @@
   let isCreateDialogOpen = $state(false);
 
   async function handleCreateCollection(name: string) {
-    try {
-      await createCollection({
-        name,
-        parentPath: collectionPath,
-        colorHue: Math.floor(Math.random() * 360),
-        createdAt: Date.now(),
-      }).updates(getDirectDescendantsOfCollection({ collectionPath }));
-    } catch (error) {
-      console.error("Error creating collection:", error);
-      toast("Error creating collection");
-    }
+    await runRemoteAction({
+      errorMessage: "Error creating collection",
+      action: () =>
+        createCollection({
+          name,
+          parentPath: collectionPath,
+          colorHue: Math.floor(Math.random() * 360),
+          createdAt: Date.now(),
+        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+    });
   }
 </script>
 
@@ -66,34 +64,9 @@
       </div>
     </div>
 
-    <!-- Collections -->
-    <div>
-      <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-          <BookOpen class="w-5 h-5 text-muted-foreground" />
-          <h2 class="text-lg font-semibold tracking-tight">Collections</h2>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onclick={() => (isCreateDialogOpen = true)}
-          class="gap-2"
-        >
-          <Plus class="w-4 h-4" />
-          New collection
-        </Button>
-      </div>
-      <CollectionsGrid {collectionPath} />
-    </div>
+    <CollectionsSection {collectionPath} onCreate={() => (isCreateDialogOpen = true)} />
 
-    <!-- Sheets -->
-    <div>
-      <div class="flex items-center gap-3 mb-4">
-        <FileText class="w-5 h-5 text-muted-foreground" />
-        <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
-      </div>
-      <SheetsGrid {collectionPath} collectionId={collection.id} />
-    </div>
+    <SheetsSection {collectionPath} collectionId={collection.id} />
   </div></DropZone
 >
 

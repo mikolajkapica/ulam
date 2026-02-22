@@ -1,6 +1,4 @@
 <script lang="ts">
-  import { marked } from "marked";
-  import katex from "katex";
   import { Button } from "$lib/components/ui/button";
   import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
   import ClientOnly from "$lib/components/ClientOnly.svelte";
@@ -13,7 +11,7 @@
   } from "$lib/components/ui/tabs";
   import * as Select from "$lib/components/ui/select";
   import * as Accordion from "$lib/components/ui/accordion";
-  import { cn } from "$lib/utils";
+  import { cn, renderMarkdownWithKatex } from "$lib/utils";
   import { page } from "$app/state";
   import {
     checkAnswer,
@@ -65,68 +63,6 @@
   // Resizable container logic
   let containerHeight = $state(500);
   let isResizing = $state(false);
-
-  function normalizeDisplayMath(markdown: string): string {
-    // marked-katex-extension requires $$ delimiters to be on separate lines.
-    return markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, rawContent: string) => {
-      const content = rawContent
-        .replace(/^\r?\n/, "")
-        .replace(/\r?\n$/, "")
-        .trim();
-      return `$$\n${content}\n$$`;
-    });
-  }
-
-  function maskCodeSegments(markdown: string): {
-    text: string;
-    restore: (input: string) => string;
-  } {
-    const segments: string[] = [];
-    let protectedText = markdown;
-
-    const stash = (segment: string): string => {
-      const id = segments.length;
-      segments.push(segment);
-      return `@@CODE_SEGMENT_${id}@@`;
-    };
-
-    // Protect fenced code blocks first so inline-code regex does not affect them.
-    protectedText = protectedText.replace(
-      /```[\s\S]*?```/g,
-      (segment: string) => stash(segment),
-    );
-
-    // Protect inline code spans.
-    protectedText = protectedText.replace(/`[^`\n]*`/g, (segment: string) =>
-      stash(segment),
-    );
-
-    return {
-      text: protectedText,
-      restore: (input: string) =>
-        input.replace(/@@CODE_SEGMENT_(\d+)@@/g, (_, index: string) => {
-          return segments[Number(index)] ?? "";
-        }),
-    };
-  }
-
-  function renderDisplayMath(markdown: string): string {
-    const { text, restore } = maskCodeSegments(markdown);
-    const rendered = text.replace(
-      /\$\$\s*([\s\S]*?)\s*\$\$/g,
-      (_, rawContent: string) =>
-        katex.renderToString(rawContent.trim(), {
-          throwOnError: false,
-          displayMode: true,
-        }),
-    );
-    return restore(rendered);
-  }
-
-  function renderMarkdown(markdown: string): string {
-    const withDisplayMath = renderDisplayMath(normalizeDisplayMath(markdown));
-    return marked.parse(withDisplayMath) as string;
-  }
 
   function handleResizeStart(e: PointerEvent) {
     const target = e.currentTarget as Element;
@@ -193,7 +129,7 @@
       <div
         class="prose prose-base max-w-none dark:prose-invert [&>p]:my-5 text-foreground"
       >
-        {@html renderMarkdown(problem.statement)}
+        {@html renderMarkdownWithKatex(problem.statement)}
       </div>
     </div>
 
@@ -331,7 +267,7 @@
             <Accordion.Content
               class="prose prose-sm max-w-none dark:prose-invert "
             >
-              {@html renderMarkdown(step)}
+              {@html renderMarkdownWithKatex(step)}
             </Accordion.Content>
           </Accordion.Item>
         {/each}
@@ -340,7 +276,7 @@
           <Accordion.Content
             class="prose prose-sm max-w-none dark:prose-invert leading-8"
           >
-            {@html renderMarkdown(problem.agentSolution ?? "")}
+            {@html renderMarkdownWithKatex(problem.agentSolution ?? "")}
           </Accordion.Content>
         </Accordion.Item>
       </Accordion.Root>

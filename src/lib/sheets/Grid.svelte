@@ -8,7 +8,7 @@
     updateSheet,
     deleteSheet,
   } from "./api.remote";
-  import { toast } from "svelte-sonner";
+  import { runRemoteAction } from "$lib/utils";
   import RenameSheetDialog from "./dialogs/RenameSheetDialog.svelte";
   import DeleteSheetDialog from "./dialogs/DeleteSheetDialog.svelte";
   import MoveSheetDialog from "./dialogs/MoveSheetDialog.svelte";
@@ -64,43 +64,43 @@
 
   async function handleRename(newName: string) {
     if (!activeSheet) return;
-    try {
-      await updateSheet({
-        id: activeSheet.id,
-        oldCollectionId: activeSheet.collectionId,
-        newName,
-      }).updates(getSheetsByCollectionId(collectionId));
-    } catch (error) {
-      console.error("Error renaming sheet:", error);
-      toast("Error renaming sheet");
-    }
+    const sheet = activeSheet;
+    await runRemoteAction({
+      errorMessage: "Error renaming sheet",
+      action: () =>
+        updateSheet({
+          id: sheet.id,
+          oldCollectionId: sheet.collectionId,
+          newName,
+        }).updates(getSheetsByCollectionId(collectionId)),
+    });
   }
 
   async function handleDelete() {
     if (!activeSheet || !activeSheet.collectionId) return;
-    try {
-      await deleteSheet({
-        id: activeSheet.id,
-        collectionId: activeSheet.collectionId,
-      }).updates(getSheetsByCollectionId(collectionId));
-    } catch (error) {
-      console.error("Error deleting sheet:", error);
-      toast("Error deleting sheet");
-    }
+    const sheet = activeSheet;
+    await runRemoteAction({
+      errorMessage: "Error deleting sheet",
+      action: () =>
+        deleteSheet({
+          id: sheet.id,
+          collectionId: sheet.collectionId,
+        }).updates(getSheetsByCollectionId(collectionId)),
+    });
   }
 
   async function handleMove(newCollectionId: string) {
     if (!activeSheet) return;
-    try {
-      await updateSheet({
-        id: activeSheet.id,
-        oldCollectionId: activeSheet.collectionId,
-        newCollectionId,
-      }).updates(getSheetsByCollectionId(collectionId));
-    } catch (error) {
-      console.error("Error moving sheet:", error);
-      toast("Error moving sheet");
-    }
+    const sheet = activeSheet;
+    await runRemoteAction({
+      errorMessage: "Error moving sheet",
+      action: () =>
+        updateSheet({
+          id: sheet.id,
+          oldCollectionId: sheet.collectionId,
+          newCollectionId,
+        }).updates(getSheetsByCollectionId(collectionId)),
+    });
   }
 </script>
 
