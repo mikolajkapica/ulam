@@ -65,7 +65,7 @@
 {/snippet}
 
 {#snippet desktop()}
-  <main class="flex-1 overflow-hidden h-full">
+  <section class="flex-1 overflow-hidden h-full">
     <Resizable.PaneGroup direction="horizontal" class="h-full">
       <Resizable.Pane defaultSize={20} minSize={10}>
         <div class="flex flex-col h-full">
@@ -89,7 +89,7 @@
         </div>
       </Resizable.Pane>
     </Resizable.PaneGroup>
-  </main>
+  </section>
 {/snippet}
 
 {#snippet mobile()}
@@ -113,7 +113,7 @@
       {problemId ? "Problem Details" : "Select a Problem"}
     </h1>
   </header>
-  <main class="flex-1 overflow-hidden">
+  <section class="flex-1 overflow-hidden">
     <Resizable.PaneGroup direction="horizontal" class="h-full">
       <Resizable.Pane defaultSize={100}>
         <div class="h-full">
@@ -121,7 +121,7 @@
         </div>
       </Resizable.Pane>
     </Resizable.PaneGroup>
-  </main>
+  </section>
 {/snippet}
 
 {#key problemId}
