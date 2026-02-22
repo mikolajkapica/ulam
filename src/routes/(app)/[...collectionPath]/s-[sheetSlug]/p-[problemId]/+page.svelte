@@ -127,85 +127,89 @@
       </div>
     </div>
 
-    <div
-      class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
-      style="height: {containerHeight}px"
-    >
-      <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
-        <div class="w-full bg-muted shrink-0 flex items-center justify-between">
-          <TabsList>
-            <TabsTrigger value="handwriting">Draw</TabsTrigger>
-            <TabsTrigger value="text">Type</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
-          <TextareaWithLineNumbers
-            value={userSolution}
-            language={inputLanguage}
-            oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
-              handleInput(e.currentTarget.value)}
-            placeholder="Your solution..."
-            class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
-          />
-          <div class="absolute bottom-2 right-2 z-10">
-            <Select.Root
-              type="single"
-              value={inputLanguage}
-              onValueChange={(v: string | undefined) =>
-                (inputLanguage = v ?? "text")}
-            >
-              <Select.Trigger class="text-[12px] h-7! px-2 bg-background/80">
-                {inputLanguage === "text"
-                  ? "Txt"
-                  : inputLanguage === "tex"
-                    ? "TeX"
-                    : "Typst"}
-              </Select.Trigger>
-              <Select.Content side="top">
-                <Select.Item value="text" class="text-[12px] h-7!"
-                  >Txt</Select.Item
-                >
-                <Select.Item value="tex" class="text-[12px] h-7!"
-                  >TeX</Select.Item
-                >
-                <Select.Item value="typst" class="text-[12px] h-7!"
-                  >Typst</Select.Item
-                >
-              </Select.Content>
-            </Select.Root>
+    {#if hasMounted}
+      <div
+        class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
+        style="height: {containerHeight}px"
+      >
+        <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
+          <div
+            class="w-full bg-muted shrink-0 flex items-center justify-between"
+          >
+            <TabsList>
+              <TabsTrigger value="handwriting">Draw</TabsTrigger>
+              <TabsTrigger value="text">Type</TabsTrigger>
+            </TabsList>
           </div>
-        </TabsContent>
 
-        <TabsContent
-          value="handwriting"
-          class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
-        >
-          {#if hasMounted}
+          <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
+            <TextareaWithLineNumbers
+              value={userSolution}
+              language={inputLanguage}
+              oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
+                handleInput(e.currentTarget.value)}
+              placeholder="Your solution..."
+              class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
+            />
+            <div class="absolute bottom-2 right-2 z-10">
+              <Select.Root
+                type="single"
+                value={inputLanguage}
+                onValueChange={(v: string | undefined) =>
+                  (inputLanguage = v ?? "text")}
+              >
+                <Select.Trigger class="text-[12px] h-7! px-2 bg-background/80">
+                  {inputLanguage === "text"
+                    ? "Txt"
+                    : inputLanguage === "tex"
+                      ? "TeX"
+                      : "Typst"}
+                </Select.Trigger>
+                <Select.Content side="top">
+                  <Select.Item value="text" class="text-[12px] h-7!"
+                    >Txt</Select.Item
+                  >
+                  <Select.Item value="tex" class="text-[12px] h-7!"
+                    >TeX</Select.Item
+                  >
+                  <Select.Item value="typst" class="text-[12px] h-7!"
+                    >Typst</Select.Item
+                  >
+                </Select.Content>
+              </Select.Root>
+            </div>
+          </TabsContent>
+
+          <TabsContent
+            value="handwriting"
+            class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
+          >
             <div class="h-full w-full">
               <HandwritingInput />
             </div>
-          {:else}
-            <div class="h-full w-full bg-background">
-              <div class="h-9 bg-muted/40 border-b border-border"></div>
-            </div>
-          {/if}
-        </TabsContent>
-      </Tabs>
+          </TabsContent>
+        </Tabs>
 
-      <div
-        role="button"
-        tabindex="0"
-        aria-label="Resize handle"
-        class="h-4 w-full bg-muted border-t border-border flex items-center justify-center cursor-ns-resize hover:bg-muted/80 touch-none shrink-0"
-        onpointerdown={handleResizeStart}
-        onpointermove={handleResizeMove}
-        onpointerup={handleResizeEnd}
-        onpointercancel={handleResizeEnd}
-      >
-        <GripHorizontal class="w-4 h-4 text-muted-foreground" />
+        <div
+          role="button"
+          tabindex="0"
+          aria-label="Resize handle"
+          class="h-4 w-full bg-muted border-t border-border flex items-center justify-center cursor-ns-resize hover:bg-muted/80 touch-none shrink-0"
+          onpointerdown={handleResizeStart}
+          onpointermove={handleResizeMove}
+          onpointerup={handleResizeEnd}
+          onpointercancel={handleResizeEnd}
+        >
+          <GripHorizontal class="w-4 h-4 text-muted-foreground" />
+        </div>
       </div>
-    </div>
+    {:else}
+      <div
+        class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto h-[320px]"
+      >
+        <div class="h-9 bg-muted/40 border-b border-border"></div>
+      </div>
+    {/if}
 
     <div class="max-w-3xl mx-auto space-y-8">
       <Button

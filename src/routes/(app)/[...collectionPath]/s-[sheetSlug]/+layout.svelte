@@ -18,6 +18,9 @@
     throw new Error("Missing sheetSlug in URL parameters");
   }
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
+  const sheetHref = $derived(
+    collectionPath ? `/${collectionPath}/s-${sheetSlug}` : `/s-${sheetSlug}`,
+  );
 
   const problems = $derived(await getProblemsForSheet(sheet.id));
 
@@ -71,9 +74,9 @@
         <ChevronLeft class="h-4 w-4" />
       </Button>
     </a>
-    <h1 class="mx-2 flex-1 font-semibold text-sm truncate text-center">
+    <a href={sheetHref} class="mx-2 flex-1 font-semibold text-sm truncate text-center hover:underline">
       {sheet.name}
-    </h1>
+    </a>
     <Drawer.Root bind:open={isDrawerOpen}>
       <Button
         variant="ghost"
@@ -97,7 +100,9 @@
           <ChevronLeft class="h-4 w-4" />
         </Button>
       </a>
-      <h1 class="ml-2 font-semibold text-sm truncate">Problems</h1>
+      <a href={sheetHref} class="ml-2 font-semibold text-sm truncate hover:underline">
+        {sheet.name}
+      </a>
     </header>
     <div class="flex-1 overflow-hidden">
       {@render list()}
