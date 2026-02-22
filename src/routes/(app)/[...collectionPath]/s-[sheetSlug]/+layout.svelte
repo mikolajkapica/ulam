@@ -1,5 +1,4 @@
 <script lang="ts">
-  import * as Resizable from "$lib/components/ui/resizable";
   import * as Drawer from "$lib/components/ui/drawer";
   import { Button } from "$lib/components/ui/button";
   import { List, ChevronLeft } from "@lucide/svelte";
@@ -64,36 +63,8 @@
   </div>
 {/snippet}
 
-{#snippet desktop()}
-  <section class="flex-1 overflow-hidden h-full">
-    <Resizable.PaneGroup direction="horizontal" class="h-full">
-      <Resizable.Pane defaultSize={20} minSize={10}>
-        <div class="flex flex-col h-full">
-          <header class="flex items-center p-2 border-b bg-background shrink-0">
-            <a href={`/${collectionPath}`}>
-              <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
-                <ChevronLeft class="h-4 w-4" />
-              </Button>
-            </a>
-            <h1 class="ml-2 font-semibold text-sm truncate">Problems</h1>
-          </header>
-          <div class="flex-1 overflow-hidden">
-            {@render list()}
-          </div>
-        </div>
-      </Resizable.Pane>
-      <Resizable.Handle />
-      <Resizable.Pane defaultSize={80}>
-        <div class="h-full">
-          {@render children()}
-        </div>
-      </Resizable.Pane>
-    </Resizable.PaneGroup>
-  </section>
-{/snippet}
-
-{#snippet mobile()}
-  <header class="flex items-center p-2 border-b bg-background">
+<div class="h-screen overflow-hidden flex flex-col md:flex-row">
+  <header class="flex items-center p-2 border-b bg-background md:hidden">
     <Drawer.Root bind:open={isDrawerOpen}>
       <Button
         variant="ghost"
@@ -113,25 +84,22 @@
       {problemId ? "Problem Details" : "Select a Problem"}
     </h1>
   </header>
-  <section class="flex-1 overflow-hidden">
-    <Resizable.PaneGroup direction="horizontal" class="h-full">
-      <Resizable.Pane defaultSize={100}>
-        <div class="h-full">
-          {@render children()}
-        </div>
-      </Resizable.Pane>
-    </Resizable.PaneGroup>
-  </section>
-{/snippet}
-
-{#key problemId}
-  <!-- Mobile Layout (shown by default, hidden on desktop) -->
-  <div class="md:hidden h-screen overflow-hidden flex flex-col">
-    {@render mobile()}
+  <aside class="hidden md:flex md:w-72 lg:w-80 border-r bg-background flex-col">
+    <header class="flex items-center p-2 border-b shrink-0">
+      <a href={`/${collectionPath}`}>
+        <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
+          <ChevronLeft class="h-4 w-4" />
+        </Button>
+      </a>
+      <h1 class="ml-2 font-semibold text-sm truncate">Problems</h1>
+    </header>
+    <div class="flex-1 overflow-hidden">
+      {@render list()}
+    </div>
+  </aside>
+  <main class="flex-1 overflow-hidden">
+    {#key problemId}
+      {@render children()}
+    {/key}
+  </main>
   </div>
-
-  <!-- Desktop Layout (hidden by default, shown on desktop) -->
-  <div class="hidden md:block h-screen overflow-hidden flex-col">
-    {@render desktop()}
-  </div>
-{/key}
