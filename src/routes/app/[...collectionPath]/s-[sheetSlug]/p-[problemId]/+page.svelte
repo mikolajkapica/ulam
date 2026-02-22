@@ -192,6 +192,67 @@
     );
   }
 
+  function getDrawingImageBase64(strokes: Stroke[]) {
+    if (strokes.length === 0) {
+      return undefined;
+    }
+
+    const sampledStrokes = strokes
+      .map((stroke) => ({
+        ...stroke,
+        points: sampleStrokePoints(stroke),
+      }))
+      .filter((stroke) => stroke.points.length > 0);
+
+    if (sampledStrokes.length === 0) {
+      return undefined;
+    }
+
+    const allPoints = sampledStrokes.flatMap((stroke) => stroke.points);
+    const minX = Math.min(...allPoints.map((p) => p.x));
+    const minY = Math.min(...allPoints.map((p) => p.y));
+    const maxX = Math.max(...allPoints.map((p) => p.x));
+    const maxY = Math.max(...allPoints.map((p) => p.y));
+    const padding = 12;
+    const width = Math.max(1, Math.ceil(maxX - minX + padding * 2));
+    const height = Math.max(1, Math.ceil(maxY - minY + padding * 2));
+    const scale = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.ceil(width * scale));
+    canvas.height = Math.max(1, Math.ceil(height * scale));
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return undefined;
+    }
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(scale, scale);
+    ctx.translate(-minX + padding, -minY + padding);
+
+    for (const stroke of sampledStrokes) {
+      if (stroke.points.length === 0) {
+        continue;
+      }
+
+      ctx.beginPath();
+      ctx.strokeStyle = stroke.color;
+      ctx.lineWidth = stroke.size;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+      for (let i = 1; i < stroke.points.length; i++) {
+        ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+      }
+      ctx.stroke();
+    }
+
+    const dataUrl = canvas.toDataURL("image/png");
+    const base64 = dataUrl.split(",")[1];
+    return base64 || undefined;
+  }
+
   function getSubmissionForFeedback() {
     const typedSolution = userSolution.trim();
     if (typedSolution.length > 0) {
@@ -209,10 +270,38 @@
     }));
 
     return [
-      "The student submitted a hand-drawn solution instead of typed text.",
-      "Interpret the drawing data as best as possible before grading it.",
+      "The student submitted the solution as a drawing.",
+      "Use the attached drawing image as the primary source and this sampled JSON as supplemental data.",
       JSON.stringify(compactDrawing),
     ].join("\n\n");
+  }
+
+  function feedbackClassName(verdict: string) {
+    if (verdict === "correct") {
+      return "bg-muted";
+    }
+
+    if (verdict === "partially_correct") {
+      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    }
+
+    return "bg-destructive/10 text-destructive";
+  }
+
+  function feedbackHeading(verdict: string) {
+    if (verdict === "correct") {
+      return "Correct!";
+    }
+
+    if (verdict === "partially_correct") {
+      return "Partially Correct";
+    }
+
+    return "Incorrect";
+  }
+
+  function formatVerdict(verdict: string) {
+    return verdict.replace(/_/g, " ");
   }
 
   $effect(() => {
@@ -322,12 +411,17 @@
     }
 
     isChecking = true;
+    const drawingImageData =
+      userSolution.trim().length === 0
+        ? getDrawingImageBase64(drawingStrokes)
+        : undefined;
 
     try {
       feedback = await checkAnswer({
         statement: problem.statement,
         agentSolution: problem.agentSolution,
         userSolution: submission,
+        drawingImageData,
       });
     } finally {
       isChecking = false;
@@ -469,17 +563,12 @@
 
       {#if feedback}
         <div
-          class={cn(
-            "p-4 rounded-md ",
-            feedback.isCorrect
-              ? "bg-muted"
-              : "bg-destructive/10 text-destructive",
-          )}
+          class={cn("p-4 rounded-md ", feedbackClassName(feedback.verdict))}
         >
           <h3 class="font-semibold mb-2">
-            {feedback.isCorrect ? "Correct!" : "Incorrect"}
+            {feedbackHeading(feedback.verdict)}
           </h3>
-          <p class="mb-2">{feedback.verdict}</p>
+          <p class="mb-2">{formatVerdict(feedback.verdict)}</p>
           {#if feedback.details}
             <pre class="whitespace-pre-wrap text-sm">{feedback.details}</pre>
           {/if}

@@ -217,7 +217,14 @@ const CHECK_ANSWER_PROMPT = (
   statement: string,
   agentSolution: string,
   userSolution: string,
-) => `Compare student solution to model answer.
+) => `Compare the student's solution to the model answer.
+
+Grading rules:
+- Use \`correct\` only when the final result and key reasoning are correct.
+- Use \`partially_correct\` when there is meaningful progress but mistakes or missing parts.
+- Use \`incorrect\` when the work does not support the correct result.
+- Always provide specific, actionable feedback about what is right/wrong.
+- If the submission is hard to read, still provide a best-effort evaluation from visible work.
 
 Format your response using Markdown:
 - Use **bold** for emphasis
@@ -236,8 +243,9 @@ export const checkAnswer = command(
     statement: v.string(),
     agentSolution: v.string(),
     userSolution: v.string(),
+    drawingImageData: v.optional(v.string()),
   }),
-  async ({ statement, agentSolution, userSolution }) => {
+  async ({ statement, agentSolution, userSolution, drawingImageData }) => {
     const validated = await structuredLLMCall({
       prompt: CHECK_ANSWER_PROMPT(statement, agentSolution, userSolution),
       temperature: 0.1,
@@ -245,11 +253,15 @@ export const checkAnswer = command(
         verdict: v.picklist(["correct", "incorrect", "partially_correct"]),
         details: v.string(),
         confidence: v.picklist(["high", "medium", "low"]),
-        isCorrect: v.boolean(),
       }),
+      imageData: drawingImageData,
+      mimeType: drawingImageData ? "image/png" : undefined,
     });
 
-    return validated;
+    return {
+      ...validated,
+      isCorrect: validated.verdict === "correct",
+    };
   },
 );
 
