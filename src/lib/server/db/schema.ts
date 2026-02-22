@@ -117,21 +117,3 @@ export const verifications = sqliteTable("verification", {
 });
 export type Verification = typeof verifications.$inferSelect;
 export type NewVerification = typeof verifications.$inferInsert;
-
-export const passkeys = sqliteTable("passkey", {
-  id: text("id").primaryKey(),
-  name: text("name"),
-  publicKey: text("publicKey").notNull(),
-  userId: text("userId")
-    .notNull()
-    .references(() => users.id),
-  credentialID: text("credentialID").notNull().unique(),
-  counter: integer("counter").notNull(),
-  deviceType: text("deviceType").notNull(),
-  backedUp: integer("backedUp", { mode: "boolean" }).notNull(),
-  transports: text("transports"),
-  createdAt: integer("createdAt", { mode: "timestamp_ms" }),
-  aaguid: text("aaguid"),
-});
-export type Passkey = typeof passkeys.$inferSelect;
-export type NewPasskey = typeof passkeys.$inferInsert;

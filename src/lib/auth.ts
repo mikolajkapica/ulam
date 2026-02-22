@@ -1,7 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { sveltekitCookies } from "better-auth/svelte-kit";
-import { passkey } from "@better-auth/passkey";
 import { getRequestEvent } from "$app/server";
 import { drizzle } from "drizzle-orm/d1";
 import * as schema from "$lib/server/db/schema";
@@ -14,14 +13,6 @@ type RuntimeEnv = {
   GOOGLE_CLIENT_SECRET?: string;
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
-};
-
-const getRpId = (origin: string) => {
-  try {
-    return new URL(origin).hostname;
-  } catch {
-    return "localhost";
-  }
 };
 
 export const createAuth = () => {
@@ -51,7 +42,6 @@ export const createAuth = () => {
         session: schema.sessions,
         account: schema.accounts,
         verification: schema.verifications,
-        passkey: schema.passkeys,
       },
     }),
     socialProviders: {
@@ -79,13 +69,6 @@ export const createAuth = () => {
         allowDifferentEmails: false,
       },
     },
-    plugins: [
-      passkey({
-        rpID: getRpId(origin),
-        rpName: "Ulam",
-        origin,
-      }),
-      sveltekitCookies(getRequestEvent),
-    ],
+    plugins: [sveltekitCookies(getRequestEvent)],
   });
 };
