@@ -10,7 +10,6 @@
   import { ScrollArea } from "@/components/ui/scroll-area";
   import * as Resizable from "@/components/ui/resizable";
   import { cn } from "@/utils";
-  import { SvelteMap } from "svelte/reactivity";
 
   const { children } = $props();
 
@@ -27,13 +26,24 @@
   const uploadsRequest = $derived(getSheetUploads({ sheetId: sheet.id }));
 
   const problems = $derived(await problemsRequest);
-  const groupedProblems = $derived.by(() => {
-    const groups = new SvelteMap<
+  const uploads = $derived(await uploadsRequest);
+
+  type Problem = (typeof problems)[number];
+  type Upload = (typeof uploads)[number];
+  type ListGroup = {
+    key: string;
+    label: string;
+    items: Problem[];
+    pendingCount: number;
+  };
+
+  function groupProblemsBySource(problemItems: Problem[]) {
+    const groups = new Map<
       string,
-      { key: string; label: string; items: Array<(typeof problems)[number]> }
+      { key: string; label: string; items: Problem[] }
     >();
 
-    for (const problem of problems) {
+    for (const problem of problemItems) {
       const key = problem.sourceFileName ?? "__unknown__";
       const label = problem.sourceFileName ?? "Unknown source file";
       const existing = groups.get(key);
@@ -46,16 +56,15 @@
     }
 
     return Array.from(groups.values());
-  });
+  }
 
-  const uploads = $derived(await uploadsRequest);
-  const uploadGroups = $derived.by(() => {
-    const groups = new SvelteMap<
+  function groupUploadsByFile(uploadItems: Upload[]) {
+    const groups = new Map<
       string,
       { key: string; label: string; pendingCount: number }
     >();
 
-    for (const upload of uploads) {
+    for (const upload of uploadItems) {
       const label = upload.fileName ?? "Unknown source file";
       const key = label;
       const existing = groups.get(key);
@@ -68,26 +77,32 @@
     }
 
     return Array.from(groups.values());
-  });
+  }
 
-  const listGroups = $derived.by(() => {
-    if (groupedProblems.length > 0) {
-      return groupedProblems.map((group) => ({
+  let listGroups = $state<ListGroup[]>([]);
+  $effect(() => {
+    const problemGroups = groupProblemsBySource(problems);
+    const uploadGroups = groupUploadsByFile(uploads);
+
+    if (problemGroups.length > 0) {
+      listGroups = problemGroups.map((group) => ({
         key: group.key,
         label: group.label,
         items: group.items,
         pendingCount: 0,
       }));
+      return;
     }
 
     if (sheet.state !== "processing") {
-      return [];
+      listGroups = [];
+      return;
     }
 
-    return uploadGroups.map((group) => ({
+    listGroups = uploadGroups.map((group) => ({
       key: group.key,
       label: group.label,
-      items: [] as Array<(typeof problems)[number]>,
+      items: [],
       pendingCount: group.pendingCount,
     }));
   });
