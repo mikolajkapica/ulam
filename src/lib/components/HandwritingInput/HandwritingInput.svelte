@@ -39,7 +39,10 @@
 
   function attachSvg(element: SVGSVGElement) {
     svgElement = element;
+    element.addEventListener("wheel", handleWheel, { passive: true });
+
     return () => {
+      element.removeEventListener("wheel", handleWheel);
       if (svgElement === element) {
         svgElement = null;
       }
@@ -203,22 +206,13 @@
   }
 
   function handleWheel(e: WheelEvent) {
-    e.preventDefault();
-
     if (e.ctrlKey || e.metaKey) {
-      // Zoom
-      const zoomSensitivity = 0.001;
-      const factor = 1 - e.deltaY * zoomSensitivity;
-      if (!svgElement) return;
-      const rect = svgElement.getBoundingClientRect();
-      const mouseX = e.clientX - rect.left;
-      const mouseY = e.clientY - rect.top;
-      applyZoom(factor, mouseX, mouseY);
-    } else {
-      // Pan
-      pan.x -= e.deltaX;
-      pan.y -= e.deltaY;
+      return;
     }
+
+    // Pan
+    pan.x -= e.deltaX;
+    pan.y -= e.deltaY;
   }
 </script>
 
@@ -366,7 +360,6 @@
       onpointermove={handlePointerMove}
       onpointerup={handlePointerUp}
       onpointercancel={handlePointerCancel}
-      onwheel={handleWheel}
     >
       <defs>
         <pattern
