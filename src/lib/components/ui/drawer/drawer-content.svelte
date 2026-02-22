@@ -10,15 +10,19 @@
     ref = $bindable(null),
     class: className,
     portalProps,
+    showOverlay = true,
     children,
     ...restProps
   }: DrawerPrimitive.ContentProps & {
     portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DrawerPortal>>;
+    showOverlay?: boolean;
   } = $props();
 </script>
 
 <DrawerPortal {...portalProps}>
-  <DrawerOverlay />
+  {#if showOverlay}
+    <DrawerOverlay />
+  {/if}
   <DrawerPrimitive.Content
     bind:ref
     data-slot="drawer-content"
