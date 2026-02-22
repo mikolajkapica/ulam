@@ -242,22 +242,15 @@
 
 {#if sheet}
   <div class="h-screen overflow-hidden flex flex-col">
-    {#if isDrawerOpen}
-      <button
-        type="button"
-        class="md:hidden fixed inset-0 z-40 bg-black/55 backdrop-blur-[1px]"
-        aria-label="Close problems list"
-        onclick={() => (isDrawerOpen = false)}
-      ></button>
-    {/if}
     <div class="md:hidden">
       <Drawer.Root
         modal={true}
         snapPoints={[1, 1.2]}
+        fadeFromIndex={0}
         bind:open={isDrawerOpen}
         bind:activeSnapPoint
       >
-        <Drawer.Content showOverlay={false}>
+        <Drawer.Content>
           <div class="h-full overflow-hidden">
             {@render list()}
           </div>
@@ -265,7 +258,7 @@
       </Drawer.Root>
     </div>
     <div
-      class="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
+      class="md:hidden pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]"
     >
       <nav
         aria-label="Mobile sheet navigation"
