@@ -3,9 +3,7 @@
   import { Button } from "$lib/components/ui/button";
   import {
     BookOpen,
-    Layers,
     Zap,
-    Terminal,
     ChevronRight,
     ChevronLeft,
     BrainCircuit,
@@ -94,103 +92,208 @@
         class="rounded-lg border border-border/50 bg-background shadow-2xl overflow-hidden transform-gpu rotate-x-2 rotate-y-[-4deg] transition-transform duration-700 hover:rotate-0 flex flex-col"
       >
         <!-- Browser Chrome -->
-        <div class="h-10 border-b border-border/50 bg-muted/10 flex items-center px-4 gap-4 shrink-0">
+        <div
+          class="h-10 border-b border-border/50 bg-muted/10 flex items-center px-4 gap-4 shrink-0"
+        >
           <div class="flex gap-1.5">
             <div class="w-3 h-3 rounded-full bg-border/80"></div>
             <div class="w-3 h-3 rounded-full bg-border/80"></div>
             <div class="w-3 h-3 rounded-full bg-border/80"></div>
           </div>
           <div class="flex-1 flex justify-center">
-            <div class="h-6 w-48 bg-background border border-border/50 rounded flex items-center justify-center text-[10px] text-muted-foreground font-medium">
+            <div
+              class="h-6 w-48 bg-background border border-border/50 rounded flex items-center justify-center text-[10px] text-muted-foreground font-medium"
+            >
               ulam.kapica.click
             </div>
           </div>
-          <div class="w-12"></div> <!-- Spacer for balance -->
+          <div class="w-12"></div>
+          <!-- Spacer for balance -->
         </div>
 
         <!-- App Body -->
         <div class="flex h-[400px] w-full">
           <!-- Sidebar (List of Problems) -->
-          <aside class="w-56 border-r border-border/50 flex flex-col bg-muted/5 text-left">
-            <header class="flex items-center p-3 border-b border-border/50 shrink-0 gap-2 h-12 bg-background">
-              <div class="w-6 h-6 rounded flex items-center justify-center hover:bg-muted/50 text-muted-foreground">
+          <aside
+            class="w-56 border-r border-border/50 flex flex-col bg-muted/5 text-left"
+          >
+            <header
+              class="flex items-center p-3 border-b border-border/50 shrink-0 gap-2 h-12 bg-background"
+            >
+              <div
+                class="w-6 h-6 rounded flex items-center justify-center hover:bg-muted/50 text-muted-foreground"
+              >
                 <ChevronLeft class="w-4 h-4" />
               </div>
               <span class="font-bold text-sm truncate">Probability_Set8</span>
             </header>
             <div class="flex-1 overflow-y-auto flex flex-col">
-              <div class="p-4 pr-2 hover:bg-accent/50 text-xs font-medium text-foreground/80 shrink-0 line-clamp-3 leading-normal">
-                Problem 1. Let the cumulative distribution function of a random variable X be given...
+              <div
+                class="p-4 pr-2 hover:bg-accent/50 text-xs font-medium text-foreground/80 shrink-0 line-clamp-3 leading-normal"
+              >
+                Problem 1. Let the cumulative distribution function of a random
+                variable X be given...
               </div>
-              <div class="p-4 pr-2 bg-accent/80 text-xs font-bold text-foreground shrink-0 line-clamp-3 leading-normal border-l-2 border-foreground">
-                Problem 2. Let X have a uniform distribution U([0,3]). Find the density function...
+              <div
+                class="p-4 pr-2 bg-accent/80 text-xs font-bold text-foreground shrink-0 line-clamp-3 leading-normal border-l-2 border-foreground"
+              >
+                Problem 2. Let X have a uniform distribution U([0,3]). Find the
+                density function...
               </div>
-              <div class="p-4 pr-2 hover:bg-accent/50 text-xs font-medium text-foreground/80 shrink-0 line-clamp-3 leading-normal">
-                Problem 3. Let X have a standard normal distribution N(0,1). Find the density...
+              <div
+                class="p-4 pr-2 hover:bg-accent/50 text-xs font-medium text-foreground/80 shrink-0 line-clamp-3 leading-normal"
+              >
+                Problem 3. Let X have a standard normal distribution N(0,1).
+                Find the density...
               </div>
-              <div class="p-4 pr-2 hover:bg-accent/50 text-xs font-medium text-foreground/80 shrink-0 line-clamp-3 leading-normal">
+              <div
+                class="p-4 pr-2 hover:bg-accent/50 text-xs font-medium text-foreground/80 shrink-0 line-clamp-3 leading-normal"
+              >
                 Problem 4. Let U ~ U(0,1). Find the distribution...
               </div>
             </div>
           </aside>
 
           <!-- Main Content (Problem View) -->
-          <main class="flex-1 bg-background p-6 flex flex-col gap-6 overflow-hidden relative text-left">
-            <div class="prose prose-sm max-w-none dark:prose-invert text-foreground font-medium [&>p]:m-0">
-              {@html marked.parse("Problem 2. Let X have a uniform distribution $U([0,3])$. Find the density function.")}
+          <main
+            class="flex-1 bg-background p-6 flex flex-col gap-6 overflow-hidden relative text-left"
+          >
+            <div
+              class="prose prose-sm max-w-none dark:prose-invert text-foreground font-medium [&>p]:m-0"
+            >
+              {@html marked.parse(
+                "Problem 2. Let X have a uniform distribution $U([0,3])$. Find the density function.",
+              )}
             </div>
 
-            <div class="border border-border/50 rounded-lg overflow-hidden bg-background flex flex-col h-40 shrink-0">
-              <div class="w-full bg-muted/50 shrink-0 flex items-center justify-between px-2 py-1 border-b border-border/50">
+            <div
+              class="border border-border/50 rounded-lg overflow-hidden bg-background flex flex-col h-40 shrink-0"
+            >
+              <div
+                class="w-full bg-muted/50 shrink-0 flex items-center justify-between px-2 py-1 border-b border-border/50"
+              >
                 <div class="flex items-center gap-2">
-                  <div class="px-3 py-1 bg-background text-foreground text-[10px] font-bold uppercase tracking-wider rounded shadow-sm">Draw</div>
-                  <div class="px-3 py-1 text-muted-foreground text-[10px] font-bold uppercase tracking-wider hover:text-foreground cursor-pointer">Type</div>
+                  <div
+                    class="px-3 py-1 bg-background text-foreground text-[10px] font-bold uppercase tracking-wider rounded shadow-sm"
+                  >
+                    Draw
+                  </div>
+                  <div
+                    class="px-3 py-1 text-muted-foreground text-[10px] font-bold uppercase tracking-wider hover:text-foreground cursor-pointer"
+                  >
+                    Type
+                  </div>
                 </div>
               </div>
               <div class="flex-1 relative bg-muted/5">
-                <div class="absolute inset-0 opacity-10" style="background-image: radial-gradient(circle, currentColor 1px, transparent 1px); background-size: 20px 20px;"></div>
-                <div class="absolute right-2 top-2 text-muted-foreground/50 flex items-center gap-1 text-[10px] uppercase font-bold">
+                <div
+                  class="absolute inset-0 opacity-10"
+                  style="background-image: radial-gradient(circle, currentColor 1px, transparent 1px); background-size: 20px 20px;"
+                ></div>
+                <div
+                  class="absolute right-2 top-2 text-muted-foreground/50 flex items-center gap-1 text-[10px] uppercase font-bold"
+                >
                   <Pencil class="w-3 h-3" /> Canvas
                 </div>
                 <!-- Actual handwritten math representation -->
-                <svg width="100%" height="100%" viewBox="0 0 300 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="absolute inset-0 opacity-80 stroke-foreground">
+                <svg
+                  width="100%"
+                  height="100%"
+                  viewBox="0 0 300 100"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="absolute inset-0 opacity-80 stroke-foreground"
+                >
                   <!-- f_X(x) = 1/3 -->
                   <!-- 'f' -->
-                  <path d="M 35 30 C 40 20, 50 15, 45 35 C 40 55, 30 75, 25 80" stroke-width="2" stroke-linecap="round"/>
+                  <path
+                    d="M 35 30 C 40 20, 50 15, 45 35 C 40 55, 30 75, 25 80"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
                   <!-- underscore X -->
-                  <path d="M 45 75 L 55 85 M 55 75 L 45 85" stroke-width="1.5" stroke-linecap="round"/>
+                  <path
+                    d="M 45 75 L 55 85 M 55 75 L 45 85"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  />
                   <!-- (x) -->
-                  <path d="M 60 40 C 55 50, 55 60, 60 70" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M 70 45 L 85 65 M 85 45 L 70 65" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M 95 40 C 100 50, 100 60, 95 70" stroke-width="2" stroke-linecap="round"/>
+                  <path
+                    d="M 60 40 C 55 50, 55 60, 60 70"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M 70 45 L 85 65 M 85 45 L 70 65"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M 95 40 C 100 50, 100 60, 95 70"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
                   <!-- = -->
-                  <path d="M 110 50 L 130 50 M 110 60 L 130 60" stroke-width="2" stroke-linecap="round"/>
+                  <path
+                    d="M 110 50 L 130 50 M 110 60 L 130 60"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
                   <!-- 1/3 -->
-                  <path d="M 150 45 L 150 65" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M 140 70 L 160 70" stroke-width="2" stroke-linecap="round"/>
-                  <path d="M 145 80 C 155 80, 160 85, 150 90 C 160 95, 155 100, 145 100" stroke-width="2" stroke-linecap="round"/>
+                  <path
+                    d="M 150 45 L 150 65"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M 140 70 L 160 70"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M 145 80 C 155 80, 160 85, 150 90 C 160 95, 155 100, 145 100"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
                 </svg>
               </div>
-              <div class="h-3 w-full bg-muted border-t border-border flex items-center justify-center shrink-0 cursor-ns-resize">
+              <div
+                class="h-3 w-full bg-muted border-t border-border flex items-center justify-center shrink-0 cursor-ns-resize"
+              >
                 <div class="w-8 h-1 bg-muted-foreground/30 rounded-full"></div>
               </div>
             </div>
 
             <div class="space-y-4">
-              <Button class="w-32 h-8 text-[10px] uppercase font-bold tracking-wider">Get Feedback</Button>
+              <Button
+                class="w-32 h-8 text-[10px] uppercase font-bold tracking-wider"
+                >Get Feedback</Button
+              >
 
-              <div class="border border-border/50 rounded-md overflow-hidden bg-muted/10">
-                <div class="flex items-center justify-between p-3 bg-muted/30 border-b border-border/50 text-[10px] uppercase tracking-wider font-bold">
+              <div
+                class="border border-border/50 rounded-md overflow-hidden bg-muted/10"
+              >
+                <div
+                  class="flex items-center justify-between p-3 bg-muted/30 border-b border-border/50 text-[10px] uppercase tracking-wider font-bold"
+                >
                   Hint Step 1
-                  <ChevronRight class="w-4 h-4 transform rotate-90 text-muted-foreground" />
+                  <ChevronRight
+                    class="w-4 h-4 transform rotate-90 text-muted-foreground"
+                  />
                 </div>
-                <div class="p-3 text-xs font-medium text-muted-foreground leading-relaxed [&>p]:m-0">
-                  {@html marked.parse("The solution requires applying the properties of the uniform distribution. Think about what the constant density must be for the area to equal $1$ over the interval $[0,3]$.")}
+                <div
+                  class="p-3 text-xs font-medium text-muted-foreground leading-relaxed [&>p]:m-0"
+                >
+                  {@html marked.parse(
+                    "The solution requires applying the properties of the uniform distribution. Think about what the constant density must be for the area to equal $1$ over the interval $[0,3]$.",
+                  )}
                 </div>
               </div>
             </div>
 
-            <div class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-background to-transparent pointer-events-none"></div>
+            <div
+              class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-background to-transparent pointer-events-none"
+            ></div>
           </main>
         </div>
       </div>

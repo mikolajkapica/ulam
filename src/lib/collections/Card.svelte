@@ -17,7 +17,7 @@
   <ContextMenu.Trigger
     class="group relative cursor-pointer w-36 h-52 max-w-full sm:w-40 sm:h-60 perspective-midrange hover:[&_.textbook-body]:-rotate-y-6 hover:[&_.textbook-body]:shadow-[8px_8px_20px_rgba(0,0,0,0.3)] block"
   >
-    <a href={collection.path} class="contents">
+    <a href={`app/${collection.path}`} class="contents">
       <div
         class="textbook-body absolute inset-0 origin-left transition-all duration-300 ease-out transform-3d shadow-[4px_4px_12px_rgba(0,0,0,0.2)]"
       >

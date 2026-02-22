@@ -10,9 +10,18 @@
     onDelete: () => void;
     onMove: () => void;
   }>();
+
+  const sheetHref = $derived(
+    collectionPath
+      ? `/app/${collectionPath}/s-${sheet.slug}`
+      : `/app/s-${sheet.slug}`,
+  );
 </script>
 
-<a href={`${collectionPath ?? ""}/s-${sheet.slug}`} class="block w-36 sm:w-40">
+<a
+  href={sheetHref}
+  class="block w-36 sm:w-40"
+>
   <ContextMenu.Root>
     <ContextMenu.Trigger
       class="group relative flex flex-col rounded-lg border bg-card text-card-foreground overflow-hidden transition-colors hover:bg-accent/50 cursor-pointer w-36 h-52 max-w-full sm:w-40 sm:h-60"

@@ -51,7 +51,7 @@
     <!-- Navigation -->
     <div class="flex items-center gap-3">
       <a
-        href="/{collectionPath.split('/').slice(0, -1).join('/')}"
+        href="/app/{collectionPath.split('/').slice(0, -1).join('/')}"
         class="flex items-center justify-center w-10 h-10 rounded-lg bg-card border hover:bg-accent/50 transition-colors"
       >
         <ChevronLeft class="w-5 h-5" />

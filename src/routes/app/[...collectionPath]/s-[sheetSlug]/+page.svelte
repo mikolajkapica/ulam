@@ -3,21 +3,29 @@
   import { page } from "$app/state";
   import { getSheetByPath } from "@/collections/api.remote";
   import { extractProblems } from "@/problems/api.remote";
-  import { getSheetUploads, retryExtraction, updateSheet } from "@/sheets/api.remote";
+  import {
+    getSheetUploads,
+    retryExtraction,
+    updateSheet,
+  } from "@/sheets/api.remote";
   import { fileToBase64, slugify } from "@/utils";
   import { usePollingRefresh } from "@/utils/polling.svelte";
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
   import { Button } from "$lib/components/ui/button";
-  import { FileText, Plus, RotateCcw, ExternalLink, Edit2 } from "@lucide/svelte";
+  import {
+    FileText,
+    Plus,
+    RotateCcw,
+    ExternalLink,
+    Edit2,
+  } from "@lucide/svelte";
   import { toast } from "svelte-sonner";
 
   const collectionPath = $derived(page.params.collectionPath || "");
   const sheetSlug = $derived(page.params.sheetSlug!);
   const problemId = $derived(page.params.problemId);
 
-  const sheet = $derived(
-    await getSheetByPath({ collectionPath, sheetSlug }),
-  );
+  const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
   const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
   const rawBaseUrl = $derived(
     collectionPath
@@ -30,7 +38,7 @@
 
   let fileInput: HTMLInputElement | undefined;
   let isAddingFiles = $state(false);
-  
+
   let isEditingName = $state(false);
   let isCanceling = false;
   let editingName = $state("");
@@ -106,7 +114,7 @@
       isEditingName = false;
       return;
     }
-    
+
     try {
       await updateSheet({
         id: sheet.id,
@@ -115,9 +123,11 @@
       });
       toast.success("Sheet renamed successfully.");
       isEditingName = false;
-      
+
       const newSlug = slugify(newName);
-      const newPath = collectionPath ? `/${collectionPath}/s-${newSlug}` : `/s-${newSlug}`;
+      const newPath = collectionPath
+        ? `/${collectionPath}/s-${newSlug}`
+        : `/s-${newSlug}`;
       goto(newPath, { invalidateAll: true });
     } catch (error) {
       console.error("Error renaming sheet:", error);
@@ -150,7 +160,7 @@
         {:else}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-          <h1 
+          <h1
             class="text-3xl font-semibold tracking-tight cursor-text"
             onclick={startEditingName}
             title="Click to rename"
@@ -170,12 +180,16 @@
       </div>
       <div class="flex items-center text-sm text-muted-foreground font-medium">
         {#if sheet.state === "ready"}
-          <span class="bg-secondary/50 px-2 py-0.5 rounded text-secondary-foreground text-xs uppercase tracking-wide">
+          <span
+            class="bg-secondary/50 px-2 py-0.5 rounded text-secondary-foreground text-xs uppercase tracking-wide"
+          >
             {sheet.problemCount}
             {sheet.problemCount === 1 ? "problem" : "problems"}
-          </span >
+          </span>
         {:else if sheet.state === "processing"}
-          <span class="flex items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs uppercase tracking-wide">
+          <span
+            class="flex items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs uppercase tracking-wide"
+          >
             Extracting<AnimatedEllipsis />
           </span>
         {:else if sheet.state === "failed"}
@@ -217,15 +231,23 @@
   {#if showUploads}
     <section class="space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold uppercase tracking-widest text-muted-foreground/80">Files</h2>
+        <h2
+          class="text-sm font-bold uppercase tracking-widest text-muted-foreground/80"
+        >
+          Files
+        </h2>
       </div>
 
       {#if uploads.length > 0}
-        <div class="grid grid-cols-1 divide-y border rounded-lg overflow-hidden bg-card/30">
+        <div
+          class="grid grid-cols-1 divide-y border rounded-lg overflow-hidden bg-card/30"
+        >
           {#each uploads as upload (upload.id)}
             <div class="flex items-center justify-between gap-4 p-4 group">
               <div class="flex items-center gap-4 min-w-0">
-                <div class="h-10 w-10 flex-shrink-0 flex items-center justify-center bg-muted rounded-md border shadow-sm overflow-hidden">
+                <div
+                  class="h-10 w-10 flex-shrink-0 flex items-center justify-center bg-muted rounded-md border shadow-sm overflow-hidden"
+                >
                   {#if upload.mimeType.startsWith("image/")}
                     <img
                       src={getRawUrl(upload.id, upload.fileName)}
@@ -233,7 +255,10 @@
                       class="h-full w-full object-cover"
                     />
                   {:else}
-                    <FileText class="h-5 w-5 text-muted-foreground/70" strokeWidth={1.5} />
+                    <FileText
+                      class="h-5 w-5 text-muted-foreground/70"
+                      strokeWidth={1.5}
+                    />
                   {/if}
                 </div>
 
@@ -246,7 +271,9 @@
                   >
                     {upload.fileName ?? `Upload ${upload.id}`}
                   </a>
-                  <span class="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider">
+                  <span
+                    class="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider"
+                  >
                     {#if upload.mimeType === "application/pdf"}
                       PDF Document
                     {:else if upload.mimeType.startsWith("image/")}
@@ -274,12 +301,20 @@
           {/each}
         </div>
       {:else}
-        <div class="py-16 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-center bg-muted/20">
-          <div class="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-4">
-             <Plus class="h-6 w-6 text-muted-foreground/40" />
+        <div
+          class="py-16 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-center bg-muted/20"
+        >
+          <div
+            class="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-4"
+          >
+            <Plus class="h-6 w-6 text-muted-foreground/40" />
           </div>
-          <p class="text-sm font-medium text-muted-foreground">No resources available.</p>
-          <p class="text-xs text-muted-foreground/60 mt-1">Upload PDF or Image files to start processing.</p>
+          <p class="text-sm font-medium text-muted-foreground">
+            No resources available.
+          </p>
+          <p class="text-xs text-muted-foreground/60 mt-1">
+            Upload PDF or Image files to start processing.
+          </p>
         </div>
       {/if}
 
