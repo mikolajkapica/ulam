@@ -113,7 +113,7 @@
           </div>
         </aside>
       </Resizable.Pane>
-      <Resizable.Handle class="hidden md:flex hover:bg-border/80" />
+      <Resizable.Handle class="hidden md:flex hover:bg-border/80 w-0" />
       <Resizable.Pane defaultSize={76} minSize={40}>
         <main class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8">
           {#key problemId}
