@@ -13,12 +13,8 @@
 
   const { children } = $props();
 
-  const collectionPath = page.params.collectionPath ?? "";
-
-  const sheetSlug = page.params.sheetSlug;
-  if (!sheetSlug) {
-    throw new Error("Missing sheetSlug in URL parameters");
-  }
+  const collectionPath = $derived(page.params.collectionPath ?? "");
+  const sheetSlug = $derived(page.params.sheetSlug!);
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
   const sheetHref = $derived(
     collectionPath ? `/${collectionPath}/s-${sheetSlug}` : `/s-${sheetSlug}`,

@@ -1,29 +1,28 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { getSheetByPath } from "@/collections/api.remote";
   import { extractProblems } from "@/problems/api.remote";
-  import { getSheetUploads, retryExtraction } from "@/sheets/api.remote";
-  import { fileToBase64 } from "@/utils";
+  import { getSheetUploads, retryExtraction, updateSheet } from "@/sheets/api.remote";
+  import { fileToBase64, slugify } from "@/utils";
   import { usePollingRefresh } from "@/utils/polling.svelte";
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
   import { Button } from "$lib/components/ui/button";
-  import { FileText, Plus, RotateCcw } from "@lucide/svelte";
+  import { FileText, Plus, RotateCcw, ExternalLink, Edit2 } from "@lucide/svelte";
   import { toast } from "svelte-sonner";
 
-  const { collectionPath = "", sheetSlug, problemId } = page.params;
-  if (!sheetSlug) {
-    throw new Error("Missing sheetSlug in URL parameters");
-  }
-  const resolvedSheetSlug = sheetSlug;
+  const collectionPath = $derived(page.params.collectionPath || "");
+  const sheetSlug = $derived(page.params.sheetSlug!);
+  const problemId = $derived(page.params.problemId);
 
   const sheet = $derived(
-    await getSheetByPath({ collectionPath, sheetSlug: resolvedSheetSlug }),
+    await getSheetByPath({ collectionPath, sheetSlug }),
   );
   const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
   const rawBaseUrl = $derived(
     collectionPath
-      ? `/${collectionPath}/s-${resolvedSheetSlug}/raw`
-      : `/s-${resolvedSheetSlug}/raw`,
+      ? `/${collectionPath}/s-${sheetSlug}/raw`
+      : `/s-${sheetSlug}/raw`,
   );
   const getRawUrl = (uploadId: string, fileName: string | null) =>
     `${rawBaseUrl}/${encodeURIComponent(fileName ?? `upload-${uploadId}`)}?id=${uploadId}`;
@@ -31,13 +30,18 @@
 
   let fileInput: HTMLInputElement | undefined;
   let isAddingFiles = $state(false);
+  
+  let isEditingName = $state(false);
+  let isCanceling = false;
+  let editingName = $state("");
+  let nameInputRef: HTMLInputElement | undefined;
 
   usePollingRefresh({
     shouldPoll: () => sheet.state === "processing",
     refresh: () => {
       getSheetByPath({
         collectionPath,
-        sheetSlug: resolvedSheetSlug,
+        sheetSlug,
       }).refresh();
       getSheetUploads({ sheetId: sheet.id }).refresh();
     },
@@ -71,7 +75,7 @@
       );
       getSheetByPath({
         collectionPath,
-        sheetSlug: resolvedSheetSlug,
+        sheetSlug,
       }).refresh();
       getSheetUploads({ sheetId: sheet.id }).refresh();
     } catch (error) {
@@ -84,41 +88,121 @@
       }
     }
   }
+
+  function startEditingName() {
+    editingName = sheet.name;
+    isEditingName = true;
+    setTimeout(() => nameInputRef?.focus(), 0);
+  }
+
+  async function handleRename() {
+    if (isCanceling) {
+      isCanceling = false;
+      return;
+    }
+
+    const newName = editingName.trim();
+    if (!newName || newName === sheet.name) {
+      isEditingName = false;
+      return;
+    }
+    
+    try {
+      await updateSheet({
+        id: sheet.id,
+        oldCollectionId: sheet.collectionId,
+        newName,
+      });
+      toast.success("Sheet renamed successfully.");
+      isEditingName = false;
+      
+      const newSlug = slugify(newName);
+      const newPath = collectionPath ? `/${collectionPath}/s-${newSlug}` : `/s-${newSlug}`;
+      goto(newPath, { invalidateAll: true });
+    } catch (error) {
+      console.error("Error renaming sheet:", error);
+      toast.error("Failed to rename sheet.");
+    }
+  }
 </script>
 
-<div class="h-full w-full flex flex-col items-center gap-6 p-6">
-  <div class="text-center space-y-2">
-    <h1 class="text-2xl font-bold text-muted">{sheet.name}</h1>
-
-    {#if sheet.state === "ready"}
-      <p class="text-sm text-muted">
-        {sheet.problemCount}
-        {sheet.problemCount === 1 ? "problem" : "problems"}
-      </p>
-    {:else if sheet.state === "processing"}
-      <p class="text-muted">
-        Extracting problems<AnimatedEllipsis />
-      </p>
-    {:else if sheet.state === "failed"}
-      <p class="text-sm text-destructive">
-        {sheet.errorMessage || "Failed to extract problems"}
-      </p>
-      <Button
-        variant="outline"
-        size="sm"
-        onclick={async () => {
-          await retryExtraction({ sheetId: sheet.id });
-          getSheetByPath({
-            collectionPath,
-            sheetSlug: resolvedSheetSlug,
-          }).refresh();
-        }}
-      >
-        <RotateCcw class="h-4 w-4 mr-2" />
-        Retry
-      </Button>
-    {/if}
-  </div>
+<div class="w-full max-w-4xl mx-auto py-10 px-6 space-y-8">
+  <header class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+    <div class="space-y-1.5 w-full md:w-auto">
+      <div class="flex items-center gap-3">
+        {#if isEditingName}
+          <input
+            bind:this={nameInputRef}
+            bind:value={editingName}
+            class="text-3xl font-semibold tracking-tight bg-transparent border-none outline-none focus:ring-0 p-0 m-0 w-full min-w-[300px]"
+            onkeydown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                nameInputRef?.blur();
+              }
+              if (e.key === "Escape") {
+                isCanceling = true;
+                isEditingName = false;
+              }
+            }}
+            onblur={handleRename}
+          />
+        {:else}
+          <!-- svelte-ignore a11y_click_events_have_key_events -->
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+          <h1 
+            class="text-3xl font-semibold tracking-tight cursor-text"
+            onclick={startEditingName}
+            title="Click to rename"
+          >
+            {sheet.name}
+          </h1>
+          <Button
+            variant="ghost"
+            size="icon"
+            class="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground shrink-0"
+            onclick={startEditingName}
+          >
+            <Edit2 class="h-4 w-4" />
+            <span class="sr-only">Rename sheet</span>
+          </Button>
+        {/if}
+      </div>
+      <div class="flex items-center text-sm text-muted-foreground font-medium">
+        {#if sheet.state === "ready"}
+          <span class="bg-secondary/50 px-2 py-0.5 rounded text-secondary-foreground text-xs uppercase tracking-wide">
+            {sheet.problemCount}
+            {sheet.problemCount === 1 ? "problem" : "problems"}
+          </span >
+        {:else if sheet.state === "processing"}
+          <span class="flex items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs uppercase tracking-wide">
+            Extracting<AnimatedEllipsis />
+          </span>
+        {:else if sheet.state === "failed"}
+          <div class="flex items-center gap-3 text-destructive">
+            <span class="text-xs uppercase tracking-wide font-bold">
+              {sheet.errorMessage || "Extraction failed"}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              class="h-7 px-2 text-xs rounded-md"
+              onclick={async () => {
+                await retryExtraction({ sheetId: sheet.id });
+                getSheetByPath({
+                  collectionPath,
+                  sheetSlug,
+                }).refresh();
+              }}
+            >
+              <RotateCcw class="h-3 w-3 mr-1.5" />
+              Retry
+            </Button>
+          </div>
+        {/if}
+      </div>
+    </div>
+  </header>
 
   <input
     bind:this={fileInput}
@@ -131,67 +215,86 @@
   />
 
   {#if showUploads}
-    <section class="w-full max-w-4xl space-y-3">
-      <div class="flex items-center justify-end">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={isAddingFiles}
-          onclick={() => fileInput?.click()}
-        >
-          <Plus class="h-4 w-4 mr-2" />
-          {isAddingFiles ? "Adding files..." : "Add files"}
-        </Button>
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold uppercase tracking-widest text-muted-foreground/80">Files</h2>
       </div>
 
       {#if uploads.length > 0}
-        <div class="space-y-3">
+        <div class="grid grid-cols-1 divide-y border rounded-lg overflow-hidden bg-card/30">
           {#each uploads as upload (upload.id)}
-            <div class="flex items-center gap-4 border rounded-lg bg-card p-3">
-              <div
-                class="h-12 w-12 flex-shrink-0 flex items-center justify-center bg-muted rounded overflow-hidden"
-              >
-                {#if upload.mimeType.startsWith("image/")}
-                  <img
-                    src={getRawUrl(upload.id, upload.fileName)}
-                    alt={upload.fileName}
-                    class="h-full w-full object-cover"
-                  />
-                {:else}
-                  <FileText class="h-6 w-6 text-muted-foreground" />
-                {/if}
-              </div>
-
-              <div class="flex-grow min-w-0">
-                <p class="text-sm font-medium text-foreground truncate">
-                  {upload.fileName ?? `Upload ${upload.id}`}
-                </p>
-                <p class="text-xs text-muted-foreground">
-                  {#if upload.mimeType === "application/pdf"}
-                    PDF
-                  {:else if upload.mimeType.startsWith("image/")}
-                    Image
+            <div class="flex items-center justify-between gap-4 p-4 group">
+              <div class="flex items-center gap-4 min-w-0">
+                <div class="h-10 w-10 flex-shrink-0 flex items-center justify-center bg-muted rounded-md border shadow-sm overflow-hidden">
+                  {#if upload.mimeType.startsWith("image/")}
+                    <img
+                      src={getRawUrl(upload.id, upload.fileName)}
+                      alt={upload.fileName}
+                      class="h-full w-full object-cover"
+                    />
                   {:else}
-                    File
+                    <FileText class="h-5 w-5 text-muted-foreground/70" strokeWidth={1.5} />
                   {/if}
-                </p>
+                </div>
+
+                <div class="flex-col min-w-0 flex">
+                  <a
+                    href={getRawUrl(upload.id, upload.fileName)}
+                    target="_blank"
+                    rel="noreferrer"
+                    class="text-sm font-semibold text-foreground/90 truncate hover:text-foreground hover:underline underline-offset-4 decoration-2 decoration-primary/30"
+                  >
+                    {upload.fileName ?? `Upload ${upload.id}`}
+                  </a>
+                  <span class="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider">
+                    {#if upload.mimeType === "application/pdf"}
+                      PDF Document
+                    {:else if upload.mimeType.startsWith("image/")}
+                      Image Resource
+                    {:else}
+                      System File
+                    {/if}
+                  </span>
+                </div>
               </div>
 
-              <Button
-                variant="outline"
-                size="sm"
-                href={getRawUrl(upload.id, upload.fileName)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open
-              </Button>
+              <div class="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  class="rounded-md h-8 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  href={getRawUrl(upload.id, upload.fileName)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View <ExternalLink class="h-3 w-3 ml-1.5" />
+                </Button>
+              </div>
             </div>
           {/each}
         </div>
       {:else}
-        <p class="text-sm text-muted-foreground">No raw files uploaded.</p>
+        <div class="py-16 border-2 border-dashed rounded-xl flex flex-col items-center justify-center text-center bg-muted/20">
+          <div class="h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-4">
+             <Plus class="h-6 w-6 text-muted-foreground/40" />
+          </div>
+          <p class="text-sm font-medium text-muted-foreground">No resources available.</p>
+          <p class="text-xs text-muted-foreground/60 mt-1">Upload PDF or Image files to start processing.</p>
+        </div>
       {/if}
+
+      <div class="flex justify-start pt-2">
+        <Button
+          variant="outline"
+          size="sm"
+          class="rounded-md shadow-sm h-9"
+          disabled={isAddingFiles}
+          onclick={() => fileInput?.click()}
+        >
+          <Plus class="h-4 w-4 mr-2" />
+          {isAddingFiles ? "Uploading..." : "Add Files"}
+        </Button>
+      </div>
     </section>
   {/if}
 </div>

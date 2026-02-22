@@ -113,8 +113,16 @@ export const extractProblems = command(
     mimeType: v.string(),
     fileName: v.optional(v.string()),
     processAfterUpload: v.optional(v.boolean()),
+    processCurrentUploadOnly: v.optional(v.boolean()),
   }),
-  async ({ sheetId, fileData, mimeType, fileName, processAfterUpload }) => {
+  async ({
+    sheetId,
+    fileData,
+    mimeType,
+    fileName,
+    processAfterUpload,
+    processCurrentUploadOnly,
+  }) => {
     const event = getRequestEvent();
     const uploads = (event.platform?.env as { UPLOADS?: R2Bucket } | undefined)
       ?.UPLOADS;
@@ -156,11 +164,12 @@ export const extractProblems = command(
     // Optionally defer processing until all files for this sheet are uploaded.
     const shouldProcessNow = processAfterUpload ?? true;
     if (shouldProcessNow) {
+      const targetUploadId = processCurrentUploadOnly ? uploadId : undefined;
       if (context?.waitUntil) {
-        context.waitUntil(processSheetExtraction(sheetId, uploads));
+        context.waitUntil(processSheetExtraction(sheetId, uploads, targetUploadId));
       } else {
         // Fallback: process synchronously in dev
-        await processSheetExtraction(sheetId, uploads);
+        await processSheetExtraction(sheetId, uploads, targetUploadId);
       }
     }
 
