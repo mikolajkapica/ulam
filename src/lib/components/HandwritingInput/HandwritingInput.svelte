@@ -280,21 +280,21 @@
         <Button
           variant="ghost"
           size="sm"
-          class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-background/80"
+          class="h-7.5 w-7.5 p-0 text-muted-foreground hover:bg-background/80"
           onclick={handleZoomOut}
           title="Zoom Out"
         >
           <ZoomOut class="h-4 w-4" />
         </Button>
         <div
-          class="min-w-[2.25rem] text-center text-[0.65rem] tabular-nums text-muted-foreground select-none"
+          class="min-w-9 text-center text-[0.65rem] tabular-nums text-muted-foreground select-none"
         >
           {Math.round(scale * 100)}%
         </div>
         <Button
           variant="ghost"
           size="sm"
-          class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-background/80"
+          class="h-7.5 w-7.5 p-0 text-muted-foreground hover:bg-background/80"
           onclick={handleZoomIn}
           title="Zoom In"
         >
@@ -309,7 +309,7 @@
           size="sm"
           onclick={handleUndo}
           disabled={undoStack.length === 0}
-          class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-background/80"
+          class="h-7.5 w-7.5 p-0 text-muted-foreground hover:bg-background/80"
           title="Undo"
         >
           <Undo2 class="h-4 w-4" />
@@ -319,7 +319,7 @@
           size="sm"
           onclick={handleRedo}
           disabled={redoStack.length === 0}
-          class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-background/80"
+          class="h-7.5 w-7.5 p-0 text-muted-foreground hover:bg-background/80"
           title="Redo"
         >
           <Redo2 class="h-4 w-4" />
@@ -330,7 +330,7 @@
         variant="ghost"
         size="sm"
         onclick={handleClear}
-        class="h-[1.875rem] w-[1.875rem] p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+        class="h-7.5 w-7.5 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
         title="Clear All"
       >
         <Trash2 class="h-4 w-4" />

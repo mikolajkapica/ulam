@@ -70,9 +70,7 @@ export const getSheetsByCollectionId = query(
         createdAt: schema.sheets.createdAt,
       })
       .from(schema.sheets)
-      .where(
-        matchSheetCollectionId(collectionId),
-      )
+      .where(matchSheetCollectionId(collectionId))
       .groupBy(schema.sheets.id)
       .orderBy(desc(schema.sheets.createdAt));
   },

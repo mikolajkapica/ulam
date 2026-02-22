@@ -26,7 +26,7 @@
     >
       {#if checked}
         <CircleIcon
-          class="fill-primary absolute start-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2"
+          class="fill-primary absolute inset-s-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2"
         />
       {/if}
     </div>

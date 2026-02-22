@@ -4,7 +4,10 @@ import { marked } from "marked";
 function normalizeDisplayMath(markdown: string): string {
   // marked-katex-extension requires $$ delimiters to be on separate lines.
   return markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, rawContent: string) => {
-    const content = rawContent.replace(/^\r?\n/, "").replace(/\r?\n$/, "").trim();
+    const content = rawContent
+      .replace(/^\r?\n/, "")
+      .replace(/\r?\n$/, "")
+      .trim();
     return `$$\n${content}\n$$`;
   });
 }

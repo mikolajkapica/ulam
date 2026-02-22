@@ -1,7 +1,12 @@
 <script lang="ts">
   import { cn } from "@/utils";
 
-  let { href, statement, active = false, onClick } = $props<{
+  let {
+    href,
+    statement,
+    active = false,
+    onClick,
+  } = $props<{
     href: string;
     statement: string;
     active?: boolean;

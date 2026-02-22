@@ -64,7 +64,10 @@
       </div>
     </div>
 
-    <CollectionsSection {collectionPath} onCreate={() => (isCreateDialogOpen = true)} />
+    <CollectionsSection
+      {collectionPath}
+      onCreate={() => (isCreateDialogOpen = true)}
+    />
 
     <SheetsSection {collectionPath} collectionId={collection.id} />
   </div></DropZone
