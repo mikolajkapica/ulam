@@ -236,7 +236,11 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
+    event = await stripe.webhooks.constructEventAsync(
+      payload,
+      signature,
+      webhookSecret,
+    );
   } catch (err) {
     if (debugEnabled) {
       console.error("[stripe-webhook] signature_verification_failed", {
