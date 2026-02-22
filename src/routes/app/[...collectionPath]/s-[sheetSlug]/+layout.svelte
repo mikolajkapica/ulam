@@ -246,6 +246,7 @@
       <Drawer.Root
         modal={true}
         snapPoints={[1, 1.2]}
+        shouldScaleBackground={true}
         fadeFromIndex={0}
         bind:open={isDrawerOpen}
         bind:activeSnapPoint
@@ -295,7 +296,7 @@
         </Button>
       </nav>
     </div>
-    <div class="flex-1 overflow-hidden">
+    <div class="flex-1 overflow-hidden" data-vaul-drawer-wrapper>
       <Resizable.PaneGroup direction="horizontal" class="h-full">
         <Resizable.Pane
           class="hidden md:block"
