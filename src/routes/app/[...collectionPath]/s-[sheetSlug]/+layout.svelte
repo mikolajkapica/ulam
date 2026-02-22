@@ -1,0 +1,276 @@
+<script lang="ts">
+  import * as Drawer from "$lib/components/ui/drawer";
+  import { Button } from "$lib/components/ui/button";
+  import { List, ChevronLeft, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { getSheetByPath } from "@/collections/api.remote";
+  import { getSheetUploads } from "@/sheets/api.remote";
+  import { getProblemsForSheet } from "@/problems/api.remote";
+  import { usePollingRefresh } from "@/utils/polling.svelte";
+  import { page } from "$app/state";
+  import { ScrollArea } from "@/components/ui/scroll-area";
+  import * as Resizable from "@/components/ui/resizable";
+  import { cn } from "@/utils";
+  import { SvelteMap } from "svelte/reactivity";
+
+  const { children } = $props();
+
+  const collectionPath = $derived(page.params.collectionPath ?? "");
+  const sheetSlug = $derived(page.params.sheetSlug!);
+  const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
+  const sheetHref = $derived(
+    collectionPath
+      ? `/app/${collectionPath}/s-${sheetSlug}`
+      : `/app/s-${sheetSlug}`,
+  );
+
+  const problemsRequest = $derived(getProblemsForSheet(sheet.id));
+  const uploadsRequest = $derived(getSheetUploads({ sheetId: sheet.id }));
+
+  const problems = $derived(await problemsRequest);
+  const groupedProblems = $derived.by(() => {
+    const groups = new SvelteMap<
+      string,
+      { key: string; label: string; items: Array<(typeof problems)[number]> }
+    >();
+
+    for (const problem of problems) {
+      const key = problem.sourceFileName ?? "__unknown__";
+      const label = problem.sourceFileName ?? "Unknown source file";
+      const existing = groups.get(key);
+
+      if (existing) {
+        existing.items.push(problem);
+      } else {
+        groups.set(key, { key, label, items: [problem] });
+      }
+    }
+
+    return Array.from(groups.values());
+  });
+
+  const uploads = $derived(await uploadsRequest);
+  const uploadGroups = $derived.by(() => {
+    const groups = new SvelteMap<
+      string,
+      { key: string; label: string; pendingCount: number }
+    >();
+
+    for (const upload of uploads) {
+      const label = upload.fileName ?? "Unknown source file";
+      const key = label;
+      const existing = groups.get(key);
+
+      if (existing) {
+        existing.pendingCount += 1;
+      } else {
+        groups.set(key, { key, label, pendingCount: 1 });
+      }
+    }
+
+    return Array.from(groups.values());
+  });
+
+  // Eagerly consume async-derived values so they don't trigger await_waterfall warnings.
+  $effect(() => {
+    problems;
+    uploads;
+  });
+  
+  const listGroups = $derived.by(() => {
+    if (groupedProblems.length > 0) {
+      return groupedProblems.map((group) => ({
+        key: group.key,
+        label: group.label,
+        items: group.items,
+        pendingCount: 0,
+      }));
+    }
+
+    if (sheet.state !== "processing") {
+      return [];
+    }
+
+    return uploadGroups.map((group) => ({
+      key: group.key,
+      label: group.label,
+      items: [] as Array<(typeof problems)[number]>,
+      pendingCount: group.pendingCount,
+    }));
+  });
+  
+  const showFileGroups = $derived(
+    listGroups.length > 1 ||
+      (sheet.state === "processing" && listGroups.length > 0),
+  );
+
+  // Poll problems list while any problem is in a processing state
+  usePollingRefresh({
+    shouldPoll: () =>
+      sheet.state === "processing" ||
+      problems.some((p) => p.state === "pending" || p.state === "solving"),
+    refresh: () => getProblemsForSheet(sheet.id).refresh(),
+  });
+
+  const problemId = $derived(page.params.problemId);
+  let isDrawerOpen = $state(false);
+  let collapsedGroups = $state<Record<string, boolean>>({});
+
+  function isGroupCollapsed(groupKey: string): boolean {
+    return collapsedGroups[groupKey] === true;
+  }
+
+  function toggleGroup(groupKey: string) {
+    collapsedGroups = {
+      ...collapsedGroups,
+      [groupKey]: !isGroupCollapsed(groupKey),
+    };
+  }
+</script>
+
+{#snippet list()}
+  <div class="flex flex-col h-full">
+    <ScrollArea class="flex-1">
+      <div class="divide-y border-b">
+        {#if showFileGroups}
+          {#each listGroups as group (group.key)}
+            <button
+              type="button"
+              onclick={() => toggleGroup(group.key)}
+              class="w-full px-4 py-2 bg-muted/40 border-t text-xs font-medium text-muted-foreground flex items-center gap-2 hover:bg-muted/60"
+            >
+              {#if isGroupCollapsed(group.key)}
+                <ChevronRight class="h-3 w-3 shrink-0" />
+              {:else}
+                <ChevronDown class="h-3 w-3 shrink-0" />
+              {/if}
+              <span class="truncate text-left">{group.label}</span>
+              <span class="ml-auto shrink-0 text-[10px]">
+                {group.items.length > 0
+                  ? group.items.length
+                  : group.pendingCount}
+              </span>
+            </button>
+            {#if !isGroupCollapsed(group.key)}
+              {#each group.items as p (p.id)}
+                <a
+                  href={`${sheetHref}/p-${p.id}`}
+                  onclick={() => (isDrawerOpen = false)}
+                  class={cn(
+                    "block w-full text-left p-4 pr-0 hover:bg-accent/50",
+                    problemId === p.id && "bg-accent",
+                  )}
+                >
+                  <p class="text-sm overflow-hidden whitespace-nowrap">
+                    {p.statement}
+                  </p>
+                </a>
+              {/each}
+            {/if}
+          {/each}
+        {:else}
+          {#each problems as p (p.id)}
+            <a
+              href={`${sheetHref}/p-${p.id}`}
+              onclick={() => (isDrawerOpen = false)}
+              class={cn(
+                "block w-full text-left p-4 pr-0 hover:bg-accent/50",
+                problemId === p.id && "bg-accent",
+              )}
+            >
+              <p class="text-sm overflow-hidden whitespace-nowrap">
+                {p.statement}
+              </p>
+            </a>
+          {/each}
+        {/if}
+        {#if sheet.state === "processing"}
+          {#each Array(problems.length > 0 ? 3 : 10) as _, i (i)}
+            <div class="p-4">
+              <div
+                class="h-4 w-full rounded bg-muted animate-pulse"
+                style="animation-delay: {i * 150}ms"
+              ></div>
+            </div>
+          {/each}
+        {/if}
+      </div>
+    </ScrollArea>
+  </div>
+{/snippet}
+
+<div class="h-screen overflow-hidden flex flex-col">
+  <header
+    class="flex items-center justify-between p-2 border-b bg-background md:hidden"
+  >
+    <a href={`/app/${collectionPath}`}>
+      <Button
+        variant="ghost"
+        size="icon"
+        class="h-8 w-8 shrink-0"
+        aria-label="Back to collection"
+      >
+        <ChevronLeft class="h-4 w-4" />
+      </Button>
+    </a>
+    <a
+      href={sheetHref}
+      class="mx-2 flex-1 font-semibold text-sm truncate text-center hover:underline"
+    >
+      {sheet.name}
+    </a>
+    <Drawer.Root bind:open={isDrawerOpen}>
+      <Button
+        variant="ghost"
+        size="icon"
+        onclick={() => (isDrawerOpen = true)}
+        aria-label="Open problems list"
+      >
+        <List class="h-5 w-5" />
+      </Button>
+      <Drawer.Content class="h-[80vh]">
+        <div class="h-full overflow-hidden">
+          {@render list()}
+        </div>
+      </Drawer.Content>
+    </Drawer.Root>
+  </header>
+  <div class="flex-1 overflow-hidden">
+    <Resizable.PaneGroup direction="horizontal" class="h-full">
+      <Resizable.Pane
+        class="hidden md:block"
+        defaultSize={24}
+        minSize={16}
+        maxSize={40}
+      >
+        <aside
+          class="h-full border-r bg-background flex-col overflow-hidden md:flex"
+        >
+          <header class="flex items-center p-2 border-b shrink-0">
+            <a href={`/app/${collectionPath}`}>
+              <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
+                <ChevronLeft class="h-4 w-4" />
+              </Button>
+            </a>
+            <a
+              href={sheetHref}
+              class="ml-2 font-semibold text-sm truncate hover:underline"
+            >
+              {sheet.name}
+            </a>
+          </header>
+          <div class="flex-1 overflow-hidden">
+            {@render list()}
+          </div>
+        </aside>
+      </Resizable.Pane>
+      <Resizable.Handle class="hidden md:flex hover:bg-border/80 w-0" />
+      <Resizable.Pane defaultSize={76} minSize={40}>
+        <main class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8">
+          {#key problemId}
+            {@render children()}
+          {/key}
+        </main>
+      </Resizable.Pane>
+    </Resizable.PaneGroup>
+  </div>
+</div>
