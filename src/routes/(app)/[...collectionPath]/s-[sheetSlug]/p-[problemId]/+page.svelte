@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { marked } from "marked";
   import katex from "katex";
   import { Button } from "$lib/components/ui/button";
   import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
+  import ClientOnly from "$lib/components/ClientOnly.svelte";
   import { ScrollArea } from "$lib/components/ui/scroll-area";
   import {
     Tabs,
@@ -53,15 +53,10 @@
     verdict: string;
     details: string;
   } | null>(null);
-  let hasMounted = $state(false);
 
   // Resizable container logic
   let containerHeight = $state(500);
   let isResizing = $state(false);
-
-  onMount(() => {
-    hasMounted = true;
-  });
 
   function normalizeDisplayMath(markdown: string): string {
     // marked-katex-extension requires $$ delimiters to be on separate lines.
@@ -127,8 +122,9 @@
   }
 
   function handleResizeStart(e: PointerEvent) {
+    const target = e.currentTarget as Element;
     isResizing = true;
-    (e.target as Element).setPointerCapture(e.pointerId);
+    target.setPointerCapture(e.pointerId);
   }
 
   function handleResizeMove(e: PointerEvent) {
@@ -138,8 +134,11 @@
 
   function handleResizeEnd(e: PointerEvent) {
     if (!isResizing) return;
+    const target = e.currentTarget as Element;
     isResizing = false;
-    (e.target as Element).releasePointerCapture(e.pointerId);
+    if (target.hasPointerCapture(e.pointerId)) {
+      target.releasePointerCapture(e.pointerId);
+    }
   }
 
   async function handleCheckAnswer() {
@@ -191,89 +190,81 @@
       </div>
     </div>
 
-    {#if hasMounted}
-      <div
-        class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
-        style="height: {containerHeight}px"
-      >
-        <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
-          <div
-            class="w-full bg-muted shrink-0 flex items-center justify-between"
-          >
-            <TabsList>
-              <TabsTrigger value="handwriting">Draw</TabsTrigger>
-              <TabsTrigger value="text">Type</TabsTrigger>
-            </TabsList>
-          </div>
-
-          <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
-            <TextareaWithLineNumbers
-              value={userSolution}
-              language={inputLanguage}
-              oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
-                handleInput(e.currentTarget.value)}
-              placeholder="Your solution..."
-              class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
-            />
-            <div class="absolute bottom-2 right-2 z-10">
-              <Select.Root
-                type="single"
-                value={inputLanguage}
-                onValueChange={(v: string | undefined) =>
-                  (inputLanguage = v ?? "text")}
-              >
-                <Select.Trigger class="text-[12px] h-7! px-2 bg-background/80">
-                  {inputLanguage === "text"
-                    ? "Txt"
-                    : inputLanguage === "tex"
-                      ? "TeX"
-                      : "Typst"}
-                </Select.Trigger>
-                <Select.Content side="top">
-                  <Select.Item value="text" class="text-[12px] h-7!"
-                    >Txt</Select.Item
-                  >
-                  <Select.Item value="tex" class="text-[12px] h-7!"
-                    >TeX</Select.Item
-                  >
-                  <Select.Item value="typst" class="text-[12px] h-7!"
-                    >Typst</Select.Item
-                  >
-                </Select.Content>
-              </Select.Root>
-            </div>
-          </TabsContent>
-
-          <TabsContent
-            value="handwriting"
-            class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
-          >
-            <div class="h-full w-full">
-              <HandwritingInput />
-            </div>
-          </TabsContent>
-        </Tabs>
-
-        <div
-          role="button"
-          tabindex="0"
-          aria-label="Resize handle"
-          class="h-4 w-full bg-muted border-t border-border flex items-center justify-center cursor-ns-resize hover:bg-muted/80 touch-none shrink-0"
-          onpointerdown={handleResizeStart}
-          onpointermove={handleResizeMove}
-          onpointerup={handleResizeEnd}
-          onpointercancel={handleResizeEnd}
-        >
-          <GripHorizontal class="w-4 h-4 text-muted-foreground" />
+    <div
+      class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
+      style="height: {containerHeight}px"
+    >
+      <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
+        <div class="w-full bg-muted shrink-0 flex items-center justify-between">
+          <TabsList>
+            <TabsTrigger value="handwriting">Draw</TabsTrigger>
+            <TabsTrigger value="text">Type</TabsTrigger>
+          </TabsList>
         </div>
-      </div>
-    {:else}
+
+        <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
+          <TextareaWithLineNumbers
+            value={userSolution}
+            language={inputLanguage}
+            oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
+              handleInput(e.currentTarget.value)}
+            placeholder="Your solution..."
+            class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
+          />
+          <div class="absolute bottom-2 right-2 z-10">
+            <Select.Root
+              type="single"
+              value={inputLanguage}
+              onValueChange={(v: string | undefined) =>
+                (inputLanguage = v ?? "text")}
+            >
+              <Select.Trigger class="text-[12px] h-7! px-2 bg-background/80">
+                {inputLanguage === "text"
+                  ? "Txt"
+                  : inputLanguage === "tex"
+                    ? "TeX"
+                    : "Typst"}
+              </Select.Trigger>
+              <Select.Content side="top">
+                <Select.Item value="text" class="text-[12px] h-7!"
+                  >Txt</Select.Item
+                >
+                <Select.Item value="tex" class="text-[12px] h-7!"
+                  >TeX</Select.Item
+                >
+                <Select.Item value="typst" class="text-[12px] h-7!"
+                  >Typst</Select.Item
+                >
+              </Select.Content>
+            </Select.Root>
+          </div>
+        </TabsContent>
+
+        <TabsContent
+          value="handwriting"
+          class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
+        >
+          <div class="h-full w-full">
+            <ClientOnly>
+              <HandwritingInput />
+            </ClientOnly>
+          </div>
+        </TabsContent>
+      </Tabs>
+
       <div
-        class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto h-[320px]"
+        role="button"
+        tabindex="0"
+        aria-label="Resize handle"
+        class="h-4 w-full bg-muted border-t border-border flex items-center justify-center cursor-ns-resize hover:bg-muted/80 touch-none shrink-0"
+        onpointerdown={handleResizeStart}
+        onpointermove={handleResizeMove}
+        onpointerup={handleResizeEnd}
+        onpointercancel={handleResizeEnd}
       >
-        <div class="h-9 bg-muted/40 border-b border-border"></div>
+        <GripHorizontal class="w-4 h-4 text-muted-foreground" />
       </div>
-    {/if}
+    </div>
 
     <div class="max-w-3xl mx-auto space-y-8">
       <Button
