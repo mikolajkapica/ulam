@@ -7,6 +7,7 @@
   import { usePollingRefresh } from "@/utils/polling.svelte";
   import { page } from "$app/state";
   import { ScrollArea } from "@/components/ui/scroll-area";
+  import * as Resizable from "@/components/ui/resizable";
   import { cn } from "@/utils";
 
   const { children } = $props();
@@ -67,7 +68,7 @@
   </div>
 {/snippet}
 
-<div class="h-screen overflow-hidden flex flex-col md:flex-row">
+<div class="h-screen overflow-hidden flex flex-col">
   <header class="flex items-center justify-between p-2 border-b bg-background md:hidden">
     <a href={`/${collectionPath}`}>
       <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" aria-label="Back to collection">
@@ -93,24 +94,33 @@
       </Drawer.Content>
     </Drawer.Root>
   </header>
-  <aside class="hidden md:flex md:w-72 lg:w-80 border-r bg-background flex-col">
-    <header class="flex items-center p-2 border-b shrink-0">
-      <a href={`/${collectionPath}`}>
-        <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
-          <ChevronLeft class="h-4 w-4" />
-        </Button>
-      </a>
-      <a href={sheetHref} class="ml-2 font-semibold text-sm truncate hover:underline">
-        {sheet.name}
-      </a>
-    </header>
-    <div class="flex-1 overflow-hidden">
-      {@render list()}
-    </div>
-  </aside>
-  <main class="flex-1 overflow-hidden px-4 md:px-6 lg:px-8">
-    {#key problemId}
-      {@render children()}
-    {/key}
-  </main>
+  <div class="flex-1 overflow-hidden">
+    <Resizable.PaneGroup direction="horizontal" class="h-full">
+      <Resizable.Pane class="hidden md:block" defaultSize={24} minSize={16} maxSize={40}>
+        <aside class="h-full border-r bg-background flex-col overflow-hidden md:flex">
+          <header class="flex items-center p-2 border-b shrink-0">
+            <a href={`/${collectionPath}`}>
+              <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
+                <ChevronLeft class="h-4 w-4" />
+              </Button>
+            </a>
+            <a href={sheetHref} class="ml-2 font-semibold text-sm truncate hover:underline">
+              {sheet.name}
+            </a>
+          </header>
+          <div class="flex-1 overflow-hidden">
+            {@render list()}
+          </div>
+        </aside>
+      </Resizable.Pane>
+      <Resizable.Handle class="hidden md:flex hover:bg-border/80" />
+      <Resizable.Pane defaultSize={76} minSize={40}>
+        <main class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8">
+          {#key problemId}
+            {@render children()}
+          {/key}
+        </main>
+      </Resizable.Pane>
+    </Resizable.PaneGroup>
+  </div>
 </div>
