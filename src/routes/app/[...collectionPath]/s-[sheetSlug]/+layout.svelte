@@ -6,6 +6,7 @@
     ChevronLeft,
     ChevronDown,
     ChevronRight,
+    ChevronUp,
   } from "@lucide/svelte";
   import { getSheetByPath } from "@/collections/api.remote";
   import { getSheetUploads } from "@/sheets/api.remote";
@@ -174,11 +175,14 @@
   });
 
   const problemId = $derived(page.params.problemId);
-  const mobileDrawerPeekHeight = 0.16;
-  const mobileDrawerExpandedHeight = 0.88;
+  const mobileDrawerPeekHeight = "120px";
+  const mobileDrawerExpandedHeight = "85vh";
   let isDrawerOpen = $state(true);
   let mobileActiveSnapPoint = $state<number | string | null>(
     mobileDrawerPeekHeight,
+  );
+  const isMobileDrawerCollapsed = $derived(
+    mobileActiveSnapPoint === mobileDrawerPeekHeight,
   );
   let collapsedGroups = $state<Record<string, boolean>>({});
 
@@ -198,15 +202,12 @@
     mobileActiveSnapPoint = mobileDrawerPeekHeight;
   }
 
-  function toggleMobileDrawer() {
+  function expandMobileDrawer() {
     isDrawerOpen = true;
-    mobileActiveSnapPoint =
-      mobileActiveSnapPoint === mobileDrawerExpandedHeight
-        ? mobileDrawerPeekHeight
-        : mobileDrawerExpandedHeight;
+    mobileActiveSnapPoint = mobileDrawerExpandedHeight;
   }
 
-  // Keep mobile drawer as a persistent peekable panel.
+  // Keep the drawer visible on mobile by snapping to peek instead of closing.
   $effect(() => {
     if (!isDrawerOpen) {
       isDrawerOpen = true;
@@ -310,7 +311,6 @@
       {sheetName}
     </a>
     <Drawer.Root
-      defaultOpen={true}
       bind:open={isDrawerOpen}
       bind:activeSnapPoint={mobileActiveSnapPoint}
       snapPoints={[mobileDrawerPeekHeight, mobileDrawerExpandedHeight]}
@@ -320,19 +320,26 @@
       <Button
         variant="ghost"
         size="icon"
-        onclick={toggleMobileDrawer}
-        aria-label="Toggle problems list"
+        onclick={expandMobileDrawer}
+        aria-label="Open problems list"
       >
         <List class="h-5 w-5" />
       </Button>
-      <Drawer.Content
-        showOverlay={false}
-        class="!z-[130] h-[100svh] max-h-[100svh]"
-      >
-        <div class="h-full overflow-hidden pt-1">
-          <div class="h-full overflow-hidden">
-            {@render list()}
-          </div>
+      <Drawer.Content showOverlay={false} class="h-[85vh]">
+        <div class="h-full overflow-hidden flex flex-col">
+          <button
+            type="button"
+            class="w-full shrink-0 px-4 py-2 border-b bg-background/95 text-muted-foreground text-xs font-medium flex items-center justify-between hover:bg-muted/40"
+            onclick={expandMobileDrawer}
+          >
+            <span class="uppercase tracking-wide">Problems</span>
+            <ChevronUp class="h-4 w-4" />
+          </button>
+          {#if !isMobileDrawerCollapsed}
+            <div class="flex-1 overflow-hidden">
+              {@render list()}
+            </div>
+          {/if}
         </div>
       </Drawer.Content>
     </Drawer.Root>
