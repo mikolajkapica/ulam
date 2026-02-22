@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as Drawer from "$lib/components/ui/drawer";
   import { Button } from "$lib/components/ui/button";
-  import { List, ChevronLeft, ChevronDown, ChevronRight } from "@lucide/svelte";
+  import { ChevronLeft, ChevronDown, ChevronRight } from "@lucide/svelte";
   import { getSheetByPath } from "@/collections/api.remote";
   import { getSheetUploads } from "@/sheets/api.remote";
   import { getProblemsForSheet } from "@/problems/api.remote";
@@ -141,12 +141,7 @@
   });
 
   const problemId = $derived(page.params.problemId);
-  const mobileDrawerPeekHeight = "120px";
-  const mobileDrawerExpandedHeight = "85vh";
-  let isDrawerOpen = $state(true);
-  let mobileActiveSnapPoint = $state<number | string | null>(
-    mobileDrawerPeekHeight,
-  );
+  let activeSnapPoint = $state<number | string | null>(0.3);
   let collapsedGroups = $state<Record<string, boolean>>({});
 
   function isGroupCollapsed(groupKey: string): boolean {
@@ -158,16 +153,6 @@
       ...collapsedGroups,
       [groupKey]: !isGroupCollapsed(groupKey),
     };
-  }
-
-  function collapseMobileDrawer() {
-    isDrawerOpen = true;
-    mobileActiveSnapPoint = mobileDrawerPeekHeight;
-  }
-
-  function expandMobileDrawer() {
-    isDrawerOpen = true;
-    mobileActiveSnapPoint = mobileDrawerExpandedHeight;
   }
 </script>
 
@@ -199,7 +184,6 @@
                 {#each group.items as p (p.id)}
                   <ProblemListItem
                     href={`${sheetHref}/p-${p.id}`}
-                    onClick={collapseMobileDrawer}
                     statement={p.statement}
                     active={problemId === p.id}
                   />
@@ -220,7 +204,6 @@
           {#each problems as p (p.id)}
             <ProblemListItem
               href={`${sheetHref}/p-${p.id}`}
-              onClick={collapseMobileDrawer}
               statement={p.statement}
               active={problemId === p.id}
             />
@@ -243,85 +226,59 @@
 
 {#if sheet}
   <div class="h-screen overflow-hidden flex flex-col">
-  <header
-    class="flex items-center justify-between p-2 border-b bg-background md:hidden"
-  >
-    <a href={`/app/${collectionPath}`}>
-      <Button
-        variant="ghost"
-        size="icon"
-        class="h-8 w-8 shrink-0"
-        aria-label="Back to collection"
+    <div class="md:hidden">
+      <Drawer.Root
+        snapPoints={[0.3, 1.2]}
+        modal={false}
+        open={true}
+        defaultOpen
+        bind:activeSnapPoint
       >
-        <ChevronLeft class="h-4 w-4" />
-      </Button>
-    </a>
-    <a
-      href={sheetHref}
-      class="mx-2 flex-1 font-semibold text-sm truncate text-center hover:underline"
-    >
-      {sheetName}
-    </a>
-    <Drawer.Root
-      bind:open={isDrawerOpen}
-      bind:activeSnapPoint={mobileActiveSnapPoint}
-      snapPoints={[mobileDrawerPeekHeight, mobileDrawerExpandedHeight]}
-      dismissible={false}
-      modal={false}
-    >
-      <Button
-        variant="ghost"
-        size="icon"
-        onclick={expandMobileDrawer}
-        aria-label="Open problems list"
-      >
-        <List class="h-5 w-5" />
-      </Button>
-      <Drawer.Content class="h-[85vh]">
-        <div class="h-full overflow-hidden">
-          {@render list()}
-        </div>
-      </Drawer.Content>
-    </Drawer.Root>
-  </header>
-  <div class="flex-1 overflow-hidden">
-    <Resizable.PaneGroup direction="horizontal" class="h-full">
-      <Resizable.Pane
-        class="hidden md:block"
-        defaultSize={24}
-        minSize={16}
-        maxSize={40}
-      >
-        <aside
-          class="h-full border-r bg-background flex-col overflow-hidden md:flex"
-        >
-          <header class="flex items-center p-2 border-b shrink-0">
-            <a href={`/app/${collectionPath}`}>
-              <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
-                <ChevronLeft class="h-4 w-4" />
-              </Button>
-            </a>
-            <a
-              href={sheetHref}
-              class="ml-2 font-semibold text-sm truncate hover:underline"
-            >
-              {sheetName}
-            </a>
-          </header>
-          <div class="flex-1 overflow-hidden">
+        <Drawer.Content class="h-dvh" showOverlay={false}>
+          <div class="h-full overflow-hidden">
             {@render list()}
           </div>
-        </aside>
-      </Resizable.Pane>
-      <Resizable.Handle class="hidden md:flex hover:bg-border/80 w-0" />
-      <Resizable.Pane defaultSize={76} minSize={40}>
-        <main class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8">
-          {#key problemId}
-            {@render children()}
-          {/key}
-        </main>
-      </Resizable.Pane>
-    </Resizable.PaneGroup>
-  </div>
+        </Drawer.Content>
+      </Drawer.Root>
+    </div>
+    <div class="flex-1 overflow-hidden">
+      <Resizable.PaneGroup direction="horizontal" class="h-full">
+        <Resizable.Pane
+          class="hidden md:block"
+          defaultSize={24}
+          minSize={16}
+          maxSize={40}
+        >
+          <aside
+            class="h-full border-r bg-background flex-col overflow-hidden md:flex"
+          >
+            <header class="flex items-center p-2 border-b shrink-0">
+              <a href={`/app/${collectionPath}`}>
+                <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
+                  <ChevronLeft class="h-4 w-4" />
+                </Button>
+              </a>
+              <a
+                href={sheetHref}
+                class="ml-2 font-semibold text-sm truncate hover:underline"
+              >
+                {sheetName}
+              </a>
+            </header>
+            <div class="flex-1 overflow-hidden">
+              {@render list()}
+            </div>
+          </aside>
+        </Resizable.Pane>
+        <Resizable.Handle class="hidden md:flex hover:bg-border/80 w-0" />
+        <Resizable.Pane defaultSize={76} minSize={40}>
+          <main class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8">
+            {#key problemId}
+              {@render children()}
+            {/key}
+          </main>
+        </Resizable.Pane>
+      </Resizable.PaneGroup>
+    </div>
   </div>
 {/if}
