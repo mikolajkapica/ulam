@@ -7,6 +7,8 @@ declare global {
     // interface Error {}
     interface Locals {
       db: D1Database;
+      session?: Record<string, unknown> | null;
+      user?: Record<string, unknown> | null;
     }
     // interface PageData {}
     // interface PageState {}

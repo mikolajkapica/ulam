@@ -1,4 +1,5 @@
 import type { Handle } from "@sveltejs/kit";
+import { building } from "$app/environment";
 import { initDb } from "$lib/server/db";
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -10,6 +11,19 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   await initDb(db);
+  event.locals.db = db;
 
-  return resolve(event);
+  const { auth } = await import("$lib/auth");
+  const { svelteKitHandler } = await import("better-auth/svelte-kit");
+
+  const session = await auth.api.getSession({
+    headers: event.request.headers,
+  });
+
+  if (session) {
+    event.locals.session = session.session;
+    event.locals.user = session.user;
+  }
+
+  return svelteKitHandler({ event, resolve, auth, building });
 };
