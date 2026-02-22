@@ -19,6 +19,9 @@
     throw new Error("Missing sheetSlug in URL parameters");
   }
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
+  const sheetHref = $derived(
+    collectionPath ? `/${collectionPath}/s-${sheetSlug}` : `/s-${sheetSlug}`,
+  );
 
   const problems = $derived(await getProblemsForSheet(sheet.id));
 
@@ -75,7 +78,15 @@
                 <ChevronLeft class="h-4 w-4" />
               </Button>
             </a>
-            <h1 class="ml-2 font-semibold text-sm truncate">Problems</h1>
+            <div class="ml-2 flex items-center gap-2">
+              <h1 class="font-semibold text-sm truncate">Problems</h1>
+              <a
+                href={sheetHref}
+                class="text-xs text-muted-foreground hover:text-foreground"
+              >
+                Sheet overview
+              </a>
+            </div>
           </header>
           <div class="flex-1 overflow-hidden">
             {@render list()}
@@ -109,9 +120,17 @@
         </div>
       </Drawer.Content>
     </Drawer.Root>
-    <h1 class="ml-2 font-semibold text-sm truncate">
-      {problemId ? "Problem Details" : "Select a Problem"}
-    </h1>
+    <div class="ml-2 flex items-center gap-2 flex-1">
+      <h1 class="font-semibold text-sm truncate">
+        {problemId ? "Problem Details" : "Select a Problem"}
+      </h1>
+      <a
+        href={sheetHref}
+        class="text-xs text-muted-foreground hover:text-foreground ml-auto"
+      >
+        Sheet overview
+      </a>
+    </div>
   </header>
   <main class="flex-1 overflow-hidden">
     <Resizable.PaneGroup direction="horizontal" class="h-full">

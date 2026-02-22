@@ -290,3 +290,20 @@ export const retrySheetExtraction = command(
     return { success: true };
   },
 );
+
+export const getSheetUploads = query(
+  v.object({ sheetId: v.string() }),
+  async ({ sheetId }) => {
+    const db = getDb();
+    return await db
+      .select({
+        id: schema.uploads.id,
+        mimeType: schema.uploads.mimeType,
+        fileName: schema.uploads.fileName,
+        createdAt: schema.uploads.createdAt,
+      })
+      .from(schema.uploads)
+      .where(eq(schema.uploads.sheetId, sheetId))
+      .orderBy(desc(schema.uploads.createdAt));
+  },
+);
