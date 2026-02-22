@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import DropZone from "$lib/components/DropZone.svelte";
   import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
@@ -19,17 +20,34 @@
   import { CircleHelp, CreditCard, LogOut, Settings } from "@lucide/svelte";
 
   type AppUser = {
+    id?: string | null;
     name?: string | null;
     email?: string | null;
     image?: string | null;
   };
 
-  const { data } = $props<{ data: { user: AppUser | null } }>();
+  type BillingData = {
+    status: string | null;
+    currentPeriodEnd: number | null;
+    isActiveSubscription: boolean;
+  };
+
+  const { data } = $props<{
+    data: { user: AppUser | null; billing: BillingData };
+  }>();
 
   let isCreateDialogOpen = $state(false);
+  let isBillingRedirectPending = $state(false);
   const user = $derived(data.user);
+  const billing = $derived(data.billing);
   const displayName = $derived(
     user?.name?.trim() || user?.email?.trim() || "User",
+  );
+  const subscriptionActionLabel = $derived(
+    billing?.isActiveSubscription ? "Manage subscription" : "Subscribe - $5/mo",
+  );
+  const subscriptionStatusLabel = $derived(
+    billing?.status ? billing.status.replaceAll("_", " ") : "free",
   );
   const initials = $derived(
     displayName
@@ -61,6 +79,39 @@
     toast(`${label} coming soon`);
   }
 
+  async function handleSubscription() {
+    if (isBillingRedirectPending) {
+      return;
+    }
+
+    isBillingRedirectPending = true;
+    const hasActiveSubscription = billing?.isActiveSubscription ?? false;
+    const endpoint = hasActiveSubscription
+      ? "/api/stripe/portal"
+      : "/api/stripe/checkout";
+    const fallbackError = hasActiveSubscription
+      ? "Unable to open subscription portal"
+      : "Unable to start subscription checkout";
+
+    try {
+      const response = await fetch(endpoint, { method: "POST" });
+      const payload = (await response.json().catch(() => null)) as
+        | { url?: string; error?: string }
+        | null;
+
+      if (!response.ok || !payload?.url) {
+        toast.error(payload?.error ?? fallbackError);
+        return;
+      }
+
+      window.location.href = payload.url;
+    } catch {
+      toast.error(fallbackError);
+    } finally {
+      isBillingRedirectPending = false;
+    }
+  }
+
   async function handleSignOut() {
     await authClient.signOut({
       fetchOptions: {
@@ -70,6 +121,22 @@
       },
     });
   }
+
+  onMount(() => {
+    const currentUrl = new URL(window.location.href);
+    const billingResult = currentUrl.searchParams.get("billing");
+
+    if (billingResult === "success") {
+      toast.success("Subscription flow completed");
+    } else if (billingResult === "canceled") {
+      toast("Subscription checkout canceled");
+    }
+
+    if (billingResult) {
+      currentUrl.searchParams.delete("billing");
+      window.history.replaceState(window.history.state, "", currentUrl);
+    }
+  });
 </script>
 
 <DropZone
@@ -105,15 +172,25 @@
             {#if user?.email}
               <p class="text-xs text-muted-foreground mt-1">{user.email}</p>
             {/if}
+            <p class="text-xs text-muted-foreground mt-1 capitalize">
+              Plan: {subscriptionStatusLabel}
+            </p>
           </DropdownMenu.Label>
           <DropdownMenu.Separator />
           <DropdownMenu.Item onclick={() => handleMenuAction("Settings")}>
             <Settings />
             Settings
           </DropdownMenu.Item>
-          <DropdownMenu.Item onclick={() => handleMenuAction("Subscription")}>
+          <DropdownMenu.Item
+            disabled={isBillingRedirectPending}
+            onclick={handleSubscription}
+          >
             <CreditCard />
-            Subscription
+            {#if isBillingRedirectPending}
+              Redirecting...
+            {:else}
+              {subscriptionActionLabel}
+            {/if}
           </DropdownMenu.Item>
           <DropdownMenu.Item onclick={() => handleMenuAction("Help")}>
             <CircleHelp />

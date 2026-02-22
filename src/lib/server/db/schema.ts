@@ -68,6 +68,26 @@ export const users = sqliteTable("user", {
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 
+export const subscriptions = sqliteTable("subscription", {
+  id: text("id").primaryKey(),
+  userId: text("userId")
+    .notNull()
+    .unique()
+    .references(() => users.id),
+  stripeCustomerId: text("stripeCustomerId").notNull().unique(),
+  stripeSubscriptionId: text("stripeSubscriptionId").unique(),
+  stripePriceId: text("stripePriceId"),
+  status: text("status").notNull(),
+  currentPeriodEnd: integer("currentPeriodEnd"),
+  cancelAtPeriodEnd: integer("cancelAtPeriodEnd", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  createdAt: integer("createdAt").notNull(),
+  updatedAt: integer("updatedAt").notNull(),
+});
+export type Subscription = typeof subscriptions.$inferSelect;
+export type NewSubscription = typeof subscriptions.$inferInsert;
+
 export const sessions = sqliteTable("session", {
   id: text("id").primaryKey(),
   userId: text("userId")
