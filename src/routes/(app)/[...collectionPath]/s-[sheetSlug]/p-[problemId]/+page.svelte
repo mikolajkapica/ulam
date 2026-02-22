@@ -245,7 +245,7 @@
 
       <Accordion.Root type="multiple">
         {#each problem.hintSteps ?? [] as step, index (step)}
-          <Accordion.Item value="step-{index}">
+          <Accordion.Item value={`step-${index}`}>
             <Accordion.Trigger>Hint Step {index + 1}</Accordion.Trigger>
             <Accordion.Content
               class="prose prose-sm max-w-none dark:prose-invert "
