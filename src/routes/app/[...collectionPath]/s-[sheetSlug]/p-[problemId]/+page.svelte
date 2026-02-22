@@ -140,8 +140,8 @@
       <Tabs bind:value={inputTab} class="gap-0 flex-1 flex flex-col h-full">
         <div class="w-full bg-muted shrink-0 flex items-center justify-between">
           <TabsList>
-            <TabsTrigger value="handwriting">Draw</TabsTrigger>
             <TabsTrigger value="text">Type</TabsTrigger>
+            <TabsTrigger value="handwriting">Draw</TabsTrigger>
           </TabsList>
         </div>
 

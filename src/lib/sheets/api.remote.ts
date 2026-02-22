@@ -4,7 +4,10 @@ import { getDb, schema } from "$lib/server/db";
 import { eq, and, isNull, desc } from "drizzle-orm";
 import { slugify } from "$lib/utils";
 import { matchSheetCollectionId } from "$lib/server/db/predicates";
-import { getUploadsBucketOrThrow, runInBackground } from "$lib/server/context";
+import {
+  createBackgroundRunner,
+  getUploadsBucketOrThrow,
+} from "$lib/server/context";
 
 import { processSheetExtraction } from "$lib/server/processing";
 
@@ -178,6 +181,7 @@ export const updateSheetState = command(
 export const retryExtraction = command(
   v.object({ sheetId: v.string() }),
   async ({ sheetId }) => {
+    const runInBackground = createBackgroundRunner();
     const db = getDb();
     const uploads = getUploadsBucketOrThrow();
 
@@ -213,6 +217,7 @@ export const retrySheetExtraction = command(
     fileName: v.optional(v.string()),
   }),
   async ({ sheetId, fileData, mimeType, fileName }) => {
+    const runInBackground = createBackgroundRunner();
     const db = getDb();
     const uploads = getUploadsBucketOrThrow();
 

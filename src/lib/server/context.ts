@@ -12,16 +12,18 @@ export function getUploadsBucketOrThrow() {
   return uploads;
 }
 
-export async function runInBackground(task: Promise<void>) {
+export function createBackgroundRunner() {
   const event = getRequestEvent();
   const context = event.platform?.context as
     | { waitUntil?: (promise: Promise<unknown>) => void }
     | undefined;
 
-  if (context?.waitUntil) {
-    context.waitUntil(task);
-    return;
-  }
+  return async (task: Promise<void>) => {
+    if (context?.waitUntil) {
+      context.waitUntil(task);
+      return;
+    }
 
-  await task;
+    await task;
+  };
 }

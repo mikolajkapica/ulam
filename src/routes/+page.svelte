@@ -16,10 +16,10 @@
 >
   <!-- Subtle Grid Background -->
   <div
-    class="pointer-events-none absolute inset-0 z-0 flex justify-center opacity-30 [mask-image:linear-gradient(to_bottom,white,transparent)]"
+    class="pointer-events-none absolute inset-0 z-0 flex justify-center opacity-30 mask-[linear-gradient(to_bottom,white,transparent)]"
   >
     <div
-      class="absolute inset-0 bg-[linear-gradient(to_right,#8080801a_1px,transparent_1px),linear-gradient(to_bottom,#8080801a_1px,transparent_1px)] bg-[size:24px_24px]"
+      class="absolute inset-0 bg-[linear-gradient(to_right,#8080801a_1px,transparent_1px),linear-gradient(to_bottom,#8080801a_1px,transparent_1px)] bg-size-[24px_24px]"
     ></div>
   </div>
 
@@ -112,7 +112,7 @@
         </div>
 
         <!-- App Body -->
-        <div class="flex h-[400px] w-full">
+        <div class="flex h-100 w-full">
           <!-- Sidebar (List of Problems) -->
           <aside
             class="w-56 border-r border-border/50 flex flex-col bg-muted/5 text-left"
@@ -292,7 +292,7 @@
             </div>
 
             <div
-              class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-background to-transparent pointer-events-none"
+              class="absolute bottom-0 left-0 right-0 h-12 bg-linear-to-t from-background to-transparent pointer-events-none"
             ></div>
           </main>
         </div>

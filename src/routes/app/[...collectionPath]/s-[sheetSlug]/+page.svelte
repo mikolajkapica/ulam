@@ -42,7 +42,7 @@
   let isEditingName = $state(false);
   let isCanceling = false;
   let editingName = $state("");
-  let nameInputRef: HTMLInputElement | undefined;
+  let nameInputRef: HTMLInputElement | null = $state(null);
 
   usePollingRefresh({
     shouldPoll: () => sheet.state === "processing",
@@ -144,7 +144,7 @@
           <input
             bind:this={nameInputRef}
             bind:value={editingName}
-            class="text-3xl font-semibold tracking-tight bg-transparent border-none outline-none focus:ring-0 p-0 m-0 w-full min-w-[300px]"
+            class="text-3xl font-semibold tracking-tight bg-transparent border-none outline-none focus:ring-0 p-0 m-0 w-full min-w-75"
             onkeydown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -246,7 +246,7 @@
             <div class="flex items-center justify-between gap-4 p-4 group">
               <div class="flex items-center gap-4 min-w-0">
                 <div
-                  class="h-10 w-10 flex-shrink-0 flex items-center justify-center bg-muted rounded-md border shadow-sm overflow-hidden"
+                  class="h-10 w-10 shrink-0 flex items-center justify-center bg-muted rounded-md border shadow-sm overflow-hidden"
                 >
                   {#if upload.mimeType.startsWith("image/")}
                     <img

@@ -9,7 +9,10 @@ import {
   processProblemSolving,
 } from "$lib/server/processing";
 import { base64ToBytes } from "$lib/utils";
-import { getUploadsBucketOrThrow, runInBackground } from "$lib/server/context";
+import {
+  createBackgroundRunner,
+  getUploadsBucketOrThrow,
+} from "$lib/server/context";
 
 export const createProblems = command(
   v.array(
@@ -124,6 +127,7 @@ export const extractProblems = command(
     processAfterUpload,
     processCurrentUploadOnly,
   }) => {
+    const runInBackground = createBackgroundRunner();
     const uploads = getUploadsBucketOrThrow();
 
     const db = getDb();
@@ -172,6 +176,7 @@ export const solveProblem = command(
     statement: v.string(),
   }),
   async ({ problemId, statement }) => {
+    const runInBackground = createBackgroundRunner();
     await runInBackground(processProblemSolving(problemId, statement));
 
     return { success: true };
@@ -234,6 +239,7 @@ export const retryProblemSolving = command(
     statement: v.string(),
   }),
   async ({ problemId, statement }) => {
+    const runInBackground = createBackgroundRunner();
     const db = getDb();
 
     // Reset problem state
