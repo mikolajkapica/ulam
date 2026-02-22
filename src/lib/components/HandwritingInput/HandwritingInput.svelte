@@ -15,7 +15,7 @@
   import type { Stroke, DrawMode } from "./types";
 
   // Component Props
-  let { minHeight = 500 }: { minHeight?: number } = $props();
+  let { _minHeight = 500 }: { _minHeight?: number } = $props();
 
   // Component State
   let strokes: Stroke[] = $state([]);
@@ -168,7 +168,7 @@
   }
 
   function eraseAtPoint(p: { x: number; y: number }) {
-    const eraseRadius = 12 / scale; // Adjust radius based on scale so visual size is constant-ish or keep it logical?
+    // Adjust radius based on scale so visual size is constant-ish or keep it logical?
     // Usually eraser size should scale with zoom if it's a "physical" eraser, or stay constant in screen pixels.
     // Let's keep it constant in drawing units for now (so it shrinks when zoomed out).
     // Actually, "12" was hardcoded.
