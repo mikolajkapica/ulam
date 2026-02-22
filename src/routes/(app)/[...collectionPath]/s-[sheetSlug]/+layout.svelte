@@ -38,6 +38,7 @@
         {#each problems as p (p.id)}
           <a
             href={`${collectionPath}/s-${sheetSlug}/p-${p.id}`}
+            onclick={() => (isDrawerOpen = false)}
             class={cn(
               "block w-full text-left p-4 pr-0 hover:bg-accent/50",
               problemId === p.id && "bg-accent",
@@ -64,7 +65,15 @@
 {/snippet}
 
 <div class="h-screen overflow-hidden flex flex-col md:flex-row">
-  <header class="flex items-center p-2 border-b bg-background md:hidden">
+  <header class="flex items-center justify-between p-2 border-b bg-background md:hidden">
+    <a href={`/${collectionPath}`}>
+      <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" aria-label="Back to collection">
+        <ChevronLeft class="h-4 w-4" />
+      </Button>
+    </a>
+    <h1 class="mx-2 flex-1 font-semibold text-sm truncate text-center">
+      {sheet.name}
+    </h1>
     <Drawer.Root bind:open={isDrawerOpen}>
       <Button
         variant="ghost"
@@ -80,9 +89,6 @@
         </div>
       </Drawer.Content>
     </Drawer.Root>
-    <h1 class="ml-2 font-semibold text-sm truncate">
-      {problemId ? "Problem Details" : "Select a Problem"}
-    </h1>
   </header>
   <aside class="hidden md:flex md:w-72 lg:w-80 border-r bg-background flex-col">
     <header class="flex items-center p-2 border-b shrink-0">
@@ -97,9 +103,9 @@
       {@render list()}
     </div>
   </aside>
-  <main class="flex-1 overflow-hidden">
+  <main class="flex-1 overflow-hidden px-4 md:px-6 lg:px-8">
     {#key problemId}
       {@render children()}
     {/key}
   </main>
-  </div>
+</div>
