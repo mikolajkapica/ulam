@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/instrument-sans";
+@import "@fontsource-variable/geist-mono";
 @import "katex/dist/katex.min.css";
 
 @import "tw-animate-css";
@@ -77,6 +78,9 @@
 }
 
 @theme inline {
+  --font-mono:
+    "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Monaco,
+    Consolas, "Liberation Mono", "Courier New", monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
