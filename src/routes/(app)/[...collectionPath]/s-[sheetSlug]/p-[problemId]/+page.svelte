@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { marked } from "marked";
+  import markedKatex from "marked-katex-extension";
+  import katex from "katex";
   import { Button } from "$lib/components/ui/button";
   import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
   import { ScrollArea } from "$lib/components/ui/scroll-area";
@@ -57,6 +59,22 @@
   // Resizable container logic
   let containerHeight = $state(500);
   let isResizing = $state(false);
+  let markedInitialized = false;
+
+  function ensureMarked() {
+    if (markedInitialized) return;
+    markedInitialized = true;
+    marked.use(
+      markedKatex({
+        throwOnError: false,
+        nonStandard: true,
+      }),
+    );
+    marked.setOptions({
+      breaks: true,
+      gfm: true,
+    });
+  }
 
   onMount(() => {
     hasMounted = true;
@@ -73,8 +91,19 @@
     });
   }
 
+  function renderDisplayMath(markdown: string): string {
+    return markdown.replace(/\$\$\s*([\s\S]*?)\s*\$\$/g, (_, rawContent: string) =>
+      katex.renderToString(rawContent.trim(), {
+        throwOnError: false,
+        displayMode: true,
+      }),
+    );
+  }
+
   function renderMarkdown(markdown: string): string {
-    return marked.parse(normalizeDisplayMath(markdown)) as string;
+    ensureMarked();
+    const withDisplayMath = renderDisplayMath(normalizeDisplayMath(markdown));
+    return marked.parse(withDisplayMath) as string;
   }
 
   function handleResizeStart(e: PointerEvent) {
