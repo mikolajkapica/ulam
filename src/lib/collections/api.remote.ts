@@ -2,7 +2,7 @@ import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 
-import { and, eq, sql, desc } from "drizzle-orm";
+import { and, eq, sql, desc, isNull } from "drizzle-orm";
 import { slugify } from "$lib/utils";
 
 export const createCollection = command(
@@ -91,6 +91,10 @@ export const getSheetByPath = query(
   }),
   async ({ collectionPath, sheetSlug }) => {
     const db = getDb();
+    const collectionCondition =
+      collectionPath === ""
+        ? isNull(schema.sheets.collectionId)
+        : eq(schema.collections.path, collectionPath);
     const sheet = await db
       .select({
         id: schema.sheets.id,
@@ -110,7 +114,7 @@ export const getSheetByPath = query(
       .leftJoin(schema.problems, eq(schema.sheets.id, schema.problems.sheetId))
       .where(
         and(
-          eq(schema.collections.path, collectionPath),
+          collectionCondition,
           eq(schema.sheets.slug, sheetSlug),
         ),
       )

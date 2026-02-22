@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "$lib/server/db";
 
 export const GET: RequestHandler = async ({ params, url, platform }) => {
@@ -16,6 +16,10 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
   }
 
   const db = getDb();
+  const collectionCondition =
+    collectionPath === ""
+      ? isNull(schema.sheets.collectionId)
+      : eq(schema.collections.path, collectionPath);
   const upload = await db
     .select({
       mimeType: schema.uploads.mimeType,
@@ -32,7 +36,7 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
       and(
         eq(schema.uploads.id, uploadId),
         eq(schema.sheets.slug, sheetSlug),
-        eq(schema.collections.path, collectionPath),
+        collectionCondition,
       ),
     )
     .get();
