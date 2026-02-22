@@ -3,6 +3,7 @@
   import { Button } from "$lib/components/ui/button";
   import { List, ChevronLeft, ChevronDown, ChevronRight } from "@lucide/svelte";
   import { getSheetByPath } from "@/collections/api.remote";
+  import { getSheetUploads } from "@/sheets/api.remote";
   import { getProblemsForSheet } from "@/problems/api.remote";
   import { usePollingRefresh } from "@/utils/polling.svelte";
   import { page } from "$app/state";
@@ -24,6 +25,7 @@
   );
 
   const problems = $derived(await getProblemsForSheet(sheet.id));
+  const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
   const groupedProblems = $derived.by(() => {
     const groups = new Map<
       string,
@@ -44,7 +46,47 @@
 
     return Array.from(groups.values());
   });
-  const showFileGroups = $derived(groupedProblems.length > 1);
+  const uploadGroups = $derived.by(() => {
+    const groups = new Map<string, { key: string; label: string; pendingCount: number }>();
+
+    for (const upload of uploads) {
+      const label = upload.fileName ?? "Unknown source file";
+      const key = label;
+      const existing = groups.get(key);
+
+      if (existing) {
+        existing.pendingCount += 1;
+      } else {
+        groups.set(key, { key, label, pendingCount: 1 });
+      }
+    }
+
+    return Array.from(groups.values());
+  });
+  const listGroups = $derived.by(() => {
+    if (groupedProblems.length > 0) {
+      return groupedProblems.map((group) => ({
+        key: group.key,
+        label: group.label,
+        items: group.items,
+        pendingCount: 0,
+      }));
+    }
+
+    if (sheet.state !== "processing") {
+      return [];
+    }
+
+    return uploadGroups.map((group) => ({
+      key: group.key,
+      label: group.label,
+      items: [] as Array<(typeof problems)[number]>,
+      pendingCount: group.pendingCount,
+    }));
+  });
+  const showFileGroups = $derived(
+    listGroups.length > 1 || (sheet.state === "processing" && listGroups.length > 0),
+  );
 
   // Poll problems list while any problem is in a processing state
   usePollingRefresh({
@@ -75,7 +117,7 @@
     <ScrollArea class="flex-1">
       <div class="divide-y border-b">
         {#if showFileGroups}
-          {#each groupedProblems as group (group.key)}
+          {#each listGroups as group (group.key)}
             <button
               type="button"
               onclick={() => toggleGroup(group.key)}
@@ -87,7 +129,9 @@
                 <ChevronDown class="h-3 w-3 shrink-0" />
               {/if}
               <span class="truncate text-left">{group.label}</span>
-              <span class="ml-auto shrink-0 text-[10px]">{group.items.length}</span>
+              <span class="ml-auto shrink-0 text-[10px]">
+                {group.items.length > 0 ? group.items.length : group.pendingCount}
+              </span>
             </button>
             {#if !isGroupCollapsed(group.key)}
               {#each group.items as p (p.id)}
