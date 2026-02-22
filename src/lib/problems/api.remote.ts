@@ -3,7 +3,6 @@ import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 import { and, eq, asc } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
-import { env } from "$env/dynamic/private";
 import {
   processSheetExtraction,
   processProblemSolving,
@@ -208,16 +207,6 @@ export const checkAnswer = command(
     userSolution: v.string(),
   }),
   async ({ statement, agentSolution, userSolution }) => {
-    if (env.MOCK_AI === "true") {
-      return {
-        verdict: "correct" as const,
-        details:
-          "Mock feedback: Your solution matches the expected logic perfectly.",
-        confidence: "high" as const,
-        isCorrect: true,
-      };
-    }
-
     const validated = await structuredLLMCall({
       prompt: CHECK_ANSWER_PROMPT(statement, agentSolution, userSolution),
       temperature: 0.1,

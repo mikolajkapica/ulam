@@ -15,10 +15,12 @@
   import type { Stroke, DrawMode } from "./types";
 
   // Component Props
-  let { _minHeight = 500 }: { _minHeight?: number } = $props();
+  let {
+    _minHeight = 500,
+    strokes = $bindable<Stroke[]>([]),
+  }: { _minHeight?: number; strokes?: Stroke[] } = $props();
 
   // Component State
-  let strokes: Stroke[] = $state([]);
   let currentStroke: Stroke | null = $state(null);
   let drawMode: DrawMode = $state("pen");
   let undoStack: Stroke[][] = $state([]);
@@ -48,6 +50,18 @@
   let currentStrokePath = $derived(
     currentStroke ? computeStrokePath(currentStroke) : "",
   );
+
+  // Recompute missing path data when restoring persisted strokes.
+  $effect(() => {
+    if (!strokes.some((stroke) => !stroke.pathData)) {
+      return;
+    }
+
+    strokes = strokes.map((stroke) => ({
+      ...stroke,
+      pathData: stroke.pathData ?? computeStrokePath(stroke),
+    }));
+  });
 
   // Helper functions for state
   function pushState() {

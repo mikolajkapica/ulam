@@ -23,6 +23,7 @@
   import HandwritingInput from "@/components/HandwritingInput/HandwritingInput.svelte";
   import { GripHorizontal } from "@lucide/svelte";
   import { usePollingRefresh } from "@/utils/polling.svelte";
+  import type { Stroke } from "@/components/HandwritingInput/types";
 
   const collectionPath = page.params.collectionPath ?? "";
   const sheetSlug = page.params.sheetSlug;
@@ -51,7 +52,8 @@
 
   let isRetrying = $state(false);
   let isChecking = $state(false);
-  let userSolution = $derived(problem.userSolution || "");
+  let userSolution = $state("");
+  let drawingStrokes = $state<Stroke[]>([]);
   let inputTab = $state("text");
   let inputLanguage = $state("text");
   let feedback = $state<{
@@ -71,6 +73,17 @@
   const renderedSolutionHtml = $derived(
     renderMarkdownWithKatex(problem.agentSolution ?? ""),
   );
+  const canCheckAnswer = $derived(
+    Boolean(
+      !isChecking &&
+        problem.agentSolution &&
+        (userSolution.trim().length > 0 || drawingStrokes.length > 0),
+    ),
+  );
+
+  const textDraftStorageKey = $derived(`problem-draft:text:${problem.id}`);
+  const drawDraftStorageKey = $derived(`problem-draft:draw:${problem.id}`);
+  let hydratedProblemId = $state<string | null>(null);
 
   // Resizable container logic
   let containerHeight = $state(500);
@@ -96,8 +109,131 @@
     }
   }
 
+  function parseStoredStrokes(raw: string | null): Stroke[] {
+    if (!raw) {
+      return [];
+    }
+
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+
+      return parsed
+        .filter((stroke): stroke is Stroke => {
+          if (!stroke || typeof stroke !== "object") {
+            return false;
+          }
+
+          const candidate = stroke as Partial<Stroke>;
+          return (
+            typeof candidate.id === "string" &&
+            Array.isArray(candidate.points) &&
+            typeof candidate.color === "string" &&
+            typeof candidate.size === "number"
+          );
+        })
+        .map((stroke) => ({
+          ...stroke,
+          pathData: undefined,
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  function sampleStrokePoints(stroke: Stroke) {
+    const step = Math.max(1, Math.ceil(stroke.points.length / 80));
+    return stroke.points.filter(
+      (_point, index) =>
+        index % step === 0 || index === stroke.points.length - 1,
+    );
+  }
+
+  function getSubmissionForFeedback() {
+    const typedSolution = userSolution.trim();
+    if (typedSolution.length > 0) {
+      return typedSolution;
+    }
+
+    if (drawingStrokes.length === 0) {
+      return "";
+    }
+
+    const compactDrawing = drawingStrokes.map((stroke) => ({
+      color: stroke.color,
+      size: stroke.size,
+      points: sampleStrokePoints(stroke),
+    }));
+
+    return [
+      "The student submitted a hand-drawn solution instead of typed text.",
+      "Interpret the drawing data as best as possible before grading it.",
+      JSON.stringify(compactDrawing),
+    ].join("\n\n");
+  }
+
+  $effect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    if (hydratedProblemId === problem.id) {
+      return;
+    }
+
+    hydratedProblemId = problem.id;
+    const storedText = window.localStorage.getItem(textDraftStorageKey);
+    userSolution = storedText ?? (problem.userSolution || "");
+
+    const storedDrawing = window.localStorage.getItem(drawDraftStorageKey);
+    drawingStrokes = parseStoredStrokes(storedDrawing);
+    feedback = null;
+  });
+
+  $effect(() => {
+    if (typeof window === "undefined" || hydratedProblemId !== problem.id) {
+      return;
+    }
+
+    window.localStorage.setItem(textDraftStorageKey, userSolution);
+  });
+
+  $effect(() => {
+    if (typeof window === "undefined" || hydratedProblemId !== problem.id) {
+      return;
+    }
+
+    window.localStorage.setItem(
+      drawDraftStorageKey,
+      JSON.stringify(drawingStrokes),
+    );
+  });
+
+  $effect(() => {
+    if (hydratedProblemId !== problem.id) {
+      return;
+    }
+
+    const persistedSolution = problem.userSolution ?? "";
+    if (userSolution === persistedSolution) {
+      return;
+    }
+
+    const saveTimeout = setTimeout(() => {
+      void updateProblemUserSolution({
+        id: problem.id,
+        userSolution,
+      });
+    }, 350);
+
+    return () => clearTimeout(saveTimeout);
+  });
+
   async function handleCheckAnswer() {
-    if (!problem.userSolution || !problem.agentSolution || isChecking) {
+    const submission = getSubmissionForFeedback();
+    if (!submission || !problem.agentSolution || isChecking) {
       return;
     }
 
@@ -107,7 +243,7 @@
       feedback = await checkAnswer({
         statement: problem.statement,
         agentSolution: problem.agentSolution,
-        userSolution: userSolution,
+        userSolution: submission,
       });
     } finally {
       isChecking = false;
@@ -127,12 +263,6 @@
     }
   }
 
-  async function handleInput(val: string) {
-    await updateProblemUserSolution({
-      id: problem.id,
-      userSolution: val,
-    });
-  }
 </script>
 
 <ScrollArea class="h-full">
@@ -159,10 +289,8 @@
 
         <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
           <TextareaWithLineNumbers
-            value={userSolution}
+            bind:value={userSolution}
             language={inputLanguage}
-            oninput={(e: Event & { currentTarget: HTMLTextAreaElement }) =>
-              handleInput(e.currentTarget.value)}
             placeholder="Your solution..."
             class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
           />
@@ -201,7 +329,7 @@
         >
           <div class="h-full w-full">
             <ClientOnly>
-              <HandwritingInput />
+              <HandwritingInput bind:strokes={drawingStrokes} />
             </ClientOnly>
           </div>
         </TabsContent>
@@ -224,7 +352,7 @@
     <div class="max-w-3xl mx-auto space-y-8">
       <Button
         onclick={handleCheckAnswer}
-        disabled={!userSolution || isChecking}
+        disabled={!canCheckAnswer}
       >
         {isChecking ? "Checking..." : "Get Feedback"}
       </Button>
