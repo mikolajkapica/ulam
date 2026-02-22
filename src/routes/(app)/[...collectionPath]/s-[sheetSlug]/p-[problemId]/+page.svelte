@@ -62,6 +62,21 @@
     hasMounted = true;
   });
 
+  function normalizeDisplayMath(markdown: string): string {
+    // marked-katex-extension requires $$ delimiters to be on separate lines.
+    return markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, rawContent: string) => {
+      const content = rawContent
+        .replace(/^\r?\n/, "")
+        .replace(/\r?\n$/, "")
+        .trim();
+      return `$$\n${content}\n$$`;
+    });
+  }
+
+  function renderMarkdown(markdown: string): string {
+    return marked.parse(normalizeDisplayMath(markdown)) as string;
+  }
+
   function handleResizeStart(e: PointerEvent) {
     isResizing = true;
     (e.target as Element).setPointerCapture(e.pointerId);
@@ -123,7 +138,7 @@
       <div
         class="prose prose-base max-w-none dark:prose-invert [&>p]:my-5 text-foreground"
       >
-        {@html marked.parse(problem.statement)}
+        {@html renderMarkdown(problem.statement)}
       </div>
     </div>
 
@@ -265,7 +280,7 @@
             <Accordion.Content
               class="prose prose-sm max-w-none dark:prose-invert "
             >
-              {@html marked.parse(step)}
+              {@html renderMarkdown(step)}
             </Accordion.Content>
           </Accordion.Item>
         {/each}
@@ -274,7 +289,7 @@
           <Accordion.Content
             class="prose prose-sm max-w-none dark:prose-invert leading-8"
           >
-            {@html marked.parse(problem.agentSolution ?? "")}
+            {@html renderMarkdown(problem.agentSolution ?? "")}
           </Accordion.Content>
         </Accordion.Item>
       </Accordion.Root>
