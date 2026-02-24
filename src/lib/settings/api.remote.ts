@@ -1,7 +1,7 @@
 import * as v from "valibot";
-import { query, command } from "$app/server";
+import { getRequestEvent, query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
-import { getAuthenticatedUserIdOrThrow } from "$lib/server/context";
+import { error } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 
 const DEFAULT_SETTINGS = {
@@ -11,6 +11,17 @@ const DEFAULT_SETTINGS = {
   defaultInputMode: "text",
   defaultHighlighting: "text",
 } as const;
+
+function getAuthenticatedUserIdOrThrow() {
+  const event = getRequestEvent();
+  const userId = event.locals.user?.id;
+
+  if (typeof userId !== "string" || userId.length === 0) {
+    throw error(401, "Authentication required");
+  }
+
+  return userId;
+}
 
 export const getUserSettings = query(async () => {
   const userId = getAuthenticatedUserIdOrThrow();
