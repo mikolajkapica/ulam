@@ -4,6 +4,11 @@
   import { setMode } from "mode-watcher";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
+  const DEFAULT_SETTINGS = {
+    themeMode: "system",
+    colorTheme: "neutral",
+    font: "instrument-sans",
+  } as const;
 
   const AVAILABLE_THEME_CLASSES = ["theme-blue", "theme-green", "theme-purple", "theme-orange"];
   const AVAILABLE_FONT_CLASSES = [
@@ -12,17 +17,21 @@
     "font-system",
     "font-serif",
   ];
+  const THEME_MODES = ["system", "light", "dark"] as const;
 
   let currentThemeMode: string | null = null;
   let currentColorTheme: string | null = null;
   let currentFont: string | null = null;
 
   $effect(() => {
-    const { themeMode, colorTheme, font } = data.settings;
+    const { themeMode, colorTheme, font } = data.settings ?? DEFAULT_SETTINGS;
+    const safeThemeMode = THEME_MODES.includes(themeMode as (typeof THEME_MODES)[number])
+      ? (themeMode as (typeof THEME_MODES)[number])
+      : DEFAULT_SETTINGS.themeMode;
 
-    if (currentThemeMode !== themeMode) {
-      currentThemeMode = themeMode;
-      setMode(themeMode);
+    if (currentThemeMode !== safeThemeMode) {
+      currentThemeMode = safeThemeMode;
+      setMode(safeThemeMode);
     }
 
     if (currentColorTheme !== colorTheme) {
