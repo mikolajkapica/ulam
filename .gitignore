@@ -35,3 +35,9 @@ server.log
 
 # Agents
 .claude
+
+# Playwright
+.playwright-cli/
+
+# Misc
+.tmp/
