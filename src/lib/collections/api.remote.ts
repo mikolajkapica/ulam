@@ -2,8 +2,9 @@ import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 import { directDescendantsWhere } from "$lib/server/db/predicates";
+import { getAuthenticatedUserIdOrThrow } from "$lib/server/context";
 
-import { and, eq, sql, desc } from "drizzle-orm";
+import { and, eq, sql, desc, isNull, or } from "drizzle-orm";
 import { slugify } from "$lib/utils";
 
 export const createCollection = command(
@@ -14,11 +15,31 @@ export const createCollection = command(
     createdAt: v.number(),
   }),
   async (input) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
+
+    if (input.parentPath) {
+      const parent = await db
+        .select({ id: schema.collections.id })
+        .from(schema.collections)
+        .where(
+          and(
+            eq(schema.collections.userId, userId),
+            eq(schema.collections.path, input.parentPath),
+          ),
+        )
+        .get();
+
+      if (!parent) {
+        throw new Error("Parent collection not found");
+      }
+    }
+
     const id = crypto.randomUUID();
     const slug = slugify(input.name);
     await db.insert(schema.collections).values({
       id,
+      userId,
       name: input.name,
       path: input.parentPath ? `${input.parentPath}/${slug}` : slug,
       colorHue: input.colorHue,
@@ -28,10 +49,12 @@ export const createCollection = command(
 );
 
 export const getCollections = query(async () => {
+  const userId = getAuthenticatedUserIdOrThrow();
   const db = getDb();
   return await db
     .select({
       id: schema.collections.id,
+      userId: schema.collections.userId,
       name: schema.collections.name,
       path: schema.collections.path,
       colorHue: schema.collections.colorHue,
@@ -40,21 +63,37 @@ export const getCollections = query(async () => {
       problemCount: sql<number>`count(${schema.problems.id})`,
     })
     .from(schema.collections)
+    .where(eq(schema.collections.userId, userId))
     .leftJoin(
       schema.sheets,
-      eq(schema.collections.id, schema.sheets.collectionId),
+      and(
+        eq(schema.collections.id, schema.sheets.collectionId),
+        eq(schema.sheets.userId, userId),
+      ),
     )
-    .leftJoin(schema.problems, eq(schema.sheets.id, schema.problems.sheetId))
+    .leftJoin(
+      schema.problems,
+      and(
+        eq(schema.sheets.id, schema.problems.sheetId),
+        eq(schema.problems.userId, userId),
+      ),
+    )
     .groupBy(schema.collections.id)
     .orderBy(desc(schema.collections.createdAt));
 });
 
 export const getCollectionByPath = query(v.string(), async (path) => {
+  const userId = getAuthenticatedUserIdOrThrow();
   const db = getDb();
   const collection = await db
     .select()
     .from(schema.collections)
-    .where(eq(schema.collections.path, path))
+    .where(
+      and(
+        eq(schema.collections.path, path),
+        eq(schema.collections.userId, userId),
+      ),
+    )
     .get();
 
   if (!collection) {
@@ -69,11 +108,12 @@ export const getDirectDescendantsOfCollection = query(
     collectionPath: v.string(),
   }),
   ({ collectionPath }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     return db
       .select()
       .from(schema.collections)
-      .where(directDescendantsWhere(collectionPath))
+      .where(directDescendantsWhere(userId, collectionPath))
       .orderBy(sql`${schema.collections.path}`);
   },
 );
@@ -84,10 +124,19 @@ export const getSheetByPath = query(
     sheetSlug: v.string(),
   }),
   async ({ collectionPath, sheetSlug }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
+    const collectionCondition =
+      collectionPath === ""
+        ? or(
+            eq(schema.collections.path, collectionPath),
+            isNull(schema.sheets.collectionId),
+          )
+        : eq(schema.collections.path, collectionPath);
     const sheet = await db
       .select({
         id: schema.sheets.id,
+        userId: schema.sheets.userId,
         name: schema.sheets.name,
         slug: schema.sheets.slug,
         state: schema.sheets.state,
@@ -99,13 +148,23 @@ export const getSheetByPath = query(
       .from(schema.sheets)
       .leftJoin(
         schema.collections,
-        eq(schema.sheets.collectionId, schema.collections.id),
+        and(
+          eq(schema.sheets.collectionId, schema.collections.id),
+          eq(schema.collections.userId, userId),
+        ),
       )
-      .leftJoin(schema.problems, eq(schema.sheets.id, schema.problems.sheetId))
+      .leftJoin(
+        schema.problems,
+        and(
+          eq(schema.sheets.id, schema.problems.sheetId),
+          eq(schema.problems.userId, userId),
+        ),
+      )
       .where(
         and(
-          eq(schema.collections.path, collectionPath),
+          collectionCondition,
           eq(schema.sheets.slug, sheetSlug),
+          eq(schema.sheets.userId, userId),
         ),
       )
       .groupBy(schema.sheets.id)
@@ -126,12 +185,18 @@ export const updateCollection = command(
     newColorHue: v.optional(v.number()),
   }),
   async ({ id, newName, newColorHue }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
 
     const collection = await db
       .select()
       .from(schema.collections)
-      .where(eq(schema.collections.id, id))
+      .where(
+        and(
+          eq(schema.collections.id, id),
+          eq(schema.collections.userId, userId),
+        ),
+      )
       .get();
 
     if (!collection) {
@@ -151,7 +216,12 @@ export const updateCollection = command(
       await db
         .update(schema.collections)
         .set(patch)
-        .where(eq(schema.collections.id, id));
+        .where(
+          and(
+            eq(schema.collections.id, id),
+            eq(schema.collections.userId, userId),
+          ),
+        );
     }
   },
 );
@@ -159,27 +229,59 @@ export const updateCollection = command(
 export const deleteCollection = command(
   v.object({ id: v.string() }),
   async ({ id }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
 
     // Get all sheets in the collection
     const sheetsInCollection = await db
       .select({ id: schema.sheets.id })
       .from(schema.sheets)
-      .where(eq(schema.sheets.collectionId, id));
+      .where(
+        and(
+          eq(schema.sheets.collectionId, id),
+          eq(schema.sheets.userId, userId),
+        ),
+      );
 
     // Delete all problems in those sheets
     for (const sheet of sheetsInCollection) {
       await db
         .delete(schema.problems)
-        .where(eq(schema.problems.sheetId, sheet.id));
+        .where(
+          and(
+            eq(schema.problems.sheetId, sheet.id),
+            eq(schema.problems.userId, userId),
+          ),
+        );
 
-      await db.delete(schema.uploads).where(eq(schema.uploads.sheetId, sheet.id));
+      await db
+        .delete(schema.uploads)
+        .where(
+          and(
+            eq(schema.uploads.sheetId, sheet.id),
+            eq(schema.uploads.userId, userId),
+          ),
+        );
     }
 
     // Delete all sheets in the collection
-    await db.delete(schema.sheets).where(eq(schema.sheets.collectionId, id));
+    await db
+      .delete(schema.sheets)
+      .where(
+        and(
+          eq(schema.sheets.collectionId, id),
+          eq(schema.sheets.userId, userId),
+        ),
+      );
 
     // Delete the collection itself
-    await db.delete(schema.collections).where(eq(schema.collections.id, id));
+    await db
+      .delete(schema.collections)
+      .where(
+        and(
+          eq(schema.collections.id, id),
+          eq(schema.collections.userId, userId),
+        ),
+      );
   },
 );

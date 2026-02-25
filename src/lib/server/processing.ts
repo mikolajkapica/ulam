@@ -6,7 +6,13 @@ import { env } from "$env/dynamic/private";
 import { bytesToBase64 } from "$lib/utils";
 
 const MAX_RETRIES = 2;
-const PROBLEM_INSERT_BATCH_SIZE = 10;
+const D1_MAX_BIND_PARAMETERS = 100;
+const PROBLEM_INSERT_BIND_PARAMS_PER_ROW = 11;
+const PROBLEM_INSERT_BATCH_SIZE = Math.max(
+  1,
+  Math.floor(D1_MAX_BIND_PARAMETERS / PROBLEM_INSERT_BIND_PARAMS_PER_ROW),
+);
+type BackgroundRunner = (task: Promise<void>) => Promise<void>;
 
 const EXTRACT_PROMPT = (name: string) =>
   `Extract all exercises from "${name}". Each numbered exercise (e.g. "Zad. 1", "Zad. 2") is ONE problem — keep all sub-parts (a), (b), (c) etc. together as a single statement. Do NOT split sub-parts into separate problems.
@@ -31,17 +37,28 @@ Problem: ${statement}`;
 export async function processSheetExtraction(
   sheetId: string,
   uploads: R2Bucket,
+  userId: string,
   uploadId?: string,
+  runInBackground?: BackgroundRunner,
 ) {
   const db = getDb();
+  const scheduleTask: BackgroundRunner =
+    runInBackground ??
+    (async (task: Promise<void>) => {
+      await task;
+    });
 
   try {
     const uploadWhere = uploadId
       ? and(
+          eq(schema.uploads.userId, userId),
           eq(schema.uploads.sheetId, sheetId),
           eq(schema.uploads.id, uploadId),
         )
-      : eq(schema.uploads.sheetId, sheetId);
+      : and(
+          eq(schema.uploads.userId, userId),
+          eq(schema.uploads.sheetId, sheetId),
+        );
 
     // Get upload info from database
     const uploadRecords = await db
@@ -105,6 +122,7 @@ export async function processSheetExtraction(
           await db.insert(schema.problems).values(
             problems.slice(i, i + PROBLEM_INSERT_BATCH_SIZE).map((p) => ({
               id: p.id,
+              userId,
               sheetId,
               sourceUploadId: uploadRecord.id,
               sourceFileName: uploadRecord.fileName,
@@ -118,9 +136,13 @@ export async function processSheetExtraction(
           );
         }
 
-        // Start solving each problem asynchronously (don't await - let them run in parallel)
+        // Ensure solving tasks are attached to runtime background handling in production.
         for (const problem of problems) {
-          processProblemSolving(problem.id, problem.statement);
+          void scheduleTask(
+            processProblemSolving(problem.id, problem.statement, userId),
+          ).catch((taskError) => {
+            console.error("Failed to schedule problem solving task", taskError);
+          });
         }
       }
     }
@@ -128,12 +150,21 @@ export async function processSheetExtraction(
     await db
       .update(schema.sheets)
       .set({ state: "ready" })
-      .where(eq(schema.sheets.id, sheetId));
+      .where(
+        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+      );
 
     // Clean up retry count on success
     await db.update(schema.uploads).set({ retryCount: 0 }).where(uploadWhere);
   } catch (error) {
-    await handleExtractionFailure(sheetId, error, uploads, uploadId);
+    await handleExtractionFailure(
+      sheetId,
+      error,
+      uploads,
+      userId,
+      uploadId,
+      runInBackground,
+    );
   }
 }
 
@@ -141,13 +172,22 @@ async function handleExtractionFailure(
   sheetId: string,
   error: unknown,
   uploads: R2Bucket,
+  userId: string,
   uploadId?: string,
+  runInBackground?: BackgroundRunner,
 ) {
   const db = getDb();
   const errorMessage = error instanceof Error ? error.message : "Unknown error";
   const uploadWhere = uploadId
-    ? and(eq(schema.uploads.sheetId, sheetId), eq(schema.uploads.id, uploadId))
-    : eq(schema.uploads.sheetId, sheetId);
+    ? and(
+        eq(schema.uploads.userId, userId),
+        eq(schema.uploads.sheetId, sheetId),
+        eq(schema.uploads.id, uploadId),
+      )
+    : and(
+        eq(schema.uploads.userId, userId),
+        eq(schema.uploads.sheetId, sheetId),
+      );
 
   const uploadRecord = await db
     .select()
@@ -168,13 +208,21 @@ async function handleExtractionFailure(
     await delayWithBackoff(currentRetryCount);
 
     // Retry
-    await processSheetExtraction(sheetId, uploads, uploadId);
+    await processSheetExtraction(
+      sheetId,
+      uploads,
+      userId,
+      uploadId,
+      runInBackground,
+    );
   } else {
     // Max retries reached, mark as failed
     await db
       .update(schema.sheets)
       .set({ state: "failed", errorMessage })
-      .where(eq(schema.sheets.id, sheetId));
+      .where(
+        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+      );
 
     await db.update(schema.uploads).set({ retryCount: 0 }).where(uploadWhere);
   }
@@ -183,6 +231,7 @@ async function handleExtractionFailure(
 export async function processProblemSolving(
   problemId: string,
   statement: string,
+  userId: string,
 ) {
   const db = getDb();
 
@@ -190,7 +239,12 @@ export async function processProblemSolving(
     await db
       .update(schema.problems)
       .set({ state: "solving" })
-      .where(eq(schema.problems.id, problemId));
+      .where(
+        and(
+          eq(schema.problems.id, problemId),
+          eq(schema.problems.userId, userId),
+        ),
+      );
 
     let solution: string;
     let hintSteps: string[];
@@ -222,13 +276,22 @@ export async function processProblemSolving(
         hintSteps,
         state: "solved",
       })
-      .where(eq(schema.problems.id, problemId));
+      .where(
+        and(
+          eq(schema.problems.id, problemId),
+          eq(schema.problems.userId, userId),
+        ),
+      );
   } catch (error) {
-    await handleSolvingFailure(problemId, error);
+    await handleSolvingFailure(problemId, error, userId);
   }
 }
 
-async function handleSolvingFailure(problemId: string, error: unknown) {
+async function handleSolvingFailure(
+  problemId: string,
+  error: unknown,
+  userId: string,
+) {
   const db = getDb();
   const errorMessage = error instanceof Error ? error.message : "Unknown error";
 
@@ -236,7 +299,12 @@ async function handleSolvingFailure(problemId: string, error: unknown) {
   const problem = await db
     .select({ sheetId: schema.problems.sheetId })
     .from(schema.problems)
-    .where(eq(schema.problems.id, problemId))
+    .where(
+      and(
+        eq(schema.problems.id, problemId),
+        eq(schema.problems.userId, userId),
+      ),
+    )
     .get();
 
   if (!problem) return;
@@ -244,7 +312,12 @@ async function handleSolvingFailure(problemId: string, error: unknown) {
   const uploadRecord = await db
     .select()
     .from(schema.uploads)
-    .where(eq(schema.uploads.sheetId, problem.sheetId))
+    .where(
+      and(
+        eq(schema.uploads.sheetId, problem.sheetId),
+        eq(schema.uploads.userId, userId),
+      ),
+    )
     .get();
 
   const currentRetryCount = uploadRecord?.retryCount ?? 0;
@@ -255,12 +328,22 @@ async function handleSolvingFailure(problemId: string, error: unknown) {
     await db
       .update(schema.problems)
       .set({ state: "failed", errorMessage })
-      .where(eq(schema.problems.id, problemId));
+      .where(
+        and(
+          eq(schema.problems.id, problemId),
+          eq(schema.problems.userId, userId),
+        ),
+      );
   } else {
     await db
       .update(schema.problems)
       .set({ state: "failed", errorMessage })
-      .where(eq(schema.problems.id, problemId));
+      .where(
+        and(
+          eq(schema.problems.id, problemId),
+          eq(schema.problems.userId, userId),
+        ),
+      );
   }
 }
 

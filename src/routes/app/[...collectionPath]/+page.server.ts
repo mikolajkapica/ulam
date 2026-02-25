@@ -1,9 +1,14 @@
 import { error } from "@sveltejs/kit";
 import { getDb, schema } from "$lib/server/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { directDescendantsWhere } from "$lib/server/db/predicates";
 
-export const load = async ({ params }) => {
+export const load = async ({ params, locals }) => {
+  const userId = locals.user?.id;
+  if (typeof userId !== "string") {
+    throw error(401, "Authentication required");
+  }
+
   const collectionPath = params.collectionPath;
 
   if (!collectionPath) {
@@ -15,7 +20,12 @@ export const load = async ({ params }) => {
   const collection = await db
     .select()
     .from(schema.collections)
-    .where(eq(schema.collections.path, collectionPath))
+    .where(
+      and(
+        eq(schema.collections.path, collectionPath),
+        eq(schema.collections.userId, userId),
+      ),
+    )
     .get();
 
   if (!collection) {
@@ -26,11 +36,16 @@ export const load = async ({ params }) => {
     db
       .select()
       .from(schema.sheets)
-      .where(eq(schema.sheets.collectionId, collection.id)),
+      .where(
+        and(
+          eq(schema.sheets.collectionId, collection.id),
+          eq(schema.sheets.userId, userId),
+        ),
+      ),
     db
       .select()
       .from(schema.collections)
-      .where(directDescendantsWhere(collectionPath))
+      .where(directDescendantsWhere(userId, collectionPath))
       .orderBy(schema.collections.path),
   ]);
 

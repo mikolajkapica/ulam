@@ -77,6 +77,48 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+.theme-blue {
+  --primary: oklch(0.623 0.188 259.814);
+  --ring: oklch(0.623 0.188 259.814);
+}
+
+.theme-green {
+  --primary: oklch(0.627 0.194 149.214);
+  --ring: oklch(0.627 0.194 149.214);
+}
+
+.theme-purple {
+  --primary: oklch(0.627 0.265 303.9);
+  --ring: oklch(0.627 0.265 303.9);
+}
+
+.theme-orange {
+  --primary: oklch(0.646 0.222 41.116);
+  --ring: oklch(0.646 0.222 41.116);
+}
+
+.font-instrument-sans {
+  --font-sans:
+    "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+.font-inter {
+  --font-sans:
+    Inter, "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+.font-system {
+  --font-sans:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+.font-serif {
+  --font-sans: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+}
+
 @theme inline {
   --font-sans:
     "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif,
@@ -126,6 +168,6 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
   }
 }

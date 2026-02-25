@@ -1,4 +1,5 @@
 import { getRequestEvent } from "$app/server";
+import { error } from "@sveltejs/kit";
 
 export function getUploadsBucketOrThrow() {
   const event = getRequestEvent();
@@ -26,4 +27,15 @@ export function createBackgroundRunner() {
 
     await task;
   };
+}
+
+export function getAuthenticatedUserIdOrThrow() {
+  const event = getRequestEvent();
+  const userId = event.locals.user?.id;
+
+  if (typeof userId !== "string" || userId.length === 0) {
+    throw error(401, "Authentication required");
+  }
+
+  return userId;
 }

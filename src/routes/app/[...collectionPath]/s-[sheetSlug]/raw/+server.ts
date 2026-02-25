@@ -1,9 +1,19 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { getDb, schema } from "$lib/server/db";
 
-export const GET: RequestHandler = async ({ params, url, platform }) => {
+export const GET: RequestHandler = async ({
+  params,
+  url,
+  platform,
+  locals,
+}) => {
+  const userId = locals.user?.id;
+  if (typeof userId !== "string") {
+    throw error(401, "Authentication required");
+  }
+
   const uploadId = url.searchParams.get("id");
   if (!uploadId) {
     throw error(400, "Missing upload id");
@@ -14,6 +24,13 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
   if (!sheetSlug) {
     throw error(400, "Missing sheet slug");
   }
+  const collectionCondition =
+    collectionPath === ""
+      ? or(
+          eq(schema.collections.path, collectionPath),
+          isNull(schema.sheets.collectionId),
+        )
+      : eq(schema.collections.path, collectionPath);
 
   const db = getDb();
   const upload = await db
@@ -23,16 +40,26 @@ export const GET: RequestHandler = async ({ params, url, platform }) => {
       r2Key: schema.uploads.r2Key,
     })
     .from(schema.uploads)
-    .innerJoin(schema.sheets, eq(schema.uploads.sheetId, schema.sheets.id))
     .innerJoin(
+      schema.sheets,
+      and(
+        eq(schema.uploads.sheetId, schema.sheets.id),
+        eq(schema.sheets.userId, userId),
+      ),
+    )
+    .leftJoin(
       schema.collections,
-      eq(schema.sheets.collectionId, schema.collections.id),
+      and(
+        eq(schema.sheets.collectionId, schema.collections.id),
+        eq(schema.collections.userId, userId),
+      ),
     )
     .where(
       and(
         eq(schema.uploads.id, uploadId),
+        eq(schema.uploads.userId, userId),
         eq(schema.sheets.slug, sheetSlug),
-        eq(schema.collections.path, collectionPath),
+        collectionCondition,
       ),
     )
     .get();

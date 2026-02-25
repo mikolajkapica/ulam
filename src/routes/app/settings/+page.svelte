@@ -3,7 +3,11 @@
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import { Label } from "$lib/components/ui/label";
   import { Separator } from "$lib/components/ui/separator";
-  import { updateUserSettings, getUserSettings } from "$lib/settings/api.remote";
+  import {
+    updateUserSettings,
+    getUserSettings,
+  } from "$lib/settings/api.remote";
+  import { toast } from "svelte-sonner";
 
   const DEFAULT_SETTINGS = {
     themeMode: "system",
@@ -12,17 +16,44 @@
     defaultInputMode: "text",
     defaultHighlighting: "text",
   } as const;
+  type SettingValueMap = {
+    themeMode: "system" | "light" | "dark";
+    colorTheme: "neutral" | "blue" | "green" | "purple" | "orange";
+    font: "instrument-sans" | "inter" | "system" | "serif";
+    defaultInputMode: "text" | "handwriting";
+    defaultHighlighting: "text" | "tex" | "typst";
+  };
 
-  let { data }: { data: { settings?: { themeMode: string; colorTheme: string; font: string; defaultInputMode: string; defaultHighlighting: string } } } = $props();
+  let {
+    data,
+  }: {
+    data: {
+      settings?: {
+        themeMode: string;
+        colorTheme: string;
+        font: string;
+        defaultInputMode: string;
+        defaultHighlighting: string;
+      };
+    };
+  } = $props();
 
-  let themeMode = $state(data.settings?.themeMode ?? DEFAULT_SETTINGS.themeMode);
-  let colorTheme = $state(data.settings?.colorTheme ?? DEFAULT_SETTINGS.colorTheme);
-  let font = $state(data.settings?.font ?? DEFAULT_SETTINGS.font);
-  let defaultInputMode = $state(data.settings?.defaultInputMode ?? DEFAULT_SETTINGS.defaultInputMode);
-  let defaultHighlighting = $state(data.settings?.defaultHighlighting ?? DEFAULT_SETTINGS.defaultHighlighting);
+  const settingsQuery = getUserSettings();
+  const settings = $derived.by(
+    () => settingsQuery.current ?? data.settings ?? DEFAULT_SETTINGS,
+  );
 
-  async function saveSetting(key: string, value: string) {
-    await updateUserSettings({ [key]: value }).updates(getUserSettings());
+  async function saveSetting<K extends keyof SettingValueMap>(
+    key: K,
+    value: SettingValueMap[K],
+  ) {
+    try {
+      const patch = { [key]: value } as Pick<SettingValueMap, K>;
+      await updateUserSettings(patch).updates(settingsQuery);
+    } catch (error) {
+      console.error(`Failed to save setting ${key}:`, error);
+      toast("Couldn't save settings. Please try again.");
+    }
   }
 </script>
 
@@ -44,10 +75,9 @@
       Choose between light, dark, or system theme.
     </p>
     <RadioGroup.Root
-      value={themeMode}
+      value={settings.themeMode}
       onValueChange={(v) => {
-        themeMode = v;
-        saveSetting("themeMode", v);
+        saveSetting("themeMode", v as SettingValueMap["themeMode"]);
       }}
     >
       <div class="flex items-center gap-2">
@@ -74,10 +104,9 @@
       Pick an accent color for the interface.
     </p>
     <RadioGroup.Root
-      value={colorTheme}
+      value={settings.colorTheme}
       onValueChange={(v) => {
-        colorTheme = v;
-        saveSetting("colorTheme", v);
+        saveSetting("colorTheme", v as SettingValueMap["colorTheme"]);
       }}
     >
       <div class="flex items-center gap-2">
@@ -132,10 +161,9 @@
       Select the typeface used across the app.
     </p>
     <RadioGroup.Root
-      value={font}
+      value={settings.font}
       onValueChange={(v) => {
-        font = v;
-        saveSetting("font", v);
+        saveSetting("font", v as SettingValueMap["font"]);
       }}
     >
       <div class="flex items-center gap-2">
@@ -166,10 +194,9 @@
       Choose the default mode when adding solutions.
     </p>
     <RadioGroup.Root
-      value={defaultInputMode}
+      value={settings.defaultInputMode}
       onValueChange={(v) => {
-        defaultInputMode = v;
-        saveSetting("defaultInputMode", v);
+        saveSetting("defaultInputMode", v as SettingValueMap["defaultInputMode"]);
       }}
     >
       <div class="flex items-center gap-2">
@@ -192,10 +219,12 @@
       Choose the default syntax highlighting for solutions.
     </p>
     <RadioGroup.Root
-      value={defaultHighlighting}
+      value={settings.defaultHighlighting}
       onValueChange={(v) => {
-        defaultHighlighting = v;
-        saveSetting("defaultHighlighting", v);
+        saveSetting(
+          "defaultHighlighting",
+          v as SettingValueMap["defaultHighlighting"],
+        );
       }}
     >
       <div class="flex items-center gap-2">

@@ -1,8 +1,15 @@
 <script lang="ts">
-  import { ChevronLeft, CircleHelp, CreditCard, LogOut, Settings } from "@lucide/svelte";
+  import {
+    ChevronLeft,
+    CircleHelp,
+    CreditCard,
+    LogOut,
+    Settings,
+  } from "@lucide/svelte";
   import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import { goto } from "$app/navigation";
   import { authClient } from "$lib/auth-client";
   import { textBookColors } from "@/collections/utils";
   import DropZone from "@/components/DropZone.svelte";
@@ -61,6 +68,11 @@
   }
 
   function handleMenuAction(label: string) {
+    if (label === "Settings") {
+      goto("/app/settings");
+      return;
+    }
+
     toast(`${label} coming soon`);
   }
 

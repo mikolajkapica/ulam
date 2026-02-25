@@ -10,11 +10,10 @@
     createCollection,
     getDirectDescendantsOfCollection,
   } from "@/collections/api.remote";
-  import {
-    ROOT_COLLECTION_ID,
-    ROOT_COLLECTION_PATH,
-  } from "$lib/utils/constants";
+  import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { toast } from "svelte-sonner";
+
+  const { data } = $props<{ data: { rootCollectionId: string } }>();
 
   let isCreateDialogOpen = $state(false);
 
@@ -41,7 +40,7 @@
   onUpload={(files) =>
     handleUpload({
       files,
-      collectionId: "root",
+      collectionId: data.rootCollectionId,
     })}
   class="relative min-h-screen"
 >
@@ -77,7 +76,7 @@
         <FileText class="w-5 h-5 text-muted-foreground" />
         <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
       </div>
-      <SheetsGrid collectionPath="" collectionId={ROOT_COLLECTION_ID} />
+      <SheetsGrid collectionPath="" collectionId={data.rootCollectionId} />
     </div>
   </div>
 </DropZone>

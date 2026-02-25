@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
-import { and, eq, asc, inArray, lt } from "drizzle-orm";
+import { and, eq, asc, isNull, or } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import {
   processSheetExtraction,
@@ -10,38 +10,9 @@ import {
 import { base64ToBytes } from "$lib/utils";
 import {
   createBackgroundRunner,
+  getAuthenticatedUserIdOrThrow,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
-
-const ACTIVE_PROBLEM_STATES = ["pending", "solving", "processing"] as const;
-const STALE_PROBLEM_TIMEOUT_MS = 30 * 60 * 1000;
-const STALE_PROBLEM_ERROR_MESSAGE =
-  "Problem solving timed out. Please retry.";
-
-function isActiveProblemState(state: string) {
-  return ACTIVE_PROBLEM_STATES.includes(
-    state as (typeof ACTIVE_PROBLEM_STATES)[number],
-  );
-}
-
-async function markStaleProblemsAsFailedForSheet(sheetId: string) {
-  const db = getDb();
-  const staleBefore = Date.now() - STALE_PROBLEM_TIMEOUT_MS;
-
-  await db
-    .update(schema.problems)
-    .set({
-      state: "failed",
-      errorMessage: STALE_PROBLEM_ERROR_MESSAGE,
-    })
-    .where(
-      and(
-        eq(schema.problems.sheetId, sheetId),
-        inArray(schema.problems.state, ACTIVE_PROBLEM_STATES),
-        lt(schema.problems.createdAt, staleBefore),
-      ),
-    );
-}
 
 const strokePointSchema = v.object({
   x: v.number(),
@@ -58,6 +29,13 @@ const strokeSchema = v.object({
   maxY: v.optional(v.number()),
 });
 
+const D1_MAX_BIND_PARAMETERS = 100;
+const CREATE_PROBLEMS_BIND_PARAMS_PER_ROW = 8;
+const CREATE_PROBLEMS_BATCH_SIZE = Math.max(
+  1,
+  Math.floor(D1_MAX_BIND_PARAMETERS / CREATE_PROBLEMS_BIND_PARAMS_PER_ROW),
+);
+
 export const createProblems = command(
   v.array(
     v.object({
@@ -69,33 +47,41 @@ export const createProblems = command(
     }),
   ),
   async (problems) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
-    await db.insert(schema.problems).values(
-      problems.map((p) => ({
-        id: p.id,
-        sheetId: p.sheetId,
-        statement: p.statement,
-        state: p.state,
-        errorMessage: null,
-        userSolution: null,
-        userDrawing: null,
-        drawingBoardHeight: null,
-        agentSolution: null,
-        hintSteps: null,
-        createdAt: Date.now(),
-      })),
-    );
+    for (let i = 0; i < problems.length; i += CREATE_PROBLEMS_BATCH_SIZE) {
+      await db.insert(schema.problems).values(
+        problems.slice(i, i + CREATE_PROBLEMS_BATCH_SIZE).map((p) => ({
+          id: p.id,
+          userId,
+          sheetId: p.sheetId,
+          statement: p.statement,
+          state: p.state,
+          errorMessage: null,
+          userSolution: null,
+          userDrawing: null,
+          drawingBoardHeight: null,
+          agentSolution: null,
+          hintSteps: null,
+          createdAt: Date.now(),
+        })),
+      );
+    }
   },
 );
 
 export const getProblemsForSheet = query(v.string(), async (sheetId) => {
-  await markStaleProblemsAsFailedForSheet(sheetId);
-
+  const userId = getAuthenticatedUserIdOrThrow();
   const db = getDb();
   return await db
     .select()
     .from(schema.problems)
-    .where(eq(schema.problems.sheetId, sheetId))
+    .where(
+      and(
+        eq(schema.problems.sheetId, sheetId),
+        eq(schema.problems.userId, userId),
+      ),
+    )
     .orderBy(asc(schema.problems.createdAt));
 });
 
@@ -106,7 +92,15 @@ export const getProblemByPath = query(
     problemId: v.string(),
   }),
   async ({ collectionPath, sheetSlug, problemId }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
+    const collectionCondition =
+      collectionPath === ""
+        ? or(
+            eq(schema.collections.path, collectionPath),
+            isNull(schema.sheets.collectionId),
+          )
+        : eq(schema.collections.path, collectionPath);
     const problem = await db
       .select({
         id: schema.problems.id,
@@ -124,42 +118,32 @@ export const getProblemByPath = query(
         createdAt: schema.problems.createdAt,
       })
       .from(schema.problems)
-      .leftJoin(schema.sheets, eq(schema.problems.sheetId, schema.sheets.id))
+      .leftJoin(
+        schema.sheets,
+        and(
+          eq(schema.problems.sheetId, schema.sheets.id),
+          eq(schema.sheets.userId, userId),
+        ),
+      )
       .leftJoin(
         schema.collections,
-        eq(schema.sheets.collectionId, schema.collections.id),
+        and(
+          eq(schema.sheets.collectionId, schema.collections.id),
+          eq(schema.collections.userId, userId),
+        ),
       )
       .where(
         and(
           eq(schema.problems.id, problemId),
+          eq(schema.problems.userId, userId),
           eq(schema.sheets.slug, sheetSlug),
-          eq(schema.collections.path, collectionPath),
+          collectionCondition,
         ),
       )
       .get();
 
     if (!problem) {
       throw new Error("Problem not found");
-    }
-
-    const staleBefore = Date.now() - STALE_PROBLEM_TIMEOUT_MS;
-    if (
-      isActiveProblemState(problem.state) &&
-      problem.createdAt < staleBefore
-    ) {
-      await db
-        .update(schema.problems)
-        .set({
-          state: "failed",
-          errorMessage: STALE_PROBLEM_ERROR_MESSAGE,
-        })
-        .where(eq(schema.problems.id, problem.id));
-
-      return {
-        ...problem,
-        state: "failed",
-        errorMessage: problem.errorMessage ?? STALE_PROBLEM_ERROR_MESSAGE,
-      };
     }
 
     return problem;
@@ -172,11 +156,14 @@ export const updateProblemUserSolution = command(
     userSolution: v.string(),
   }),
   async ({ id, userSolution }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     await db
       .update(schema.problems)
       .set({ userSolution })
-      .where(eq(schema.problems.id, id));
+      .where(
+        and(eq(schema.problems.id, id), eq(schema.problems.userId, userId)),
+      );
   },
 );
 
@@ -186,11 +173,14 @@ export const updateProblemUserDrawing = command(
     userDrawing: v.array(strokeSchema),
   }),
   async ({ id, userDrawing }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     await db
       .update(schema.problems)
       .set({ userDrawing })
-      .where(eq(schema.problems.id, id));
+      .where(
+        and(eq(schema.problems.id, id), eq(schema.problems.userId, userId)),
+      );
   },
 );
 
@@ -200,11 +190,14 @@ export const updateProblemDrawingBoardHeight = command(
     drawingBoardHeight: v.number(),
   }),
   async ({ id, drawingBoardHeight }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     await db
       .update(schema.problems)
       .set({ drawingBoardHeight: Math.round(drawingBoardHeight) })
-      .where(eq(schema.problems.id, id));
+      .where(
+        and(eq(schema.problems.id, id), eq(schema.problems.userId, userId)),
+      );
   },
 );
 
@@ -225,10 +218,23 @@ export const extractProblems = command(
     processAfterUpload,
     processCurrentUploadOnly,
   }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const runInBackground = createBackgroundRunner();
     const uploads = getUploadsBucketOrThrow();
 
     const db = getDb();
+    const sheet = await db
+      .select({ id: schema.sheets.id })
+      .from(schema.sheets)
+      .where(
+        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+      )
+      .get();
+
+    if (!sheet) {
+      throw new Error("Sheet not found");
+    }
+
     const uploadId = crypto.randomUUID();
     const r2Key = `sheet-${sheetId}/upload-${uploadId}`;
 
@@ -236,7 +242,9 @@ export const extractProblems = command(
     await db
       .update(schema.sheets)
       .set({ state: "processing", errorMessage: null })
-      .where(eq(schema.sheets.id, sheetId));
+      .where(
+        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+      );
 
     // Decode base64 to binary and store in R2
     await uploads.put(r2Key, base64ToBytes(fileData), {
@@ -247,6 +255,7 @@ export const extractProblems = command(
     // Create upload record
     await db.insert(schema.uploads).values({
       id: uploadId,
+      userId,
       sheetId,
       mimeType,
       fileName: fileName || null,
@@ -260,7 +269,13 @@ export const extractProblems = command(
     if (shouldProcessNow) {
       const targetUploadId = processCurrentUploadOnly ? uploadId : undefined;
       await runInBackground(
-        processSheetExtraction(sheetId, uploads, targetUploadId),
+        processSheetExtraction(
+          sheetId,
+          uploads,
+          userId,
+          targetUploadId,
+          runInBackground,
+        ),
       );
     }
 
@@ -273,9 +288,28 @@ export const solveProblem = command(
     problemId: v.string(),
     statement: v.string(),
   }),
-  async ({ problemId, statement }) => {
+  async ({ problemId }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
+    const db = getDb();
+    const problem = await db
+      .select({ statement: schema.problems.statement })
+      .from(schema.problems)
+      .where(
+        and(
+          eq(schema.problems.id, problemId),
+          eq(schema.problems.userId, userId),
+        ),
+      )
+      .get();
+
+    if (!problem) {
+      throw new Error("Problem not found");
+    }
+
     const runInBackground = createBackgroundRunner();
-    await runInBackground(processProblemSolving(problemId, statement));
+    await runInBackground(
+      processProblemSolving(problemId, problem.statement, userId),
+    );
 
     return { success: true };
   },
@@ -338,17 +372,39 @@ export const retryProblemSolving = command(
     problemId: v.string(),
     statement: v.string(),
   }),
-  async ({ problemId, statement }) => {
+  async ({ problemId }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const runInBackground = createBackgroundRunner();
     const db = getDb();
+    const problem = await db
+      .select({ statement: schema.problems.statement })
+      .from(schema.problems)
+      .where(
+        and(
+          eq(schema.problems.id, problemId),
+          eq(schema.problems.userId, userId),
+        ),
+      )
+      .get();
+
+    if (!problem) {
+      throw new Error("Problem not found");
+    }
 
     // Reset problem state
     await db
       .update(schema.problems)
-      .set({ state: "pending", errorMessage: null, createdAt: Date.now() })
-      .where(eq(schema.problems.id, problemId));
+      .set({ state: "pending", errorMessage: null })
+      .where(
+        and(
+          eq(schema.problems.id, problemId),
+          eq(schema.problems.userId, userId),
+        ),
+      );
 
-    await runInBackground(processProblemSolving(problemId, statement));
+    await runInBackground(
+      processProblemSolving(problemId, problem.statement, userId),
+    );
 
     return { success: true };
   },

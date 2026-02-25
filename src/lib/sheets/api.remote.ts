@@ -6,6 +6,7 @@ import { slugify } from "$lib/utils";
 import { matchSheetCollectionId } from "$lib/server/db/predicates";
 import {
   createBackgroundRunner,
+  getAuthenticatedUserIdOrThrow,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
 
@@ -20,7 +21,23 @@ export const createSheet = command(
     createdAt: v.number(),
   }),
   async ({ id, name, collectionId, state, createdAt }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
+
+    const parentCollection = await db
+      .select({ id: schema.collections.id })
+      .from(schema.collections)
+      .where(
+        and(
+          eq(schema.collections.id, collectionId),
+          eq(schema.collections.userId, userId),
+        ),
+      )
+      .get();
+
+    if (!parentCollection) {
+      throw new Error("Collection not found");
+    }
 
     // Check for duplicate sheet names within collection
     const existing = await db
@@ -28,6 +45,7 @@ export const createSheet = command(
       .from(schema.sheets)
       .where(
         and(
+          eq(schema.sheets.userId, userId),
           collectionId
             ? eq(schema.sheets.collectionId, collectionId)
             : isNull(schema.sheets.collectionId),
@@ -43,6 +61,7 @@ export const createSheet = command(
     // Insert new sheet
     await db.insert(schema.sheets).values({
       id,
+      userId,
       name,
       slug: slugify(name),
       collectionId,
@@ -58,10 +77,12 @@ export const createSheet = command(
 export const getSheetsByCollectionId = query(
   v.nullable(v.string()),
   async (collectionId) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     return await db
       .select({
         id: schema.sheets.id,
+        userId: schema.sheets.userId,
         name: schema.sheets.name,
         state: schema.sheets.state,
         errorMessage: schema.sheets.errorMessage,
@@ -70,7 +91,7 @@ export const getSheetsByCollectionId = query(
         createdAt: schema.sheets.createdAt,
       })
       .from(schema.sheets)
-      .where(matchSheetCollectionId(collectionId))
+      .where(matchSheetCollectionId(userId, collectionId))
       .groupBy(schema.sheets.id)
       .orderBy(desc(schema.sheets.createdAt));
   },
@@ -79,12 +100,14 @@ export const getSheetsByCollectionId = query(
 export const getSheetBySlug = query(
   v.object({ collectionId: v.nullable(v.string()), sheetSlug: v.string() }),
   async ({ collectionId, sheetSlug }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     const results = await db
       .select()
       .from(schema.sheets)
       .where(
         and(
+          eq(schema.sheets.userId, userId),
           collectionId === null
             ? isNull(schema.sheets.collectionId)
             : eq(schema.sheets.collectionId, collectionId),
@@ -102,11 +125,45 @@ export const updateSheet = command(
     newCollectionId: v.optional(v.nullable(v.string())),
     newName: v.optional(v.string()),
   }),
-  async ({ id, newName, oldCollectionId, newCollectionId }) => {
+  async ({
+    id,
+    newName,
+    oldCollectionId: _oldCollectionId,
+    newCollectionId,
+  }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
+    const existingSheet = await db
+      .select({ collectionId: schema.sheets.collectionId })
+      .from(schema.sheets)
+      .where(and(eq(schema.sheets.id, id), eq(schema.sheets.userId, userId)))
+      .get();
 
-    const collectionIdAfterUpdate =
-      newCollectionId !== undefined ? newCollectionId : oldCollectionId;
+    if (!existingSheet) {
+      throw new Error("Sheet not found");
+    }
+
+    if (newCollectionId !== undefined && newCollectionId !== null) {
+      const targetCollection = await db
+        .select({ id: schema.collections.id })
+        .from(schema.collections)
+        .where(
+          and(
+            eq(schema.collections.id, newCollectionId),
+            eq(schema.collections.userId, userId),
+          ),
+        )
+        .get();
+
+      if (!targetCollection) {
+        throw new Error("Target collection not found");
+      }
+    }
+
+    const effectiveCollectionId =
+      newCollectionId !== undefined
+        ? newCollectionId
+        : existingSheet.collectionId;
 
     // Enforce unique sheet names within the collection
     if (newName) {
@@ -115,15 +172,16 @@ export const updateSheet = command(
         .from(schema.sheets)
         .where(
           and(
-            collectionIdAfterUpdate !== null
-              ? eq(schema.sheets.collectionId, collectionIdAfterUpdate)
+            eq(schema.sheets.userId, userId),
+            effectiveCollectionId !== null
+              ? eq(schema.sheets.collectionId, effectiveCollectionId)
               : isNull(schema.sheets.collectionId),
             eq(schema.sheets.name, newName),
           ),
         );
       if (existing.length > 0 && existing[0].id !== id) {
         throw new Error(
-          `Sheet "${newName}" already exists in the ${collectionIdAfterUpdate ? `collection ${collectionIdAfterUpdate}` : "standalone sheets"}`,
+          `Sheet "${newName}" already exists in the ${effectiveCollectionId ? `collection ${effectiveCollectionId}` : "standalone sheets"}`,
         );
       }
     }
@@ -139,7 +197,10 @@ export const updateSheet = command(
 
     // Run
     if (Object.keys(patch).length > 0) {
-      await db.update(schema.sheets).set(patch).where(eq(schema.sheets.id, id));
+      await db
+        .update(schema.sheets)
+        .set(patch)
+        .where(and(eq(schema.sheets.id, id), eq(schema.sheets.userId, userId)));
     }
   },
 );
@@ -150,15 +211,29 @@ export const deleteSheet = command(
     collectionId: v.nullable(v.string()),
   }),
   async ({ id }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
 
     // Delete dependents in FK-safe order:
     // problems.sourceUploadId -> uploads.id, so problems must go first.
-    await db.delete(schema.problems).where(eq(schema.problems.sheetId, id));
-    await db.delete(schema.uploads).where(eq(schema.uploads.sheetId, id));
+    await db
+      .delete(schema.problems)
+      .where(
+        and(
+          eq(schema.problems.sheetId, id),
+          eq(schema.problems.userId, userId),
+        ),
+      );
+    await db
+      .delete(schema.uploads)
+      .where(
+        and(eq(schema.uploads.sheetId, id), eq(schema.uploads.userId, userId)),
+      );
 
     // Then delete the sheet
-    await db.delete(schema.sheets).where(eq(schema.sheets.id, id));
+    await db
+      .delete(schema.sheets)
+      .where(and(eq(schema.sheets.id, id), eq(schema.sheets.userId, userId)));
   },
 );
 
@@ -169,40 +244,73 @@ export const updateSheetState = command(
     errorMessage: v.optional(v.nullable(v.string())),
   }),
   async ({ id, state, errorMessage }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     await db
       .update(schema.sheets)
       .set({ state, errorMessage })
-      .where(eq(schema.sheets.id, id));
+      .where(and(eq(schema.sheets.id, id), eq(schema.sheets.userId, userId)));
   },
 );
 
 export const retryExtraction = command(
   v.object({ sheetId: v.string() }),
   async ({ sheetId }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const runInBackground = createBackgroundRunner();
     const db = getDb();
     const uploads = getUploadsBucketOrThrow();
+    const sheet = await db
+      .select({ id: schema.sheets.id })
+      .from(schema.sheets)
+      .where(
+        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+      )
+      .get();
+
+    if (!sheet) {
+      throw new Error("Sheet not found");
+    }
 
     // Reset sheet state
     await db
       .update(schema.sheets)
       .set({ state: "processing", errorMessage: null })
-      .where(eq(schema.sheets.id, sheetId));
+      .where(
+        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+      );
 
     // Delete existing problems
     await db
       .delete(schema.problems)
-      .where(eq(schema.problems.sheetId, sheetId));
+      .where(
+        and(
+          eq(schema.problems.sheetId, sheetId),
+          eq(schema.problems.userId, userId),
+        ),
+      );
 
     // Reset retry count
     await db
       .update(schema.uploads)
       .set({ retryCount: 0 })
-      .where(eq(schema.uploads.sheetId, sheetId));
+      .where(
+        and(
+          eq(schema.uploads.sheetId, sheetId),
+          eq(schema.uploads.userId, userId),
+        ),
+      );
 
     // Re-trigger processing from existing R2 data
-    await runInBackground(processSheetExtraction(sheetId, uploads));
+    await runInBackground(
+      processSheetExtraction(
+        sheetId,
+        uploads,
+        userId,
+        undefined,
+        runInBackground,
+      ),
+    );
 
     return { success: true };
   },
@@ -216,37 +324,67 @@ export const retrySheetExtraction = command(
     fileName: v.optional(v.string()),
   }),
   async ({ sheetId, fileData, mimeType, fileName }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const runInBackground = createBackgroundRunner();
     const db = getDb();
     const uploads = getUploadsBucketOrThrow();
+    const sheet = await db
+      .select({ id: schema.sheets.id })
+      .from(schema.sheets)
+      .where(
+        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+      )
+      .get();
+
+    if (!sheet) {
+      throw new Error("Sheet not found");
+    }
 
     // Reset sheet state
     await db
       .update(schema.sheets)
       .set({ state: "processing", errorMessage: null })
-      .where(eq(schema.sheets.id, sheetId));
+      .where(
+        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+      );
 
     // Delete existing problems for this sheet
     await db
       .delete(schema.problems)
-      .where(eq(schema.problems.sheetId, sheetId));
+      .where(
+        and(
+          eq(schema.problems.sheetId, sheetId),
+          eq(schema.problems.userId, userId),
+        ),
+      );
 
     // Reset upload retry count or create new upload record
     const r2Key = `sheet-${sheetId}`;
     const existingUpload = await db
       .select()
       .from(schema.uploads)
-      .where(eq(schema.uploads.sheetId, sheetId))
+      .where(
+        and(
+          eq(schema.uploads.sheetId, sheetId),
+          eq(schema.uploads.userId, userId),
+        ),
+      )
       .get();
 
     if (existingUpload) {
       await db
         .update(schema.uploads)
         .set({ retryCount: 0, mimeType, fileName: fileName || null })
-        .where(eq(schema.uploads.sheetId, sheetId));
+        .where(
+          and(
+            eq(schema.uploads.sheetId, sheetId),
+            eq(schema.uploads.userId, userId),
+          ),
+        );
     } else {
       await db.insert(schema.uploads).values({
         id: crypto.randomUUID(),
+        userId,
         sheetId,
         mimeType,
         fileName: fileName || null,
@@ -263,7 +401,15 @@ export const retrySheetExtraction = command(
     });
 
     // Start async processing
-    await runInBackground(processSheetExtraction(sheetId, uploads));
+    await runInBackground(
+      processSheetExtraction(
+        sheetId,
+        uploads,
+        userId,
+        undefined,
+        runInBackground,
+      ),
+    );
 
     return { success: true };
   },
@@ -272,6 +418,7 @@ export const retrySheetExtraction = command(
 export const getSheetUploads = query(
   v.object({ sheetId: v.string() }),
   async ({ sheetId }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     return await db
       .select({
@@ -281,7 +428,12 @@ export const getSheetUploads = query(
         createdAt: schema.uploads.createdAt,
       })
       .from(schema.uploads)
-      .where(eq(schema.uploads.sheetId, sheetId))
+      .where(
+        and(
+          eq(schema.uploads.sheetId, sheetId),
+          eq(schema.uploads.userId, userId),
+        ),
+      )
       .orderBy(desc(schema.uploads.createdAt));
   },
 );

@@ -2,6 +2,7 @@
   import type { Snippet } from "svelte";
   import type { LayoutData } from "./$types";
   import { setMode } from "mode-watcher";
+  import { getUserSettings } from "$lib/settings/api.remote";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
   const DEFAULT_SETTINGS = {
@@ -10,22 +11,49 @@
     font: "instrument-sans",
   } as const;
 
-  const AVAILABLE_THEME_CLASSES = ["theme-blue", "theme-green", "theme-purple", "theme-orange"];
+  const THEME_MODES = ["system", "light", "dark"] as const;
+  const COLOR_THEMES = [
+    "neutral",
+    "blue",
+    "green",
+    "purple",
+    "orange",
+  ] as const;
+  const FONTS = ["instrument-sans", "inter", "system", "serif"] as const;
+  const AVAILABLE_THEME_CLASSES = [
+    "theme-blue",
+    "theme-green",
+    "theme-purple",
+    "theme-orange",
+  ];
   const AVAILABLE_FONT_CLASSES = [
     "font-instrument-sans",
     "font-inter",
     "font-system",
     "font-serif",
   ];
-  const THEME_MODES = ["system", "light", "dark"] as const;
 
   let currentThemeMode: string | null = null;
-  let currentColorTheme: string | null = null;
-  let currentFont: string | null = null;
+  const settingsQuery = getUserSettings();
+  const settings = $derived.by(
+    () => settingsQuery.current ?? data.settings ?? DEFAULT_SETTINGS,
+  );
 
+  const safeColorTheme = $derived.by(() =>
+    COLOR_THEMES.includes(settings.colorTheme as (typeof COLOR_THEMES)[number])
+      ? (settings.colorTheme as (typeof COLOR_THEMES)[number])
+      : DEFAULT_SETTINGS.colorTheme,
+  );
+  const safeFont = $derived.by(() =>
+    FONTS.includes(settings.font as (typeof FONTS)[number])
+      ? (settings.font as (typeof FONTS)[number])
+      : DEFAULT_SETTINGS.font,
+  );
   $effect(() => {
-    const { themeMode, colorTheme, font } = data.settings ?? DEFAULT_SETTINGS;
-    const safeThemeMode = THEME_MODES.includes(themeMode as (typeof THEME_MODES)[number])
+    const { themeMode } = settings;
+    const safeThemeMode = THEME_MODES.includes(
+      themeMode as (typeof THEME_MODES)[number],
+    )
       ? (themeMode as (typeof THEME_MODES)[number])
       : DEFAULT_SETTINGS.themeMode;
 
@@ -33,20 +61,17 @@
       currentThemeMode = safeThemeMode;
       setMode(safeThemeMode);
     }
+  });
 
-    if (currentColorTheme !== colorTheme) {
-      AVAILABLE_THEME_CLASSES.forEach((cls) => document.body.classList.remove(cls));
-      if (colorTheme !== "neutral") {
-        document.body.classList.add(`theme-${colorTheme}`);
-      }
-      currentColorTheme = colorTheme;
+  $effect(() => {
+    AVAILABLE_THEME_CLASSES.forEach((cls) => document.body.classList.remove(cls));
+    AVAILABLE_FONT_CLASSES.forEach((cls) => document.body.classList.remove(cls));
+
+    if (safeColorTheme !== "neutral") {
+      document.body.classList.add(`theme-${safeColorTheme}`);
     }
 
-    if (currentFont !== font) {
-      AVAILABLE_FONT_CLASSES.forEach((cls) => document.body.classList.remove(cls));
-      document.body.classList.add(`font-${font}`);
-      currentFont = font;
-    }
+    document.body.classList.add(`font-${safeFont}`);
   });
 </script>
 

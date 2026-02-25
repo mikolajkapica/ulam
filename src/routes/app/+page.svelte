@@ -4,6 +4,7 @@
   import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import { goto } from "$app/navigation";
   import { handleUpload } from "@/sheets/upload";
   import { authClient } from "$lib/auth-client";
   import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
@@ -11,10 +12,7 @@
     createCollection,
     getDirectDescendantsOfCollection,
   } from "@/collections/api.remote";
-  import {
-    ROOT_COLLECTION_ID,
-    ROOT_COLLECTION_PATH,
-  } from "$lib/utils/constants";
+  import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { runRemoteAction } from "$lib/utils";
   import { toast } from "svelte-sonner";
   import { CircleHelp, CreditCard, LogOut, Settings } from "@lucide/svelte";
@@ -33,12 +31,17 @@
   };
 
   const { data } = $props<{
-    data: { user: AppUser | null; billing: BillingData };
+    data: {
+      user: AppUser | null;
+      billing: BillingData;
+      rootCollectionId: string;
+    };
   }>();
 
   let isCreateDialogOpen = $state(false);
   let isBillingRedirectPending = $state(false);
   const user = $derived(data.user);
+  const rootCollectionId = $derived(data.rootCollectionId);
   const billing = $derived(data.billing);
   const displayName = $derived(
     user?.name?.trim() || user?.email?.trim() || "User",
@@ -76,6 +79,11 @@
   }
 
   function handleMenuAction(label: string) {
+    if (label === "Settings") {
+      goto("/app/settings");
+      return;
+    }
+
     toast(`${label} coming soon`);
   }
 
@@ -95,9 +103,10 @@
 
     try {
       const response = await fetch(endpoint, { method: "POST" });
-      const payload = (await response.json().catch(() => null)) as
-        | { url?: string; error?: string }
-        | null;
+      const payload = (await response.json().catch(() => null)) as {
+        url?: string;
+        error?: string;
+      } | null;
 
       if (!response.ok || !payload?.url) {
         toast.error(payload?.error ?? fallbackError);
@@ -143,7 +152,7 @@
   onUpload={(files) =>
     handleUpload({
       files,
-      collectionId: "root",
+      collectionId: rootCollectionId,
     })}
   class="relative min-h-screen"
 >
@@ -210,7 +219,7 @@
       onCreate={() => (isCreateDialogOpen = true)}
     />
 
-    <SheetsSection collectionPath="" collectionId={ROOT_COLLECTION_ID} />
+    <SheetsSection collectionPath="" collectionId={rootCollectionId} />
   </div>
 </DropZone>
 

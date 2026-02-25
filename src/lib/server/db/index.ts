@@ -1,39 +1,39 @@
 import { drizzle } from "drizzle-orm/d1";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import * as schema from "./schema";
-import {
-  ROOT_COLLECTION_ID,
-  ROOT_COLLECTION_PATH,
-} from "../../utils/constants";
+import { ROOT_COLLECTION_PATH } from "../../utils/constants";
 export { schema };
 
 let _db: ReturnType<typeof drizzle<typeof schema>> | null = null;
-let _initialized = false;
 
 export async function initDb(d1Database: D1Database) {
   _db = drizzle(d1Database, { schema });
-
-  if (!_initialized) {
-    await ensureRootCollection();
-    _initialized = true;
-  }
 }
 
-async function ensureRootCollection() {
+export async function ensureRootCollectionForUser(userId: string) {
   const db = getDb();
   const root = await db.query.collections.findFirst({
-    where: eq(schema.collections.id, "root"),
+    where: and(
+      eq(schema.collections.path, ROOT_COLLECTION_PATH),
+      eq(schema.collections.userId, userId),
+    ),
   });
 
   if (!root) {
+    const id = crypto.randomUUID();
     await db.insert(schema.collections).values({
-      id: ROOT_COLLECTION_ID,
+      id,
+      userId,
       name: "Root",
       path: ROOT_COLLECTION_PATH,
       colorHue: 0,
       createdAt: Date.now(),
     });
+
+    return id;
   }
+
+  return root.id;
 }
 
 export function getDb() {
