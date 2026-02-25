@@ -20,8 +20,10 @@
         onRequest: () => {
           isLoading = true;
         },
-        onError: (error) => {
-          toast(error.error.message || `Failed to sign in with ${provider}`);
+        onError: ({ error }) => {
+          const msg = error.message || `Failed to sign in with ${provider}`;
+          console.error(msg);
+          toast(msg);
         },
         onResponse: () => {
           isLoading = false;
