@@ -434,11 +434,11 @@
     <section class="rounded-lg border border-border bg-background p-4 space-y-3">
       <Tabs bind:value={inputMode}>
         <TabsList>
-          <TabsTrigger value="text">Type</TabsTrigger>
-          <TabsTrigger value="draw">Handwrite</TabsTrigger>
+          <TabsTrigger value="text">Text</TabsTrigger>
+          <TabsTrigger value="draw">Canvas</TabsTrigger>
         </TabsList>
         <p class="text-xs text-muted-foreground mt-1">
-          Type = keyboard text. Handwrite = freehand canvas input.
+          Text = keyboard input. Canvas = freehand writing and sketches.
         </p>
 
         <TabsContent value="text">
