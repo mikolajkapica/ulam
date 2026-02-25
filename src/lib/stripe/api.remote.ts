@@ -1,13 +1,16 @@
-import { eq } from "drizzle-orm";
-import { error, json } from "@sveltejs/kit";
+import * as v from "valibot";
+import { command, getRequestEvent } from "$app/server";
+import { error } from "@sveltejs/kit";
 import { env } from "$env/dynamic/private";
-import type { RequestHandler } from "./$types";
+import { eq } from "drizzle-orm";
 import { getDb, schema } from "$lib/server/db";
 import { isMissingSubscriptionTableError } from "$lib/server/billing";
 import { createStripeClient } from "$lib/server/stripe";
 
-function getAuthenticatedUser(locals: App.Locals) {
-  const user = locals.user;
+function getAuthenticatedUserOrThrow() {
+  const event = getRequestEvent();
+  const user = event.locals.user;
+
   if (!user || typeof user.id !== "string" || typeof user.email !== "string") {
     throw error(401, "Authentication required");
   }
@@ -16,6 +19,7 @@ function getAuthenticatedUser(locals: App.Locals) {
     id: user.id,
     email: user.email,
     name: typeof user.name === "string" ? user.name : null,
+    origin: event.url.origin,
   };
 }
 
@@ -25,11 +29,12 @@ function hasOngoingSubscription(status: string | null | undefined) {
   );
 }
 
-export const POST: RequestHandler = async ({ locals, url }) => {
-  const user = getAuthenticatedUser(locals);
+export const createStripeCheckoutSession = command(v.object({}), async () => {
+  const user = getAuthenticatedUserOrThrow();
   const db = getDb();
   const stripe = createStripeClient();
   const priceId = env.STRIPE_SUBSCRIPTION_PRICE_ID;
+
   if (typeof priceId !== "string" || priceId.length === 0) {
     throw error(500, "Missing STRIPE_SUBSCRIPTION_PRICE_ID");
   }
@@ -42,21 +47,15 @@ export const POST: RequestHandler = async ({ locals, url }) => {
       })) ?? null;
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
-      throw error(
-        503,
-        "Billing is not initialized. Run the latest migrations.",
-      );
+      throw error(503, "Billing is not initialized. Run the latest migrations.");
     }
     throw err;
   }
 
   if (hasOngoingSubscription(existing?.status)) {
-    return json(
-      {
-        error:
-          "Subscription already exists. Open the billing portal to manage it.",
-      },
-      { status: 409 },
+    throw error(
+      409,
+      "Subscription already exists. Open the billing portal to manage it.",
     );
   }
 
@@ -72,10 +71,10 @@ export const POST: RequestHandler = async ({ locals, url }) => {
       })
     ).id;
 
-  const successUrl = new URL("/app", url.origin);
+  const successUrl = new URL("/app", user.origin);
   successUrl.searchParams.set("billing", "success");
 
-  const cancelUrl = new URL("/app", url.origin);
+  const cancelUrl = new URL("/app", user.origin);
   cancelUrl.searchParams.set("billing", "canceled");
 
   const checkoutSession = await stripe.checkout.sessions.create({
@@ -131,13 +130,50 @@ export const POST: RequestHandler = async ({ locals, url }) => {
     }
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
-      throw error(
-        503,
-        "Billing is not initialized. Run the latest migrations.",
-      );
+      throw error(503, "Billing is not initialized. Run the latest migrations.");
     }
     throw err;
   }
 
-  return json({ url: checkoutSession.url });
-};
+  return { url: checkoutSession.url };
+});
+
+export const createStripePortalSession = command(v.object({}), async () => {
+  const { id: userId, origin } = getAuthenticatedUserOrThrow();
+  const db = getDb();
+  const stripe = createStripeClient();
+
+  let subscription: typeof schema.subscriptions.$inferSelect | null = null;
+  try {
+    subscription =
+      (await db.query.subscriptions.findFirst({
+        where: eq(schema.subscriptions.userId, userId),
+      })) ?? null;
+  } catch (err) {
+    if (isMissingSubscriptionTableError(err)) {
+      throw error(503, "Billing is not initialized. Run the latest migrations.");
+    }
+    throw err;
+  }
+
+  if (!subscription?.stripeCustomerId) {
+    throw error(409, "No Stripe customer found. Start a subscription first.");
+  }
+
+  const portalConfigurationId =
+    typeof env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID === "string" &&
+    env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID.length > 0
+      ? env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID
+      : null;
+  const returnUrl = new URL("/app", origin).toString();
+
+  const portalSession = await stripe.billingPortal.sessions.create({
+    customer: subscription.stripeCustomerId,
+    return_url: returnUrl,
+    ...(portalConfigurationId
+      ? { configuration: portalConfigurationId }
+      : undefined),
+  });
+
+  return { url: portalSession.url };
+});

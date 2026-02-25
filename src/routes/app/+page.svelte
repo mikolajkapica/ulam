@@ -12,25 +12,21 @@
     createCollection,
     getDirectDescendantsOfCollection,
   } from "$lib/collections/api.remote";
+  import {
+    createStripeCheckoutSession,
+    createStripePortalSession,
+  } from "$lib/stripe/api.remote";
   import { getAppRootCollectionId, getAppViewer } from "$lib/app/api.remote";
   import { getBillingSummary } from "$lib/billing/api.remote";
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
-  import { runRemoteAction } from "$lib/utils";
+  import { getErrorMessage, runRemoteAction } from "$lib/utils";
   import { toast } from "svelte-sonner";
-  import { CircleHelp, CreditCard, LogOut, Settings } from "@lucide/svelte";
-
-  type AppUser = {
-    id?: string | null;
-    name?: string | null;
-    email?: string | null;
-    image?: string | null;
-  };
-
-  type BillingData = {
-    status: string | null;
-    currentPeriodEnd: number | null;
-    isActiveSubscription: boolean;
-  };
+  import {
+    CircleQuestionMark,
+    CreditCard,
+    LogOut,
+    Settings,
+  } from "@lucide/svelte";
 
   const appPageData = $derived(
     await (async () => {
@@ -50,9 +46,9 @@
 
   let isCreateDialogOpen = $state(false);
   let isBillingRedirectPending = $state(false);
-  const user = $derived((appPageData.user as AppUser | null) ?? null);
+  const user = $derived(appPageData.user ?? null);
   const rootCollectionId = $derived(appPageData.rootCollectionId);
-  const billing = $derived(appPageData.billing as BillingData);
+  const billing = $derived(appPageData.billing);
   const displayName = $derived(
     user?.name?.trim() || user?.email?.trim() || "User",
   );
@@ -104,28 +100,23 @@
 
     isBillingRedirectPending = true;
     const hasActiveSubscription = billing?.isActiveSubscription ?? false;
-    const endpoint = hasActiveSubscription
-      ? "/api/stripe/portal"
-      : "/api/stripe/checkout";
+    const action = hasActiveSubscription
+      ? createStripePortalSession
+      : createStripeCheckoutSession;
     const fallbackError = hasActiveSubscription
       ? "Unable to open subscription portal"
       : "Unable to start subscription checkout";
 
     try {
-      const response = await fetch(endpoint, { method: "POST" });
-      const payload = (await response.json().catch(() => null)) as {
-        url?: string;
-        error?: string;
-      } | null;
-
-      if (!response.ok || !payload?.url) {
-        toast.error(payload?.error ?? fallbackError);
+      const payload = await action({});
+      if (!payload?.url) {
+        toast.error(fallbackError);
         return;
       }
 
       window.location.href = payload.url;
-    } catch {
-      toast.error(fallbackError);
+    } catch (error) {
+      toast.error(getErrorMessage(error) || fallbackError);
     } finally {
       isBillingRedirectPending = false;
     }
@@ -212,7 +203,7 @@
             {/if}
           </DropdownMenu.Item>
           <DropdownMenu.Item onclick={() => handleMenuAction("Help")}>
-            <CircleHelp />
+            <CircleQuestionMark />
             Help
           </DropdownMenu.Item>
           <DropdownMenu.Separator />
