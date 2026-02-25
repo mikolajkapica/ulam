@@ -31,47 +31,6 @@ const strokeSchema = v.object({
 const submissionModeSchema = v.picklist(["text", "draw"]);
 type SubmissionMode = v.InferOutput<typeof submissionModeSchema>;
 
-const D1_MAX_BIND_PARAMETERS = 100;
-const CREATE_PROBLEMS_BIND_PARAMS_PER_ROW = 8;
-const CREATE_PROBLEMS_BATCH_SIZE = Math.max(
-  1,
-  Math.floor(D1_MAX_BIND_PARAMETERS / CREATE_PROBLEMS_BIND_PARAMS_PER_ROW),
-);
-
-export const createProblems = command(
-  v.array(
-    v.object({
-      id: v.string(),
-      sheetId: v.string(),
-      statement: v.string(),
-      state: v.string(),
-      answer: v.optional(v.nullable(v.string())),
-    }),
-  ),
-  async (problems) => {
-    const userId = getAuthenticatedUserIdOrThrow();
-    const db = getDb();
-    for (let i = 0; i < problems.length; i += CREATE_PROBLEMS_BATCH_SIZE) {
-      await db.insert(schema.problems).values(
-        problems.slice(i, i + CREATE_PROBLEMS_BATCH_SIZE).map((p) => ({
-          id: p.id,
-          userId,
-          sheetId: p.sheetId,
-          statement: p.statement,
-          state: p.state,
-          errorMessage: null,
-          userSolution: null,
-          userDrawing: null,
-          drawingBoardHeight: null,
-          agentSolution: null,
-          hintSteps: null,
-          createdAt: Date.now(),
-        })),
-      );
-    }
-  },
-);
-
 export const getProblemsForSheet = query(v.string(), async (sheetId) => {
   const userId = getAuthenticatedUserIdOrThrow();
   const db = getDb();
@@ -204,23 +163,6 @@ export const updateProblemInputMode = command(
   },
 );
 
-export const updateProblemDrawingBoardHeight = command(
-  v.object({
-    id: v.string(),
-    drawingBoardHeight: v.number(),
-  }),
-  async ({ id, drawingBoardHeight }) => {
-    const userId = getAuthenticatedUserIdOrThrow();
-    const db = getDb();
-    await db
-      .update(schema.problems)
-      .set({ drawingBoardHeight: Math.round(drawingBoardHeight) })
-      .where(
-        and(eq(schema.problems.id, id), eq(schema.problems.userId, userId)),
-      );
-  },
-);
-
 export const extractProblems = command(
   v.object({
     sheetId: v.string(),
@@ -298,38 +240,6 @@ export const extractProblems = command(
         ),
       );
     }
-
-    return { success: true };
-  },
-);
-
-export const solveProblem = command(
-  v.object({
-    problemId: v.string(),
-    statement: v.string(),
-  }),
-  async ({ problemId }) => {
-    const userId = getAuthenticatedUserIdOrThrow();
-    const db = getDb();
-    const problem = await db
-      .select({ statement: schema.problems.statement })
-      .from(schema.problems)
-      .where(
-        and(
-          eq(schema.problems.id, problemId),
-          eq(schema.problems.userId, userId),
-        ),
-      )
-      .get();
-
-    if (!problem) {
-      throw new Error("Problem not found");
-    }
-
-    const runInBackground = createBackgroundRunner();
-    await runInBackground(
-      processProblemSolving(problemId, problem.statement, userId),
-    );
 
     return { success: true };
   },

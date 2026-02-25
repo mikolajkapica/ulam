@@ -1,5 +1,5 @@
 // Test-only E2E auth and fixture constants.
-export const E2E_AUTH_SECRET_HEADER = "x-e2e-auth-secret";
+const E2E_AUTH_SECRET_HEADER = "x-e2e-auth-secret";
 
 export const E2E_USER = Object.freeze({
   id: "e2e-user",

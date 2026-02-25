@@ -2,7 +2,7 @@ import { getStroke } from "perfect-freehand";
 import type { Point, Stroke } from "./types";
 
 // Convert an array of outline points [x,y][] into an SVG path string
-export function getSvgPathFromStroke(stroke: number[][]): string {
+function getSvgPathFromStroke(stroke: number[][]): string {
   if (!stroke.length) return "";
 
   const d = stroke.reduce(

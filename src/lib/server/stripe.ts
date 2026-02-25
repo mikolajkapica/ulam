@@ -22,7 +22,7 @@ function readEnv(
   return null;
 }
 
-export function getStripeSecretKeyOrThrow(runtimeEnv?: App.Platform["env"]) {
+function getStripeSecretKeyOrThrow(runtimeEnv?: App.Platform["env"]) {
   const secretKey = readEnv(runtimeEnv, "STRIPE_SECRET_KEY");
   if (!secretKey) {
     throw error(500, "Missing STRIPE_SECRET_KEY");

@@ -97,27 +97,6 @@ export const getSheetsByCollectionId = query(
   },
 );
 
-export const getSheetBySlug = query(
-  v.object({ collectionId: v.nullable(v.string()), sheetSlug: v.string() }),
-  async ({ collectionId, sheetSlug }) => {
-    const userId = getAuthenticatedUserIdOrThrow();
-    const db = getDb();
-    const results = await db
-      .select()
-      .from(schema.sheets)
-      .where(
-        and(
-          eq(schema.sheets.userId, userId),
-          collectionId === null
-            ? isNull(schema.sheets.collectionId)
-            : eq(schema.sheets.collectionId, collectionId),
-          eq(schema.sheets.slug, sheetSlug),
-        ),
-      );
-    return results[0] ?? null;
-  },
-);
-
 export const updateSheet = command(
   v.object({
     id: v.string(),
@@ -302,105 +281,6 @@ export const retryExtraction = command(
       );
 
     // Re-trigger processing from existing R2 data
-    await runInBackground(
-      processSheetExtraction(
-        sheetId,
-        uploads,
-        userId,
-        undefined,
-        runInBackground,
-      ),
-    );
-
-    return { success: true };
-  },
-);
-
-export const retrySheetExtraction = command(
-  v.object({
-    sheetId: v.string(),
-    fileData: v.string(),
-    mimeType: v.string(),
-    fileName: v.optional(v.string()),
-  }),
-  async ({ sheetId, fileData, mimeType, fileName }) => {
-    const userId = getAuthenticatedUserIdOrThrow();
-    const runInBackground = createBackgroundRunner();
-    const db = getDb();
-    const uploads = getUploadsBucketOrThrow();
-    const sheet = await db
-      .select({ id: schema.sheets.id })
-      .from(schema.sheets)
-      .where(
-        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
-      )
-      .get();
-
-    if (!sheet) {
-      throw new Error("Sheet not found");
-    }
-
-    // Reset sheet state
-    await db
-      .update(schema.sheets)
-      .set({ state: "processing", errorMessage: null })
-      .where(
-        and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
-      );
-
-    // Delete existing problems for this sheet
-    await db
-      .delete(schema.problems)
-      .where(
-        and(
-          eq(schema.problems.sheetId, sheetId),
-          eq(schema.problems.userId, userId),
-        ),
-      );
-
-    // Reset upload retry count or create new upload record
-    const r2Key = `sheet-${sheetId}`;
-    const existingUpload = await db
-      .select()
-      .from(schema.uploads)
-      .where(
-        and(
-          eq(schema.uploads.sheetId, sheetId),
-          eq(schema.uploads.userId, userId),
-        ),
-      )
-      .get();
-
-    if (existingUpload) {
-      await db
-        .update(schema.uploads)
-        .set({ retryCount: 0, mimeType, fileName: fileName || null })
-        .where(
-          and(
-            eq(schema.uploads.sheetId, sheetId),
-            eq(schema.uploads.userId, userId),
-          ),
-        );
-    } else {
-      await db.insert(schema.uploads).values({
-        id: crypto.randomUUID(),
-        userId,
-        sheetId,
-        mimeType,
-        fileName: fileName || null,
-        r2Key,
-        retryCount: 0,
-        createdAt: Date.now(),
-      });
-    }
-
-    // Store file data in R2
-    await uploads.put(r2Key, fileData, {
-      httpMetadata: { contentType: mimeType },
-      customMetadata: { fileName: fileName || "unknown" },
-    });
-
-    // Start async processing
     await runInBackground(
       processSheetExtraction(
         sheetId,
