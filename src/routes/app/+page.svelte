@@ -28,27 +28,11 @@
     Settings,
   } from "@lucide/svelte";
 
-  const appPageData = $derived(
-    await (async () => {
-      const [user, rootCollectionId, billing] = await Promise.all([
-        getAppViewer(),
-        getAppRootCollectionId(),
-        getBillingSummary(),
-      ]);
-
-      return {
-        user,
-        rootCollectionId,
-        billing,
-      };
-    })(),
-  );
-
+  const user = $derived(await getAppViewer());
+  const rootCollectionId = $derived(await getAppRootCollectionId());
+  const billing = $derived(await getBillingSummary());
   let isCreateDialogOpen = $state(false);
   let isBillingRedirectPending = $state(false);
-  const user = $derived(appPageData.user ?? null);
-  const rootCollectionId = $derived(appPageData.rootCollectionId);
-  const billing = $derived(appPageData.billing);
   const displayName = $derived(
     user?.name?.trim() || user?.email?.trim() || "User",
   );
