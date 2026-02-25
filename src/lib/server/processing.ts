@@ -108,6 +108,14 @@ export async function processSheetExtraction(
           imageData: base64Data,
           mimeType,
           schema: v.array(v.object({ statement: v.string() })),
+          traceFeature: "sheet_extraction",
+          traceUserId: userId,
+          traceMeta: {
+            sheetId,
+            uploadId: uploadRecord.id,
+            fileName: fileName || null,
+            mimeType,
+          },
         });
 
         problems = validated.map((p) => ({
@@ -263,6 +271,11 @@ export async function processProblemSolving(
           solution: v.string(),
           hintSteps: v.array(v.string()),
         }),
+        traceFeature: "problem_solving",
+        traceUserId: userId,
+        traceMeta: {
+          problemId,
+        },
       });
 
       solution = validated.solution;

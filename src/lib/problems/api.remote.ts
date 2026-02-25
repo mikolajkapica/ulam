@@ -348,6 +348,7 @@ export const checkAnswer = command(
     drawingImageData: v.optional(v.string()),
   }),
   async ({ statement, agentSolution, userSolution, drawingImageData }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
     const validated = await structuredLLMCall({
       prompt: CHECK_ANSWER_PROMPT(statement, agentSolution, userSolution),
       temperature: 0.1,
@@ -358,6 +359,14 @@ export const checkAnswer = command(
       }),
       imageData: drawingImageData,
       mimeType: drawingImageData ? "image/png" : undefined,
+      traceFeature: "check_answer",
+      traceUserId: userId,
+      traceMeta: {
+        hasDrawing: Boolean(drawingImageData),
+        userSolutionLength: userSolution.length,
+        statementLength: statement.length,
+        agentSolutionLength: agentSolution.length,
+      },
     });
 
     return {
