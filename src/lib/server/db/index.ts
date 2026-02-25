@@ -10,6 +10,11 @@ export async function initDb(d1Database: D1Database) {
   _db = drizzle(d1Database, { schema });
 }
 
+export function getDb() {
+  if (!_db) throw new Error("Database not initialized");
+  return _db;
+}
+
 export async function ensureRootCollectionForUser(userId: string) {
   const db = getDb();
   const root = await db.query.collections.findFirst({
@@ -34,9 +39,4 @@ export async function ensureRootCollectionForUser(userId: string) {
   }
 
   return root.id;
-}
-
-export function getDb() {
-  if (!_db) throw new Error("Database not initialized");
-  return _db;
 }

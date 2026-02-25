@@ -1,15 +1,16 @@
 import { betterAuth } from "better-auth";
-import { drizzleAdapter, type DB } from "better-auth/adapters/drizzle";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 import { env } from "$env/dynamic/private";
 import * as schema from "$lib/server/db/schema";
+import { getDb } from "./server/db";
 
-export function createAuth(db: DB) {
+export function createAuth() {
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_BASE_URL,
-    database: drizzleAdapter(db, {
+    database: drizzleAdapter(getDb(), {
       provider: "sqlite",
       schema: {
         user: schema.users,

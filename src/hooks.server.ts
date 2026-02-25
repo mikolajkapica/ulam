@@ -1,19 +1,18 @@
 import type { Handle } from "@sveltejs/kit";
 import { building } from "$app/environment";
-import { getDb, initDb } from "$lib/server/db";
+import { initDb } from "$lib/server/db";
 import { createAuth } from "$lib/auth";
 import { svelteKitHandler } from "better-auth/svelte-kit";
 
 export const handle: Handle = async ({ event, resolve }) => {
   const db = event.platform?.env?.DB;
   if (!db) {
-    throw new Error(
-      "D1 database not found. Make sure to run with: wrangler pages dev --local",
-    );
+    throw new Error("Database not found in environment variables");
   }
+
   await initDb(db);
 
-  const auth = createAuth(getDb());
+  const auth = createAuth();
 
   const session = await auth.api.getSession({
     headers: event.request.headers,
