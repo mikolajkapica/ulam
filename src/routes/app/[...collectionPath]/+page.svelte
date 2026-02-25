@@ -10,7 +10,7 @@
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { goto } from "$app/navigation";
-  import { authClient } from "$lib/auth-client";
+  import { authClient } from "$lib/auth/client";
   import { textBookColors } from "$lib/collections/utils";
   import DropZone from "$lib/components/DropZone.svelte";
   import { handleUpload } from "$lib/sheets/upload";

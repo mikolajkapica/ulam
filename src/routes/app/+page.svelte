@@ -6,7 +6,7 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { goto } from "$app/navigation";
   import { handleUpload } from "$lib/sheets/upload";
-  import { authClient } from "$lib/auth-client";
+  import { authClient } from "$lib/auth/client";
   import CreateCollectionDialog from "$lib/collections/dialogs/CreateCollectionDialog.svelte";
   import {
     createCollection,

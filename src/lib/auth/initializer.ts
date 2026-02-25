@@ -4,9 +4,9 @@ import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 import { env } from "$env/dynamic/private";
 import * as schema from "$lib/server/db/schema";
-import { getDb } from "./server/db";
+import { getDb } from "$lib/server/db";
 
-export function createAuth() {
+export function createAuthInitializer() {
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
     baseURL: getRequestEvent().url.origin,
