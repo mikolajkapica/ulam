@@ -13,6 +13,7 @@
   import { authClient } from "$lib/auth/client";
   import { textBookColors } from "$lib/collections/utils";
   import DropZone from "$lib/components/DropZone.svelte";
+  import { getAppViewer } from "$lib/app/api.remote";
   import { handleUpload } from "$lib/sheets/upload";
   import {
     createCollection,
@@ -30,14 +31,13 @@
     image?: string | null;
   };
 
-  type PageDataWithUser = PageData & { user?: AppUser | null };
-
   let { data }: { data: PageData } = $props();
 
   const collection = $derived(data.collection);
   const sheets = $derived(data.sheets);
   const collectionPath = $derived(data.collectionPath);
-  const user = $derived((data as PageDataWithUser).user ?? null);
+  const viewer = $derived(await getAppViewer());
+  const user = $derived((viewer as AppUser | null) ?? null);
   const displayName = $derived(
     user?.name?.trim() || user?.email?.trim() || "User",
   );

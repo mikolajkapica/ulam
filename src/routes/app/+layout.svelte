@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { getAppViewer } from "$lib/app/api.remote";
   import GridBackground from "$lib/components/GridBackground.svelte";
+
+  const _viewer = $derived(await getAppViewer());
   let { children }: { children: Snippet } = $props();
 </script>
 

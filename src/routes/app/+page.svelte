@@ -12,6 +12,8 @@
     createCollection,
     getDirectDescendantsOfCollection,
   } from "$lib/collections/api.remote";
+  import { getAppRootCollectionId, getAppViewer } from "$lib/app/api.remote";
+  import { getBillingSummary } from "$lib/billing/api.remote";
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { runRemoteAction } from "$lib/utils";
   import { toast } from "svelte-sonner";
@@ -30,19 +32,27 @@
     isActiveSubscription: boolean;
   };
 
-  const { data } = $props<{
-    data: {
-      user: AppUser | null;
-      billing: BillingData;
-      rootCollectionId: string;
-    };
-  }>();
+  const appPageData = $derived(
+    await (async () => {
+      const [user, rootCollectionId, billing] = await Promise.all([
+        getAppViewer(),
+        getAppRootCollectionId(),
+        getBillingSummary(),
+      ]);
+
+      return {
+        user,
+        rootCollectionId,
+        billing,
+      };
+    })(),
+  );
 
   let isCreateDialogOpen = $state(false);
   let isBillingRedirectPending = $state(false);
-  const user = $derived(data.user);
-  const rootCollectionId = $derived(data.rootCollectionId);
-  const billing = $derived(data.billing);
+  const user = $derived((appPageData.user as AppUser | null) ?? null);
+  const rootCollectionId = $derived(appPageData.rootCollectionId);
+  const billing = $derived(appPageData.billing as BillingData);
   const displayName = $derived(
     user?.name?.trim() || user?.email?.trim() || "User",
   );

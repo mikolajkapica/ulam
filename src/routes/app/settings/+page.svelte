@@ -18,21 +18,8 @@
     defaultHighlighting: "text" | "tex" | "typst";
   };
 
-  let {
-    data,
-  }: {
-    data: {
-      settings?: {
-        defaultInputMode: string;
-        defaultHighlighting: string;
-      };
-    };
-  } = $props();
-
   const settingsQuery = getUserSettings();
-  const settings = $derived.by(
-    () => settingsQuery.current ?? data.settings ?? DEFAULT_SETTINGS,
-  );
+  const settings = $derived.by(() => settingsQuery.current ?? DEFAULT_SETTINGS);
 
   async function saveSetting<K extends keyof SettingValueMap>(
     key: K,
