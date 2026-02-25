@@ -31,7 +31,10 @@ export const POST: RequestHandler = async ({ locals, platform, url }) => {
       })) ?? null;
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
-      throw error(503, "Billing is not initialized. Run the latest migrations.");
+      throw error(
+        503,
+        "Billing is not initialized. Run the latest migrations.",
+      );
     }
     throw err;
   }
@@ -46,7 +49,10 @@ export const POST: RequestHandler = async ({ locals, platform, url }) => {
   const portalConfigurationId = getStripeBillingPortalConfigurationId(
     platform?.env,
   );
-  const returnUrl = new URL("/app", getAppBaseUrl(url, platform?.env)).toString();
+  const returnUrl = new URL(
+    "/app",
+    getAppBaseUrl(url, platform?.env),
+  ).toString();
 
   const portalSession = await stripe.billingPortal.sessions.create({
     customer: subscription.stripeCustomerId,

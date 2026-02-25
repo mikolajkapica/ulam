@@ -23,7 +23,9 @@ function getAuthenticatedUser(locals: App.Locals) {
 }
 
 function hasOngoingSubscription(status: string | null | undefined) {
-  return status != null && status !== "canceled" && status !== "incomplete_expired";
+  return (
+    status != null && status !== "canceled" && status !== "incomplete_expired"
+  );
 }
 
 export const POST: RequestHandler = async ({ locals, platform, url }) => {
@@ -40,7 +42,10 @@ export const POST: RequestHandler = async ({ locals, platform, url }) => {
       })) ?? null;
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
-      throw error(503, "Billing is not initialized. Run the latest migrations.");
+      throw error(
+        503,
+        "Billing is not initialized. Run the latest migrations.",
+      );
     }
     throw err;
   }
@@ -127,7 +132,10 @@ export const POST: RequestHandler = async ({ locals, platform, url }) => {
     }
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
-      throw error(503, "Billing is not initialized. Run the latest migrations.");
+      throw error(
+        503,
+        "Billing is not initialized. Run the latest migrations.",
+      );
     }
     throw err;
   }

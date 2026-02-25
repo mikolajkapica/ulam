@@ -31,7 +31,9 @@ function getStripeSecretKeyOrThrow(runtimeEnv?: App.Platform["env"]) {
   return secretKey;
 }
 
-export function getStripeWebhookSecretOrThrow(runtimeEnv?: App.Platform["env"]) {
+export function getStripeWebhookSecretOrThrow(
+  runtimeEnv?: App.Platform["env"],
+) {
   const webhookSecret = readEnv(runtimeEnv, "STRIPE_WEBHOOK_SECRET");
   if (!webhookSecret) {
     throw error(500, "Missing STRIPE_WEBHOOK_SECRET");
@@ -57,7 +59,10 @@ export function getStripeBillingPortalConfigurationId(
   return readEnv(runtimeEnv, "STRIPE_BILLING_PORTAL_CONFIGURATION_ID");
 }
 
-export function getAppBaseUrl(requestUrl: URL, runtimeEnv?: App.Platform["env"]) {
+export function getAppBaseUrl(
+  requestUrl: URL,
+  runtimeEnv?: App.Platform["env"],
+) {
   const explicitBaseUrl = readEnv(runtimeEnv, "BETTER_AUTH_URL");
   return explicitBaseUrl ?? requestUrl.origin;
 }

@@ -372,7 +372,9 @@ export const checkAnswer = command(
 
     const shouldOverrideToIncorrect =
       validated.verdict === "correct" &&
-      (sparseTextSubmission || !hasEvidenceForCorrect || !hasQuotedTextEvidence);
+      (sparseTextSubmission ||
+        !hasEvidenceForCorrect ||
+        !hasQuotedTextEvidence);
 
     if (shouldOverrideToIncorrect) {
       return {

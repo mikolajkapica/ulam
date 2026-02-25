@@ -187,7 +187,10 @@ async function syncFromStripeSubscription(
 
 function getUserIdFromSession(session: Stripe.Checkout.Session) {
   const fromClientReference = session.client_reference_id;
-  if (typeof fromClientReference === "string" && fromClientReference.length > 0) {
+  if (
+    typeof fromClientReference === "string" &&
+    fromClientReference.length > 0
+  ) {
     return fromClientReference;
   }
 
@@ -250,7 +253,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
         payload: getPayloadDebugInfo(payload),
       });
     }
-    return json({ error: "Invalid Stripe webhook signature." }, { status: 400 });
+    return json(
+      { error: "Invalid Stripe webhook signature." },
+      { status: 400 },
+    );
   }
 
   if (debugEnabled) {
@@ -285,9 +291,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
         break;
       }
 
-      const subscription = await stripe.subscriptions.retrieve(
-        stripeSubscriptionId,
-      );
+      const subscription =
+        await stripe.subscriptions.retrieve(stripeSubscriptionId);
       await syncFromStripeSubscription(subscription, userId);
       break;
     }

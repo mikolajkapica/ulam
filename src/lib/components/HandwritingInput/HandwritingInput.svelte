@@ -233,7 +233,6 @@
       strokes = strokes.filter((s) => !strokesToRemove.includes(s));
     }
   }
-
 </script>
 
 <div
