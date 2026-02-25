@@ -1,41 +1,15 @@
 import { betterAuth } from "better-auth";
-import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { drizzleAdapter, type DB } from "better-auth/adapters/drizzle";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
-import { drizzle } from "drizzle-orm/d1";
+import { env } from "$env/dynamic/private";
 import * as schema from "$lib/server/db/schema";
 
-type RuntimeEnv = {
-  DB?: D1Database;
-  BETTER_AUTH_URL?: string;
-  BETTER_AUTH_SECRET?: string;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  GITHUB_CLIENT_ID?: string;
-  GITHUB_CLIENT_SECRET?: string;
-};
-
-export const createAuth = () => {
-  const event = getRequestEvent();
-  const runtimeEnv = (event.platform?.env as RuntimeEnv | undefined) ?? {};
-  const dbSource = event.locals.db ?? runtimeEnv.DB;
-  if (!dbSource) {
-    throw new Error("D1 database not available for auth initialization.");
-  }
-
-  const origin =
-    runtimeEnv.BETTER_AUTH_URL ??
-    process.env.BETTER_AUTH_URL ??
-    event.url.origin;
-
+export function createAuth(db: DB) {
   return betterAuth({
-    appName: "Ulam",
-    baseURL: origin,
-    secret:
-      runtimeEnv.BETTER_AUTH_SECRET ??
-      process.env.BETTER_AUTH_SECRET ??
-      process.env.AUTH_SECRET,
-    database: drizzleAdapter(drizzle(dbSource), {
+    secret: env.BETTER_AUTH_SECRET,
+    baseURL: env.BETTER_AUTH_BASE_URL,
+    database: drizzleAdapter(db, {
       provider: "sqlite",
       schema: {
         user: schema.users,
@@ -46,20 +20,12 @@ export const createAuth = () => {
     }),
     socialProviders: {
       google: {
-        clientId:
-          runtimeEnv.GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID ?? "",
-        clientSecret:
-          runtimeEnv.GOOGLE_CLIENT_SECRET ??
-          process.env.GOOGLE_CLIENT_SECRET ??
-          "",
+        clientId: env.GOOGLE_CLIENT_ID!,
+        clientSecret: env.GOOGLE_CLIENT_SECRET!,
       },
       github: {
-        clientId:
-          runtimeEnv.GITHUB_CLIENT_ID ?? process.env.GITHUB_CLIENT_ID ?? "",
-        clientSecret:
-          runtimeEnv.GITHUB_CLIENT_SECRET ??
-          process.env.GITHUB_CLIENT_SECRET ??
-          "",
+        clientId: env.GITHUB_CLIENT_ID!,
+        clientSecret: env.GITHUB_CLIENT_SECRET!,
       },
     },
     account: {
@@ -71,4 +37,4 @@ export const createAuth = () => {
     },
     plugins: [sveltekitCookies(getRequestEvent)],
   });
-};
+}
