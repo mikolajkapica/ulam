@@ -1,6 +1,7 @@
 <script lang="ts">
   import { renderMarkdown } from "$lib/utils";
   import { Button } from "$lib/components/ui/button";
+  import GridBackground from "$lib/components/GridBackground.svelte";
   import {
     BookOpen,
     Zap,
@@ -14,14 +15,7 @@
 <div
   class="relative min-h-screen bg-background text-foreground selection:bg-foreground selection:text-background font-sans overflow-hidden"
 >
-  <!-- Subtle Grid Background -->
-  <div
-    class="pointer-events-none absolute inset-0 z-0 flex justify-center opacity-30 mask-[linear-gradient(to_bottom,white,transparent)]"
-  >
-    <div
-      class="absolute inset-0 bg-[linear-gradient(to_right,#8080801a_1px,transparent_1px),linear-gradient(to_bottom,#8080801a_1px,transparent_1px)] bg-size-[24px_24px]"
-    ></div>
-  </div>
+  <GridBackground />
 
   <!-- Navbar -->
   <header
