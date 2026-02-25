@@ -1,13 +1,11 @@
 import { eq } from "drizzle-orm";
-import { json } from "@sveltejs/kit";
+import { json, error } from "@sveltejs/kit";
+import { env } from "$env/dynamic/private";
 import Stripe from "stripe";
 import type { RequestHandler } from "./$types";
 import { getDb, schema } from "$lib/server/db";
 import { isMissingSubscriptionTableError } from "$lib/server/billing";
-import {
-  createStripeClient,
-  getStripeWebhookSecretOrThrow,
-} from "$lib/server/stripe";
+import { createStripeClient } from "$lib/server/stripe";
 
 type SubscriptionUpsert = {
   userId: string | null;
@@ -211,7 +209,7 @@ function getUserIdFromSubscription(subscription: Stripe.Subscription) {
   return null;
 }
 
-export const POST: RequestHandler = async ({ request, platform }) => {
+export const POST: RequestHandler = async ({ request }) => {
   const debugEnabled = true;
   const signature = request.headers.get("stripe-signature");
 
@@ -226,8 +224,11 @@ export const POST: RequestHandler = async ({ request, platform }) => {
     return json({ error: "Missing stripe-signature header." }, { status: 400 });
   }
 
-  const stripe = createStripeClient(platform?.env);
-  const webhookSecret = getStripeWebhookSecretOrThrow(platform?.env);
+  const stripe = createStripeClient();
+  const webhookSecret = env.STRIPE_WEBHOOK_SECRET;
+  if (typeof webhookSecret !== "string" || webhookSecret.length === 0) {
+    throw error(500, "Missing STRIPE_WEBHOOK_SECRET");
+  }
   const payload = await request.text();
 
   if (debugEnabled) {

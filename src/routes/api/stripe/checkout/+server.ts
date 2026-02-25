@@ -1,13 +1,10 @@
 import { eq } from "drizzle-orm";
 import { error, json } from "@sveltejs/kit";
+import { env } from "$env/dynamic/private";
 import type { RequestHandler } from "./$types";
 import { getDb, schema } from "$lib/server/db";
 import { isMissingSubscriptionTableError } from "$lib/server/billing";
-import {
-  createStripeClient,
-  getAppBaseUrl,
-  getStripeSubscriptionPriceIdOrThrow,
-} from "$lib/server/stripe";
+import { createStripeClient } from "$lib/server/stripe";
 
 function getAuthenticatedUser(locals: App.Locals) {
   const user = locals.user;
@@ -28,11 +25,14 @@ function hasOngoingSubscription(status: string | null | undefined) {
   );
 }
 
-export const POST: RequestHandler = async ({ locals, platform, url }) => {
+export const POST: RequestHandler = async ({ locals, url }) => {
   const user = getAuthenticatedUser(locals);
   const db = getDb();
-  const stripe = createStripeClient(platform?.env);
-  const priceId = getStripeSubscriptionPriceIdOrThrow(platform?.env);
+  const stripe = createStripeClient();
+  const priceId = env.STRIPE_SUBSCRIPTION_PRICE_ID;
+  if (typeof priceId !== "string" || priceId.length === 0) {
+    throw error(500, "Missing STRIPE_SUBSCRIPTION_PRICE_ID");
+  }
 
   let existing: typeof schema.subscriptions.$inferSelect | null = null;
   try {
@@ -72,11 +72,10 @@ export const POST: RequestHandler = async ({ locals, platform, url }) => {
       })
     ).id;
 
-  const baseUrl = getAppBaseUrl(url, platform?.env);
-  const successUrl = new URL("/app", baseUrl);
+  const successUrl = new URL("/app", url.origin);
   successUrl.searchParams.set("billing", "success");
 
-  const cancelUrl = new URL("/app", baseUrl);
+  const cancelUrl = new URL("/app", url.origin);
   cancelUrl.searchParams.set("billing", "canceled");
 
   const checkoutSession = await stripe.checkout.sessions.create({

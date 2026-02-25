@@ -1,13 +1,10 @@
 import { eq } from "drizzle-orm";
 import { error, json } from "@sveltejs/kit";
+import { env } from "$env/dynamic/private";
 import type { RequestHandler } from "./$types";
 import { getDb, schema } from "$lib/server/db";
 import { isMissingSubscriptionTableError } from "$lib/server/billing";
-import {
-  createStripeClient,
-  getAppBaseUrl,
-  getStripeBillingPortalConfigurationId,
-} from "$lib/server/stripe";
+import { createStripeClient } from "$lib/server/stripe";
 
 function getAuthenticatedUserId(locals: App.Locals) {
   const userId = locals.user?.id;
@@ -18,10 +15,10 @@ function getAuthenticatedUserId(locals: App.Locals) {
   return userId;
 }
 
-export const POST: RequestHandler = async ({ locals, platform, url }) => {
+export const POST: RequestHandler = async ({ locals, url }) => {
   const userId = getAuthenticatedUserId(locals);
   const db = getDb();
-  const stripe = createStripeClient(platform?.env);
+  const stripe = createStripeClient();
 
   let subscription: typeof schema.subscriptions.$inferSelect | null = null;
   try {
@@ -46,13 +43,12 @@ export const POST: RequestHandler = async ({ locals, platform, url }) => {
     );
   }
 
-  const portalConfigurationId = getStripeBillingPortalConfigurationId(
-    platform?.env,
-  );
-  const returnUrl = new URL(
-    "/app",
-    getAppBaseUrl(url, platform?.env),
-  ).toString();
+  const portalConfigurationId =
+    typeof env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID === "string" &&
+    env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID.length > 0
+      ? env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID
+      : null;
+  const returnUrl = new URL("/app", url.origin).toString();
 
   const portalSession = await stripe.billingPortal.sessions.create({
     customer: subscription.stripeCustomerId,

@@ -9,7 +9,7 @@ import { getDb } from "./server/db";
 export function createAuth() {
   return betterAuth({
     secret: env.BETTER_AUTH_SECRET,
-    baseURL: env.BETTER_AUTH_BASE_URL,
+    baseURL: getRequestEvent().url.origin,
     database: drizzleAdapter(getDb(), {
       provider: "sqlite",
       schema: {
