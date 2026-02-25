@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { renderMarkdownWithKatex } from "$lib/utils";
+  import { renderMarkdown } from "$lib/utils";
   import { Button } from "$lib/components/ui/button";
   import {
     BookOpen,
@@ -159,7 +159,7 @@
             <div
               class="prose prose-sm max-w-none dark:prose-invert text-foreground font-medium [&>p]:m-0"
             >
-              {@html renderMarkdownWithKatex(
+              {@html renderMarkdown(
                 "Problem 2. Let X have a uniform distribution $U([0,3])$. Find the density function.",
               )}
             </div>
@@ -282,7 +282,7 @@
                 <div
                   class="p-3 text-xs font-medium text-muted-foreground leading-relaxed [&>p]:m-0"
                 >
-                  {@html renderMarkdownWithKatex(
+                  {@html renderMarkdown(
                     "The solution requires applying the properties of the uniform distribution. Think about what the constant density must be for the area to equal $1$ over the interval $[0,3]$.",
                   )}
                 </div>

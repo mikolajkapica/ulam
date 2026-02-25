@@ -60,7 +60,7 @@ function renderDisplayMath(markdown: string): string {
   return restore(rendered);
 }
 
-export function renderMarkdownWithKatex(markdown: string): string {
+export function renderMarkdown(markdown: string): string {
   const cached = markdownRenderCache.get(markdown);
   if (cached !== undefined) {
     return cached;

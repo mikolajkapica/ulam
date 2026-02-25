@@ -5,7 +5,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
   import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
-  import { runRemoteAction, renderMarkdownWithKatex } from "$lib/utils";
+  import { runRemoteAction, renderMarkdown } from "$lib/utils";
   import AnimatedEllipsis from "$lib/components/AnimatedEllipsis.svelte";
   import {
     checkAnswer,
@@ -232,19 +232,19 @@
   let feedback = $state<Feedback | null>(null);
 
   const renderedStatementHtml = $derived(
-    renderMarkdownWithKatex(problem.statement),
+    renderMarkdown(problem.statement),
   );
   const renderedHintSteps = $derived(
     (problem.hintSteps ?? []).map((step) => ({
       key: step,
-      html: renderMarkdownWithKatex(step),
+      html: renderMarkdown(step),
     })),
   );
   const renderedSolutionHtml = $derived(
-    renderMarkdownWithKatex(problem.agentSolution ?? ""),
+    renderMarkdown(problem.agentSolution ?? ""),
   );
   const renderedFeedbackDetails = $derived(
-    feedback ? renderMarkdownWithKatex(feedback.details) : "",
+    feedback ? renderMarkdown(feedback.details) : "",
   );
   const hasTypedSubmission = $derived(userSolution.trim().length > 0);
   const hasDrawingSubmission = $derived(drawingStrokes.length > 0);
