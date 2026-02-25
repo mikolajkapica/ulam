@@ -1,60 +1,24 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import DropZone from "$lib/components/DropZone.svelte";
   import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
-  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-  import { goto } from "$app/navigation";
+  import UserMenu from "$lib/components/UserMenu.svelte";
   import { handleUpload } from "$lib/sheets/upload";
-  import { authClient } from "$lib/auth/client";
   import CreateCollectionDialog from "$lib/collections/dialogs/CreateCollectionDialog.svelte";
   import {
     createCollection,
     getDirectDescendantsOfCollection,
   } from "$lib/collections/api.remote";
-  import {
-    createStripeCheckoutSession,
-    createStripePortalSession,
-  } from "$lib/stripe/api.remote";
   import { getAppRootCollectionId, getAppViewer } from "$lib/app/api.remote";
-  import { getBillingSummary } from "$lib/billing/api.remote";
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
-  import { getErrorMessage, runRemoteAction } from "$lib/utils";
-  import { toast } from "svelte-sonner";
-  import {
-    CircleQuestionMark,
-    CreditCard,
-    LogOut,
-    Settings,
-  } from "@lucide/svelte";
+  import { runRemoteAction } from "$lib/utils";
 
   const user = $derived(await getAppViewer());
+
   const rootCollectionId = $derived(await getAppRootCollectionId());
-  const billing = $derived(await getBillingSummary());
+  const resolvedRootCollectionId = $derived(rootCollectionId);
 
   let isCreateDialogOpen = $state(false);
-  let isBillingRedirectPending = $state(false);
-
-  const displayName = $derived(
-    user?.name?.trim() || user?.email?.trim() || "User",
-  );
-  const hasActiveSubscription = $derived(
-    billing?.isActiveSubscription ?? false,
-  );
-  const subscriptionActionLabel = $derived(
-    hasActiveSubscription ? "Manage subscription" : "Subscribe - $5/mo",
-  );
-  const subscriptionStatusLabel = $derived(
-    (billing?.status ?? "free").replaceAll("_", " "),
-  );
-  const initials = $derived(
-    displayName
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part: string) => part[0]?.toUpperCase() ?? "")
-      .join("") || "U",
-  );
 
   async function handleCreateCollection(name: string) {
     const colorHue = Math.floor(Math.random() * 360);
@@ -74,126 +38,20 @@
         ),
     });
   }
-
-  async function handleSubscription() {
-    if (isBillingRedirectPending) {
-      return;
-    }
-
-    isBillingRedirectPending = true;
-    const action = hasActiveSubscription
-      ? createStripePortalSession
-      : createStripeCheckoutSession;
-    const fallbackError = hasActiveSubscription
-      ? "Unable to open subscription portal"
-      : "Unable to start subscription checkout";
-
-    try {
-      const payload = await action({});
-      if (!payload?.url) {
-        toast.error(fallbackError);
-        return;
-      }
-
-      window.location.href = payload.url;
-    } catch (error) {
-      toast.error(getErrorMessage(error) || fallbackError);
-    } finally {
-      isBillingRedirectPending = false;
-    }
-  }
-
-  async function handleSignOut() {
-    await authClient.signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          window.location.href = "/auth";
-        },
-      },
-    });
-  }
-
-  onMount(() => {
-    const currentUrl = new URL(window.location.href);
-    const billingResult = currentUrl.searchParams.get("billing");
-
-    if (billingResult === "success") {
-      toast.success("Subscription flow completed");
-    } else if (billingResult === "canceled") {
-      toast("Subscription checkout canceled");
-    }
-
-    if (billingResult) {
-      currentUrl.searchParams.delete("billing");
-      window.history.replaceState(window.history.state, "", currentUrl);
-    }
-  });
 </script>
 
 <DropZone
   onUpload={(files) =>
     handleUpload({
       files,
-      collectionId: rootCollectionId,
+      collectionId: resolvedRootCollectionId,
     })}
   class="relative min-h-screen"
 >
   <div class="mx-auto px-4 max-w-7xl space-y-8 my-8">
-    <!-- Header -->
     <div class="flex items-center justify-between gap-4">
       <h1 class="text-3xl font-bold tracking-tight">Ulam</h1>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger
-          class="h-10 w-10 rounded-full border border-border/70 bg-muted/40 text-sm font-semibold shadow-xs transition-colors hover:bg-muted/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden flex items-center justify-center overflow-hidden"
-          aria-label="Open account menu"
-        >
-          {#if user?.image}
-            <img
-              src={user.image}
-              alt={displayName}
-              class="h-full w-full object-cover"
-            />
-          {:else}
-            <span>{initials}</span>
-          {/if}
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="end" class="w-56">
-          <DropdownMenu.Label class="pb-2">
-            <p class="font-medium leading-none">{displayName}</p>
-            {#if user?.email}
-              <p class="text-xs text-muted-foreground mt-1">{user.email}</p>
-            {/if}
-            <p class="text-xs text-muted-foreground mt-1 capitalize">
-              Plan: {subscriptionStatusLabel}
-            </p>
-          </DropdownMenu.Label>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item onclick={() => goto("/app/settings")}>
-            <Settings />
-            Settings
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            disabled={isBillingRedirectPending}
-            onclick={handleSubscription}
-          >
-            <CreditCard />
-            {#if isBillingRedirectPending}
-              Redirecting...
-            {:else}
-              {subscriptionActionLabel}
-            {/if}
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onclick={() => toast("Help coming soon")}>
-            <CircleQuestionMark />
-            Help
-          </DropdownMenu.Item>
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item variant="destructive" onclick={handleSignOut}>
-            <LogOut />
-            Log out
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
+      <UserMenu {user} />
     </div>
 
     <CollectionsSection
@@ -201,7 +59,7 @@
       onCreate={() => (isCreateDialogOpen = true)}
     />
 
-    <SheetsSection collectionPath="" collectionId={rootCollectionId} />
+    <SheetsSection collectionPath="" collectionId={resolvedRootCollectionId} />
   </div>
 </DropZone>
 

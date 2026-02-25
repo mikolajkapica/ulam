@@ -17,14 +17,31 @@
 
   let { collectionPath, collectionId } = $props<{
     collectionPath: string;
-    collectionId: string;
+    collectionId: string | null | undefined;
   }>();
+  const stableCollectionId = $derived(
+    typeof collectionId === "string" && collectionId.length > 0
+      ? collectionId
+      : null,
+  );
 
-  let sheets = $derived(await getSheetsByCollectionId(collectionId));
+  let sheets = $derived(
+    stableCollectionId === null
+      ? []
+      : await getSheetsByCollectionId(stableCollectionId),
+  );
 
   usePollingRefresh({
-    shouldPoll: () => sheets.some((s) => s.state === "processing"),
-    refresh: () => getSheetsByCollectionId(collectionId).refresh(),
+    shouldPoll: () =>
+      stableCollectionId !== null &&
+      sheets.some((sheet) => sheet.state === "processing"),
+    refresh: () => {
+      if (stableCollectionId === null) {
+        return;
+      }
+
+      getSheetsByCollectionId(stableCollectionId).refresh();
+    },
   });
 
   let uploading = $state(false);
@@ -38,10 +55,10 @@
   async function onFileChange(e: Event) {
     const target = e.target as HTMLInputElement;
 
-    if (target.files && target.files.length > 0) {
+    if (stableCollectionId !== null && target.files && target.files.length > 0) {
       await handleUpload({
         files: Array.from(target.files),
-        collectionId,
+        collectionId: stableCollectionId,
       });
       target.value = "";
     }
@@ -63,7 +80,7 @@
   }
 
   async function handleRename(newName: string) {
-    if (!activeSheet) return;
+    if (!activeSheet || stableCollectionId === null) return;
     const sheet = activeSheet;
     await runRemoteAction({
       errorMessage: "Error renaming sheet",
@@ -72,12 +89,12 @@
           id: sheet.id,
           oldCollectionId: sheet.collectionId,
           newName,
-        }).updates(getSheetsByCollectionId(collectionId)),
+        }).updates(getSheetsByCollectionId(stableCollectionId)),
     });
   }
 
   async function handleDelete() {
-    if (!activeSheet || !activeSheet.collectionId) return;
+    if (!activeSheet || !activeSheet.collectionId || stableCollectionId === null) return;
     const sheet = activeSheet;
     await runRemoteAction({
       errorMessage: "Error deleting sheet",
@@ -85,12 +102,12 @@
         deleteSheet({
           id: sheet.id,
           collectionId: sheet.collectionId,
-        }).updates(getSheetsByCollectionId(collectionId)),
+        }).updates(getSheetsByCollectionId(stableCollectionId)),
     });
   }
 
   async function handleMove(newCollectionId: string) {
-    if (!activeSheet) return;
+    if (!activeSheet || stableCollectionId === null) return;
     const sheet = activeSheet;
     await runRemoteAction({
       errorMessage: "Error moving sheet",
@@ -99,7 +116,7 @@
           id: sheet.id,
           oldCollectionId: sheet.collectionId,
           newCollectionId,
-        }).updates(getSheetsByCollectionId(collectionId)),
+        }).updates(getSheetsByCollectionId(stableCollectionId)),
     });
   }
 </script>

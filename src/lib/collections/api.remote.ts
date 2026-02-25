@@ -82,6 +82,32 @@ export const getCollections = query(async () => {
     .orderBy(desc(schema.collections.createdAt));
 });
 
+export const getCollectionByPath = query(
+  v.object({
+    collectionPath: v.string(),
+  }),
+  async ({ collectionPath }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
+    const db = getDb();
+    const collection = await db
+      .select()
+      .from(schema.collections)
+      .where(
+        and(
+          eq(schema.collections.userId, userId),
+          eq(schema.collections.path, collectionPath),
+        ),
+      )
+      .get();
+
+    if (!collection) {
+      throw new Error("Collection not found");
+    }
+
+    return collection;
+  },
+);
+
 export const getDirectDescendantsOfCollection = query(
   v.object({
     collectionPath: v.string(),
