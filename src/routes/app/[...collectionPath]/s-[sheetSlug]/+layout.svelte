@@ -43,7 +43,7 @@
   const sheet = $derived(sheetData?.sheet ?? null);
   const sheetId = $derived(sheet?.id ?? "");
   const sheetName = $derived(sheet?.name ?? "Sheet");
-  const sheetState = $derived(sheet?.state ?? "processing");
+  const sheetState = $derived(sheet?.state ?? null);
   const sheetHref = $derived(
     collectionPath
       ? `/app/${collectionPath}/s-${sheetSlug}`
@@ -139,22 +139,27 @@
   );
 
   usePollingRefresh({
-    shouldPoll: () =>
-      sheetState === "processing" ||
-      problems.some(
-        (problem) =>
-          problem.state === "pending" ||
-          problem.state === "solving" ||
-          problem.state === "processing",
-      ),
+    shouldPoll: () => {
+      if (!sheet) {
+        return false;
+      }
+
+      return (
+        sheetState === "processing" ||
+        problems.some(
+          (problem) =>
+            problem.state === "pending" ||
+            problem.state === "solving" ||
+            problem.state === "processing",
+        )
+      );
+    },
     refresh: () => {
       if (!sheetId) {
         return;
       }
 
       getSheetByPath({ collectionPath, sheetSlug }).refresh();
-      getProblemsForSheet(sheetId).refresh();
-      getSheetUploads({ sheetId }).refresh();
     },
   });
 
