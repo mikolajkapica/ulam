@@ -1,3 +1,5 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json"
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["playwright.config.ts", "tests/e2e/global-setup.ts", "setup.ts"],
+  "ignore": ["src/lib/components/ui/**"]
 }
