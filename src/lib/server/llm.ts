@@ -18,31 +18,7 @@ type LLMTraceStatus =
   | "schema_validation_error";
 
 type LLMTraceMeta = Record<string, unknown>;
-
-function parseBooleanEnv(value: string | undefined, fallback: boolean) {
-  if (typeof value !== "string") {
-    return fallback;
-  }
-  const normalized = value.trim().toLowerCase();
-  if (normalized === "1" || normalized === "true" || normalized === "yes") {
-    return true;
-  }
-  if (normalized === "0" || normalized === "false" || normalized === "no") {
-    return false;
-  }
-  return fallback;
-}
-
-function parsePositiveIntEnv(value: string | undefined, fallback: number) {
-  if (typeof value !== "string") {
-    return fallback;
-  }
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return fallback;
-  }
-  return parsed;
-}
+const LLM_TRACE_MAX_CHARS = 24000;
 
 function truncateText(value: string | null | undefined, maxChars: number) {
   if (typeof value !== "string") {
@@ -67,14 +43,6 @@ function toTraceText(value: unknown, maxChars: number) {
   } catch {
     return truncateText(String(value), maxChars);
   }
-}
-
-function getTraceConfig() {
-  return {
-    enabled: parseBooleanEnv(env.LLM_TRACE_ENABLED, true),
-    includeContent: parseBooleanEnv(env.LLM_TRACE_INCLUDE_CONTENT, true),
-    maxChars: parsePositiveIntEnv(env.LLM_TRACE_MAX_CHARS, 24000),
-  };
 }
 
 function logLLMTrace({
@@ -116,20 +84,9 @@ function logLLMTrace({
   totalTokens?: number;
   latencyMs: number;
 }) {
-  const config = getTraceConfig();
-  if (!config.enabled) {
-    return;
-  }
-
-  const promptText = config.includeContent
-    ? truncateText(prompt, config.maxChars)
-    : null;
-  const rawResponseText = config.includeContent
-    ? truncateText(rawResponse, config.maxChars)
-    : null;
-  const parsedResponseText = config.includeContent
-    ? toTraceText(parsedResponse, config.maxChars)
-    : null;
+  const promptText = truncateText(prompt, LLM_TRACE_MAX_CHARS);
+  const rawResponseText = truncateText(rawResponse, LLM_TRACE_MAX_CHARS);
+  const parsedResponseText = toTraceText(parsedResponse, LLM_TRACE_MAX_CHARS);
 
   const tracePayload = {
     traceId: id,
@@ -141,7 +98,7 @@ function logLLMTrace({
     temperature,
     hasImage,
     status,
-    errorMessage: truncateText(errorMessage, config.maxChars),
+    errorMessage: truncateText(errorMessage, LLM_TRACE_MAX_CHARS),
     traceMeta: traceMeta ?? null,
     requestId: requestId ?? null,
     promptTokens: promptTokens ?? null,
