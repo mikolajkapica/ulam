@@ -119,9 +119,6 @@ export const userSettings = sqliteTable("user_settings", {
   userId: text("userId")
     .primaryKey()
     .references(() => users.id),
-  themeMode: text("themeMode").notNull().default("system"),
-  colorTheme: text("colorTheme").notNull().default("neutral"),
-  font: text("font").notNull().default("instrument-sans"),
   defaultInputMode: text("defaultInputMode").notNull().default("text"),
   defaultHighlighting: text("defaultHighlighting").notNull().default("text"),
 });

@@ -10,16 +10,10 @@
   import { toast } from "svelte-sonner";
 
   const DEFAULT_SETTINGS = {
-    themeMode: "system",
-    colorTheme: "neutral",
-    font: "instrument-sans",
     defaultInputMode: "text",
     defaultHighlighting: "text",
   } as const;
   type SettingValueMap = {
-    themeMode: "system" | "light" | "dark";
-    colorTheme: "neutral" | "blue" | "green" | "purple" | "orange";
-    font: "instrument-sans" | "inter" | "system" | "serif";
     defaultInputMode: "text" | "handwriting";
     defaultHighlighting: "text" | "tex" | "typst";
   };
@@ -29,9 +23,6 @@
   }: {
     data: {
       settings?: {
-        themeMode: string;
-        colorTheme: string;
-        font: string;
         defaultInputMode: string;
         defaultHighlighting: string;
       };
@@ -67,125 +58,6 @@
     </a>
     <h1 class="text-2xl font-bold">Settings</h1>
   </div>
-
-  <!-- Theme mode -->
-  <section class="mb-6">
-    <h2 class="text-lg font-semibold mb-1">Theme mode</h2>
-    <p class="text-sm text-muted-foreground mb-3">
-      Choose between light, dark, or system theme.
-    </p>
-    <RadioGroup.Root
-      value={settings.themeMode}
-      onValueChange={(v) => {
-        saveSetting("themeMode", v as SettingValueMap["themeMode"]);
-      }}
-    >
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="system" />
-        <Label>System</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="light" />
-        <Label>Light</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="dark" />
-        <Label>Dark</Label>
-      </div>
-    </RadioGroup.Root>
-  </section>
-
-  <Separator class="mb-6" />
-
-  <!-- Color theme -->
-  <section class="mb-6">
-    <h2 class="text-lg font-semibold mb-1">Color theme</h2>
-    <p class="text-sm text-muted-foreground mb-3">
-      Pick an accent color for the interface.
-    </p>
-    <RadioGroup.Root
-      value={settings.colorTheme}
-      onValueChange={(v) => {
-        saveSetting("colorTheme", v as SettingValueMap["colorTheme"]);
-      }}
-    >
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="neutral" />
-        <span
-          class="inline-block w-3 h-3 rounded-full"
-          style="background-color: #737373;"
-        ></span>
-        <Label>Neutral</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="blue" />
-        <span
-          class="inline-block w-3 h-3 rounded-full"
-          style="background-color: #3b82f6;"
-        ></span>
-        <Label>Blue</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="green" />
-        <span
-          class="inline-block w-3 h-3 rounded-full"
-          style="background-color: #22c55e;"
-        ></span>
-        <Label>Green</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="purple" />
-        <span
-          class="inline-block w-3 h-3 rounded-full"
-          style="background-color: #a855f7;"
-        ></span>
-        <Label>Purple</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="orange" />
-        <span
-          class="inline-block w-3 h-3 rounded-full"
-          style="background-color: #f97316;"
-        ></span>
-        <Label>Orange</Label>
-      </div>
-    </RadioGroup.Root>
-  </section>
-
-  <Separator class="mb-6" />
-
-  <!-- Font -->
-  <section class="mb-6">
-    <h2 class="text-lg font-semibold mb-1">Font</h2>
-    <p class="text-sm text-muted-foreground mb-3">
-      Select the typeface used across the app.
-    </p>
-    <RadioGroup.Root
-      value={settings.font}
-      onValueChange={(v) => {
-        saveSetting("font", v as SettingValueMap["font"]);
-      }}
-    >
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="instrument-sans" />
-        <Label>Instrument Sans</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="inter" />
-        <Label>Inter</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="system" />
-        <Label>System UI</Label>
-      </div>
-      <div class="flex items-center gap-2">
-        <RadioGroup.Item value="serif" />
-        <Label>Serif</Label>
-      </div>
-    </RadioGroup.Root>
-  </section>
-
-  <Separator class="mb-6" />
 
   <!-- Default input mode -->
   <section class="mb-6">

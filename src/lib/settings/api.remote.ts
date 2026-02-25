@@ -5,9 +5,6 @@ import { error } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 
 const DEFAULT_SETTINGS = {
-  themeMode: "system",
-  colorTheme: "neutral",
-  font: "instrument-sans",
   defaultInputMode: "text",
   defaultHighlighting: "text",
 } as const;
@@ -41,13 +38,6 @@ export const getUserSettings = query(async () => {
 
 export const updateUserSettings = command(
   v.object({
-    themeMode: v.optional(v.picklist(["system", "light", "dark"])),
-    colorTheme: v.optional(
-      v.picklist(["neutral", "blue", "green", "purple", "orange"]),
-    ),
-    font: v.optional(
-      v.picklist(["instrument-sans", "inter", "system", "serif"]),
-    ),
     defaultInputMode: v.optional(v.picklist(["text", "handwriting"])),
     defaultHighlighting: v.optional(v.picklist(["text", "tex", "typst"])),
   }),

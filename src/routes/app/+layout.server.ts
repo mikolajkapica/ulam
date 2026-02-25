@@ -4,9 +4,6 @@ import { ensureRootCollectionForUser, getDb, schema } from "$lib/server/db";
 import { isMissingSubscriptionTableError } from "$lib/server/billing";
 
 const DEFAULT_SETTINGS = {
-  themeMode: "system" as const,
-  colorTheme: "neutral" as const,
-  font: "instrument-sans" as const,
   defaultInputMode: "text" as const,
   defaultHighlighting: "text" as const,
 };
