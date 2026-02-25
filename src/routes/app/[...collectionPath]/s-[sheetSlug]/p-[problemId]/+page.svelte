@@ -4,7 +4,7 @@
   import HandwritingInput from "$lib/components/HandwritingInput/HandwritingInput.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
-  import { Textarea } from "$lib/components/ui/textarea";
+  import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
   import { runRemoteAction, renderMarkdownWithKatex } from "$lib/utils";
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
   import {
@@ -442,7 +442,7 @@
         </p>
 
         <TabsContent value="text">
-          <Textarea
+          <TextareaWithLineNumbers
             bind:value={userSolution}
             oninput={() => (feedback = null)}
             placeholder="Write your solution..."
