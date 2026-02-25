@@ -1,6 +1,9 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import ClientOnly from "$lib/components/ClientOnly.svelte";
+  import HandwritingInput from "$lib/components/HandwritingInput/HandwritingInput.svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
   import { Textarea } from "$lib/components/ui/textarea";
   import { runRemoteAction, renderMarkdownWithKatex } from "$lib/utils";
   import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
@@ -8,9 +11,11 @@
     checkAnswer,
     getProblemByPath,
     retryProblemSolving,
+    updateProblemUserDrawing,
     updateProblemUserSolution,
   } from "@/problems/api.remote";
   import { usePollingRefresh } from "@/utils/polling.svelte";
+  import type { Stroke } from "@/components/HandwritingInput/types";
 
   type Feedback = {
     isCorrect: boolean;
@@ -49,10 +54,176 @@
       getProblemByPath({ collectionPath, sheetSlug, problemId }).refresh(),
   });
 
+  function parseStoredStrokes(raw: unknown): Stroke[] {
+    if (!raw) {
+      return [];
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    } catch {
+      return [];
+    }
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed
+      .filter((stroke): stroke is Stroke => {
+        if (!stroke || typeof stroke !== "object") {
+          return false;
+        }
+
+        const candidate = stroke as Partial<Stroke>;
+        return (
+          typeof candidate.id === "string" &&
+          typeof candidate.color === "string" &&
+          typeof candidate.size === "number" &&
+          Array.isArray(candidate.points) &&
+          candidate.points.every((point) => {
+            if (!point || typeof point !== "object") {
+              return false;
+            }
+            const candidatePoint = point as {
+              x?: unknown;
+              y?: unknown;
+              pressure?: unknown;
+            };
+            return (
+              typeof candidatePoint.x === "number" &&
+              typeof candidatePoint.y === "number" &&
+              typeof candidatePoint.pressure === "number"
+            );
+          })
+        );
+      })
+      .map((stroke) => ({
+        id: stroke.id,
+        points: stroke.points.map((point) => ({
+          x: point.x,
+          y: point.y,
+          pressure: point.pressure,
+        })),
+        color: stroke.color,
+        size: stroke.size,
+        pathData: typeof stroke.pathData === "string" ? stroke.pathData : undefined,
+        maxY: typeof stroke.maxY === "number" ? stroke.maxY : undefined,
+      }));
+  }
+
+  function toPersistedStrokes(strokes: Stroke[]) {
+    return strokes.map((stroke) => ({
+      id: stroke.id,
+      points: stroke.points.map((point) => ({
+        x: point.x,
+        y: point.y,
+        pressure: point.pressure,
+      })),
+      color: stroke.color,
+      size: stroke.size,
+    }));
+  }
+
+  function drawingFingerprint(strokes: Stroke[]) {
+    return JSON.stringify(toPersistedStrokes(strokes));
+  }
+
+  function sampleStrokePoints(stroke: Stroke) {
+    const step = Math.max(1, Math.ceil(stroke.points.length / 80));
+    return stroke.points.filter(
+      (_point, index) =>
+        index % step === 0 || index === stroke.points.length - 1,
+    );
+  }
+
+  function getDrawingImageBase64(strokes: Stroke[]) {
+    if (typeof document === "undefined" || strokes.length === 0) {
+      return undefined;
+    }
+
+    const sampledStrokes = strokes
+      .map((stroke) => ({ ...stroke, points: sampleStrokePoints(stroke) }))
+      .filter((stroke) => stroke.points.length > 0);
+
+    if (sampledStrokes.length === 0) {
+      return undefined;
+    }
+
+    const allPoints = sampledStrokes.flatMap((stroke) => stroke.points);
+    const minX = Math.min(...allPoints.map((point) => point.x));
+    const minY = Math.min(...allPoints.map((point) => point.y));
+    const maxX = Math.max(...allPoints.map((point) => point.x));
+    const maxY = Math.max(...allPoints.map((point) => point.y));
+    const padding = 12;
+    const width = Math.max(1, Math.ceil(maxX - minX + padding * 2));
+    const height = Math.max(1, Math.ceil(maxY - minY + padding * 2));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+
+    const context = canvas.getContext("2d");
+    if (!context) {
+      return undefined;
+    }
+
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.scale(2, 2);
+    context.translate(-minX + padding, -minY + padding);
+
+    for (const stroke of sampledStrokes) {
+      const [firstPoint, ...restPoints] = stroke.points;
+      if (!firstPoint) {
+        continue;
+      }
+
+      context.beginPath();
+      context.strokeStyle = stroke.color;
+      context.lineWidth = stroke.size;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.moveTo(firstPoint.x, firstPoint.y);
+      for (const point of restPoints) {
+        context.lineTo(point.x, point.y);
+      }
+      context.stroke();
+    }
+
+    const data = canvas.toDataURL("image/png").split(",")[1];
+    return data || undefined;
+  }
+
+  function getSubmissionForFeedback() {
+    const typedSolution = userSolution.trim();
+    if (typedSolution.length > 0) {
+      return typedSolution;
+    }
+
+    if (drawingStrokes.length === 0) {
+      return "";
+    }
+
+    const compactDrawing = drawingStrokes.map((stroke) => ({
+      color: stroke.color,
+      size: stroke.size,
+      points: sampleStrokePoints(stroke),
+    }));
+
+    return [
+      "The student submitted the solution as a drawing.",
+      "Use the attached drawing image as the primary source and this sampled JSON as supplemental data.",
+      JSON.stringify(compactDrawing),
+    ].join("\n\n");
+  }
+
   function getInitialDraft() {
     return {
       problemId: problem.id,
       userSolution: problem.userSolution ?? "",
+      userDrawing: parseStoredStrokes(problem.userDrawing),
     };
   }
 
@@ -60,6 +231,9 @@
 
   let activeProblemId = $state(initialDraft.problemId);
   let userSolution = $state(initialDraft.userSolution);
+  let drawingStrokes = $state<Stroke[]>(initialDraft.userDrawing);
+  let lastDrawingFingerprint = $state(drawingFingerprint(initialDraft.userDrawing));
+  let inputMode = $state<"text" | "draw">("text");
   let isChecking = $state(false);
   let isRetrying = $state(false);
   let feedback = $state<Feedback | null>(null);
@@ -81,9 +255,9 @@
   );
   const canCheckAnswer = $derived(
     Boolean(
+      !isChecking &&
       problem.agentSolution &&
-      userSolution.trim().length > 0 &&
-      !isChecking,
+      (userSolution.trim().length > 0 || drawingStrokes.length > 0),
     ),
   );
 
@@ -94,6 +268,9 @@
 
     activeProblemId = problem.id;
     userSolution = problem.userSolution ?? "";
+    drawingStrokes = parseStoredStrokes(problem.userDrawing);
+    lastDrawingFingerprint = drawingFingerprint(drawingStrokes);
+    inputMode = "text";
     feedback = null;
   });
 
@@ -114,6 +291,40 @@
     }, 350);
 
     return () => clearTimeout(saveTimeout);
+  });
+
+  $effect(() => {
+    if (activeProblemId !== problem.id) {
+      return;
+    }
+
+    const persistedDrawing = parseStoredStrokes(problem.userDrawing);
+    if (drawingFingerprint(drawingStrokes) === drawingFingerprint(persistedDrawing)) {
+      return;
+    }
+
+    const saveTimeout = setTimeout(() => {
+      void updateProblemUserDrawing({
+        id: problem.id,
+        userDrawing: toPersistedStrokes(drawingStrokes),
+      });
+    }, 350);
+
+    return () => clearTimeout(saveTimeout);
+  });
+
+  $effect(() => {
+    if (activeProblemId !== problem.id) {
+      return;
+    }
+
+    const currentFingerprint = drawingFingerprint(drawingStrokes);
+    if (currentFingerprint === lastDrawingFingerprint) {
+      return;
+    }
+
+    lastDrawingFingerprint = currentFingerprint;
+    feedback = null;
   });
 
   function feedbackTone(verdict: Feedback["verdict"]) {
@@ -139,18 +350,25 @@
   }
 
   async function handleCheckAnswer() {
-    if (!canCheckAnswer || !problem.agentSolution) {
+    const submission = getSubmissionForFeedback();
+    if (!submission || !problem.agentSolution || isChecking) {
       return;
     }
 
     isChecking = true;
+    const drawingImageData =
+      userSolution.trim().length === 0
+        ? getDrawingImageBase64(drawingStrokes)
+        : undefined;
+
     try {
       const result = await runRemoteAction({
         action: () =>
           checkAnswer({
             statement: problem.statement,
             agentSolution: problem.agentSolution!,
-            userSolution: userSolution.trim(),
+            userSolution: submission,
+            drawingImageData,
           }),
         errorMessage: "Failed to check answer.",
       });
@@ -197,13 +415,30 @@
     </section>
 
     <section class="rounded-lg border border-border bg-background p-4 space-y-3">
-      <Textarea
-        bind:value={userSolution}
-        oninput={() => (feedback = null)}
-        placeholder="Write your solution..."
-        class="min-h-72 resize-y font-mono"
-        spellcheck="false"
-      />
+      <Tabs bind:value={inputMode}>
+        <TabsList>
+          <TabsTrigger value="text">Type</TabsTrigger>
+          <TabsTrigger value="draw">Draw</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="text">
+          <Textarea
+            bind:value={userSolution}
+            oninput={() => (feedback = null)}
+            placeholder="Write your solution..."
+            class="min-h-72 resize-y font-mono"
+            spellcheck="false"
+          />
+        </TabsContent>
+
+        <TabsContent value="draw">
+          <div class="h-[28rem] overflow-hidden rounded-md border border-border">
+            <ClientOnly>
+              <HandwritingInput bind:strokes={drawingStrokes} />
+            </ClientOnly>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       <div class="flex items-center justify-between gap-3">
         <Button onclick={handleCheckAnswer} disabled={!canCheckAnswer}>
