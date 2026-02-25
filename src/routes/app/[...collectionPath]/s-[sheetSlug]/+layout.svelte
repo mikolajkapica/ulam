@@ -32,10 +32,12 @@
   const sheetData = $derived(
     await (async () => {
       const sheet = await getSheetByPath({ collectionPath, sheetSlug });
-      const [problems, uploads] = await Promise.all([
-        getProblemsForSheet(sheet.id),
-        getSheetUploads({ sheetId: sheet.id }),
-      ]);
+      const problems = await getProblemsForSheet(sheet.id);
+      const shouldFetchUploads =
+        !problemId && sheet.state === "processing" && problems.length === 0;
+      const uploads = shouldFetchUploads
+        ? await getSheetUploads({ sheetId: sheet.id })
+        : [];
       return { sheet, problems, uploads };
     })(),
   );
