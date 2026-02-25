@@ -452,7 +452,7 @@
         </TabsContent>
 
         <TabsContent value="draw">
-          <div class="h-[28rem] overflow-hidden rounded-md border border-border">
+          <div class="h-112 overflow-hidden rounded-md border border-border">
             <ClientOnly>
               <HandwritingInput bind:strokes={drawingStrokes} />
             </ClientOnly>
