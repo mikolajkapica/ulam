@@ -12,8 +12,8 @@
   import RenameSheetDialog from "./dialogs/RenameSheetDialog.svelte";
   import DeleteSheetDialog from "./dialogs/DeleteSheetDialog.svelte";
   import MoveSheetDialog from "./dialogs/MoveSheetDialog.svelte";
-  import { getCollections } from "@/collections/api.remote";
-  import { usePollingRefresh } from "@/utils/polling.svelte";
+  import { getCollections } from "$lib/collections/api.remote";
+  import { usePollingRefresh } from "$lib/utils/polling.svelte";
 
   let { collectionPath, collectionId } = $props<{
     collectionPath: string;

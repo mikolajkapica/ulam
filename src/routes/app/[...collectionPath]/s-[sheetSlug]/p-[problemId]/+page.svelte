@@ -6,7 +6,7 @@
   import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
   import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
   import { runRemoteAction, renderMarkdownWithKatex } from "$lib/utils";
-  import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
+  import AnimatedEllipsis from "$lib/components/AnimatedEllipsis.svelte";
   import {
     checkAnswer,
     getProblemByPath,
@@ -14,9 +14,9 @@
     updateProblemInputMode,
     updateProblemUserDrawing,
     updateProblemUserSolution,
-  } from "@/problems/api.remote";
-  import { usePollingRefresh } from "@/utils/polling.svelte";
-  import type { Stroke } from "@/components/HandwritingInput/types";
+  } from "$lib/problems/api.remote";
+  import { usePollingRefresh } from "$lib/utils/polling.svelte";
+  import type { Stroke } from "$lib/components/HandwritingInput/types";
 
   type SubmissionMode = "text" | "draw";
 

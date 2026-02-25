@@ -1,16 +1,16 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { getSheetByPath } from "@/collections/api.remote";
-  import { extractProblems } from "@/problems/api.remote";
+  import { getSheetByPath } from "$lib/collections/api.remote";
+  import { extractProblems } from "$lib/problems/api.remote";
   import {
     getSheetUploads,
     retryExtraction,
     updateSheet,
-  } from "@/sheets/api.remote";
-  import { fileToBase64, slugify } from "@/utils";
-  import { usePollingRefresh } from "@/utils/polling.svelte";
-  import AnimatedEllipsis from "@/components/AnimatedEllipsis.svelte";
+  } from "$lib/sheets/api.remote";
+  import { fileToBase64, slugify } from "$lib/utils";
+  import { usePollingRefresh } from "$lib/utils/polling.svelte";
+  import AnimatedEllipsis from "$lib/components/AnimatedEllipsis.svelte";
   import { Button } from "$lib/components/ui/button";
   import {
     FileText,

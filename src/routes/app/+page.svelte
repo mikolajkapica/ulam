@@ -5,13 +5,13 @@
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { goto } from "$app/navigation";
-  import { handleUpload } from "@/sheets/upload";
+  import { handleUpload } from "$lib/sheets/upload";
   import { authClient } from "$lib/auth-client";
-  import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
+  import CreateCollectionDialog from "$lib/collections/dialogs/CreateCollectionDialog.svelte";
   import {
     createCollection,
     getDirectDescendantsOfCollection,
-  } from "@/collections/api.remote";
+  } from "$lib/collections/api.remote";
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { runRemoteAction } from "$lib/utils";
   import { toast } from "svelte-sonner";

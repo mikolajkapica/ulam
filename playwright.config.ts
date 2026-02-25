@@ -1,8 +1,7 @@
 import { defineConfig } from "playwright/test";
 
 const port = Number(process.env.PLAYWRIGHT_PORT ?? 4174);
-const baseURL =
-  process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
 const e2eBypassSecret = process.env.E2E_AUTH_BYPASS_SECRET;
 
 const extraHTTPHeaders: Record<string, string> = {};
@@ -31,10 +30,5 @@ export default defineConfig({
     url: baseURL,
     timeout: 120_000,
     reuseExistingServer: !process.env.CI,
-    env: {
-      ...process.env,
-      BETTER_AUTH_SECRET:
-        process.env.BETTER_AUTH_SECRET ?? "e2e-better-auth-secret",
-    },
   },
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import * as Dialog from "@/components/ui/dialog";
-  import { Input } from "@/components/ui/input";
-  import { Button } from "@/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import { Input } from "$lib/components/ui/input";
+  import { Button } from "$lib/components/ui/button";
 
   const { isOpen, onOpenChange, onConfirm, onCancel } = $props<{
     isOpen: boolean;

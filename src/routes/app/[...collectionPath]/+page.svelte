@@ -11,17 +11,17 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { goto } from "$app/navigation";
   import { authClient } from "$lib/auth-client";
-  import { textBookColors } from "@/collections/utils";
-  import DropZone from "@/components/DropZone.svelte";
-  import { handleUpload } from "@/sheets/upload";
+  import { textBookColors } from "$lib/collections/utils";
+  import DropZone from "$lib/components/DropZone.svelte";
+  import { handleUpload } from "$lib/sheets/upload";
   import {
     createCollection,
     getDirectDescendantsOfCollection,
-  } from "@/collections/api.remote";
-  import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
-  import { runRemoteAction } from "@/utils";
+  } from "$lib/collections/api.remote";
+  import CreateCollectionDialog from "$lib/collections/dialogs/CreateCollectionDialog.svelte";
+  import { runRemoteAction } from "$lib/utils";
   import type { PageData } from "./$types";
-  import ClientOnly from "@/components/ClientOnly.svelte";
+  import ClientOnly from "$lib/components/ClientOnly.svelte";
   import { toast } from "svelte-sonner";
 
   type AppUser = {

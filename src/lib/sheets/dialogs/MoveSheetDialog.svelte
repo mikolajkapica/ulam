@@ -1,7 +1,7 @@
 <script lang="ts">
-  import * as Dialog from "@/components/ui/dialog";
-  import * as Select from "@/components/ui/select";
-  import { Button } from "@/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import * as Select from "$lib/components/ui/select";
+  import { Button } from "$lib/components/ui/button";
   import type { Sheet, Collection } from "$lib/server/db/schema";
 
   const { sheet, collections, isOpen, onOpenChange, onConfirm, onCancel } =

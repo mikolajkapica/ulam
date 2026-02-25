@@ -8,9 +8,6 @@ const config = {
   preprocess: vitePreprocess(),
 
   kit: {
-    alias: {
-      "@/*": "./src/lib/*",
-    },
     adapter: adapter(),
     experimental: {
       remoteFunctions: true,

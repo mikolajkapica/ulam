@@ -1,9 +1,9 @@
 <script lang="ts">
-  import HueSlider from "@/components/HueSlider.svelte";
-  import { Button } from "@/components/ui/button";
-  import * as Dialog from "@/components/ui/dialog";
-  import type { Collection } from "@/server/db/schema";
-  import { hueToHex } from "@/utils";
+  import HueSlider from "$lib/components/HueSlider.svelte";
+  import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import type { Collection } from "$lib/server/db/schema";
+  import { hueToHex } from "$lib/utils";
 
   const { collection, isOpen, onOpenChange, onConfirm, onCancel } = $props<{
     collection: Collection;

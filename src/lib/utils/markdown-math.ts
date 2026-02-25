@@ -38,7 +38,7 @@ function maskCodeSegments(markdown: string): {
   return {
     text: protectedText,
     restore: (input: string) =>
-      input.replace(/@@CODE_SEGMENT_(\d+)@@/g, (_, index: string) => {
+      input.replace(/@@CODE_SEGMENT_(\d+)@$lib/g, (_, index: string) => {
         return segments[Number(index)] ?? "";
       }),
   };

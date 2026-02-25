@@ -3,13 +3,13 @@
   import DropZone from "$lib/components/DropZone.svelte";
   import SheetsGrid from "$lib/sheets/Grid.svelte";
   import { BookOpen, FileText, Plus } from "@lucide/svelte";
-  import { Button } from "@/components/ui/button";
-  import { handleUpload } from "@/sheets/upload";
-  import CreateCollectionDialog from "@/collections/dialogs/CreateCollectionDialog.svelte";
+  import { Button } from "$lib/components/ui/button";
+  import { handleUpload } from "$lib/sheets/upload";
+  import CreateCollectionDialog from "$lib/collections/dialogs/CreateCollectionDialog.svelte";
   import {
     createCollection,
     getDirectDescendantsOfCollection,
-  } from "@/collections/api.remote";
+  } from "$lib/collections/api.remote";
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { toast } from "svelte-sonner";
 

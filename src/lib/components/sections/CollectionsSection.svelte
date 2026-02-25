@@ -1,7 +1,7 @@
 <script lang="ts">
   import CollectionsGrid from "$lib/collections/Grid.svelte";
   import { BookOpen, Plus } from "@lucide/svelte";
-  import { Button } from "@/components/ui/button";
+  import { Button } from "$lib/components/ui/button";
 
   let { collectionPath, onCreate } = $props<{
     collectionPath: string;

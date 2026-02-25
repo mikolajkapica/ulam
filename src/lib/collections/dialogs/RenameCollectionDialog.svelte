@@ -1,8 +1,8 @@
 <script lang="ts">
-  import * as Dialog from "@/components/ui/dialog";
+  import * as Dialog from "$lib/components/ui/dialog";
   import type { Collection } from "$lib/server/db/schema";
-  import { Input } from "@/components/ui/input";
-  import { Button } from "@/components/ui/button";
+  import { Input } from "$lib/components/ui/input";
+  import { Button } from "$lib/components/ui/button";
 
   const { collection, isOpen, onOpenChange, onConfirm, onCancel } = $props<{
     collection: Collection;
