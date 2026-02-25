@@ -31,16 +31,21 @@
   const user = $derived(await getAppViewer());
   const rootCollectionId = $derived(await getAppRootCollectionId());
   const billing = $derived(await getBillingSummary());
+
   let isCreateDialogOpen = $state(false);
   let isBillingRedirectPending = $state(false);
+
   const displayName = $derived(
     user?.name?.trim() || user?.email?.trim() || "User",
   );
+  const hasActiveSubscription = $derived(
+    billing?.isActiveSubscription ?? false,
+  );
   const subscriptionActionLabel = $derived(
-    billing?.isActiveSubscription ? "Manage subscription" : "Subscribe - $5/mo",
+    hasActiveSubscription ? "Manage subscription" : "Subscribe - $5/mo",
   );
   const subscriptionStatusLabel = $derived(
-    billing?.status ? billing.status.replaceAll("_", " ") : "free",
+    (billing?.status ?? "free").replaceAll("_", " "),
   );
   const initials = $derived(
     displayName
@@ -52,13 +57,15 @@
   );
 
   async function handleCreateCollection(name: string) {
+    const colorHue = Math.floor(Math.random() * 360);
+
     await runRemoteAction({
       errorMessage: "Error creating collection",
       action: () =>
         createCollection({
           name,
           parentPath: ROOT_COLLECTION_PATH,
-          colorHue: Math.floor(Math.random() * 360),
+          colorHue,
           createdAt: Date.now(),
         }).updates(
           getDirectDescendantsOfCollection({
@@ -68,22 +75,12 @@
     });
   }
 
-  function handleMenuAction(label: string) {
-    if (label === "Settings") {
-      goto("/app/settings");
-      return;
-    }
-
-    toast(`${label} coming soon`);
-  }
-
   async function handleSubscription() {
     if (isBillingRedirectPending) {
       return;
     }
 
     isBillingRedirectPending = true;
-    const hasActiveSubscription = billing?.isActiveSubscription ?? false;
     const action = hasActiveSubscription
       ? createStripePortalSession
       : createStripeCheckoutSession;
@@ -171,7 +168,7 @@
             </p>
           </DropdownMenu.Label>
           <DropdownMenu.Separator />
-          <DropdownMenu.Item onclick={() => handleMenuAction("Settings")}>
+          <DropdownMenu.Item onclick={() => goto("/app/settings")}>
             <Settings />
             Settings
           </DropdownMenu.Item>
@@ -186,7 +183,7 @@
               {subscriptionActionLabel}
             {/if}
           </DropdownMenu.Item>
-          <DropdownMenu.Item onclick={() => handleMenuAction("Help")}>
+          <DropdownMenu.Item onclick={() => toast("Help coming soon")}>
             <CircleQuestionMark />
             Help
           </DropdownMenu.Item>
