@@ -1,6 +1,7 @@
 import type { Handle } from "@sveltejs/kit";
 import { building } from "$app/environment";
 import { initDb } from "$lib/server/db";
+import { E2E_SESSION, E2E_USER, isE2EAuthBypassRequest } from "$lib/server/e2e";
 
 export const handle: Handle = async ({ event, resolve }) => {
   // bits-ui uses a global ID counter for generated element IDs.
@@ -21,6 +22,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   await initDb(db);
   event.locals.db = db;
+
+  if (
+    isE2EAuthBypassRequest(
+      event.request.headers,
+      event.platform?.env as App.Platform["env"] | undefined,
+    )
+  ) {
+    event.locals.session = E2E_SESSION;
+    event.locals.user = E2E_USER;
+    return resolve(event);
+  }
 
   const { createAuth } = await import("$lib/auth");
   const auth = createAuth();

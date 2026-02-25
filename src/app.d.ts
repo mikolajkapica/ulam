@@ -33,6 +33,7 @@ declare global {
         STRIPE_WEBHOOK_SECRET?: string;
         STRIPE_SUBSCRIPTION_PRICE_ID?: string;
         STRIPE_BILLING_PORTAL_CONFIGURATION_ID?: string;
+        E2E_AUTH_BYPASS_SECRET?: string;
       };
       context?: {
         waitUntil?: (promise: Promise<unknown>) => void;

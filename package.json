@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "lint": "eslint . --ext .js,.ts,.svelte",
+    "e2e": "bun run build && playwright test",
+    "e2e:headed": "bun run build && playwright test --headed",
     "knip": "knip",
     "knip:fix": "knip --fix",
     "format": "prettier --write .",
