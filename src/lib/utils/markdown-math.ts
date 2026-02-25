@@ -1,5 +1,8 @@
 import katex from "katex";
-import { marked } from "marked";
+import { Marked } from "marked";
+import markedKatex from "marked-katex-extension";
+
+const marked = new Marked(markedKatex());
 
 const MARKDOWN_CACHE_MAX_SIZE = 200;
 const markdownRenderCache = new Map<string, string>();
