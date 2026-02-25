@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
-import { and, eq, asc } from "drizzle-orm";
+import { and, eq, asc, inArray, lt } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import {
   processSheetExtraction,
@@ -12,6 +12,36 @@ import {
   createBackgroundRunner,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
+
+const ACTIVE_PROBLEM_STATES = ["pending", "solving", "processing"] as const;
+const STALE_PROBLEM_TIMEOUT_MS = 30 * 60 * 1000;
+const STALE_PROBLEM_ERROR_MESSAGE =
+  "Problem solving timed out. Please retry.";
+
+function isActiveProblemState(state: string) {
+  return ACTIVE_PROBLEM_STATES.includes(
+    state as (typeof ACTIVE_PROBLEM_STATES)[number],
+  );
+}
+
+async function markStaleProblemsAsFailedForSheet(sheetId: string) {
+  const db = getDb();
+  const staleBefore = Date.now() - STALE_PROBLEM_TIMEOUT_MS;
+
+  await db
+    .update(schema.problems)
+    .set({
+      state: "failed",
+      errorMessage: STALE_PROBLEM_ERROR_MESSAGE,
+    })
+    .where(
+      and(
+        eq(schema.problems.sheetId, sheetId),
+        inArray(schema.problems.state, ACTIVE_PROBLEM_STATES),
+        lt(schema.problems.createdAt, staleBefore),
+      ),
+    );
+}
 
 const strokePointSchema = v.object({
   x: v.number(),
@@ -59,6 +89,8 @@ export const createProblems = command(
 );
 
 export const getProblemsForSheet = query(v.string(), async (sheetId) => {
+  await markStaleProblemsAsFailedForSheet(sheetId);
+
   const db = getDb();
   return await db
     .select()
@@ -108,6 +140,26 @@ export const getProblemByPath = query(
 
     if (!problem) {
       throw new Error("Problem not found");
+    }
+
+    const staleBefore = Date.now() - STALE_PROBLEM_TIMEOUT_MS;
+    if (
+      isActiveProblemState(problem.state) &&
+      problem.createdAt < staleBefore
+    ) {
+      await db
+        .update(schema.problems)
+        .set({
+          state: "failed",
+          errorMessage: STALE_PROBLEM_ERROR_MESSAGE,
+        })
+        .where(eq(schema.problems.id, problem.id));
+
+      return {
+        ...problem,
+        state: "failed",
+        errorMessage: problem.errorMessage ?? STALE_PROBLEM_ERROR_MESSAGE,
+      };
     }
 
     return problem;
@@ -293,7 +345,7 @@ export const retryProblemSolving = command(
     // Reset problem state
     await db
       .update(schema.problems)
-      .set({ state: "pending", errorMessage: null })
+      .set({ state: "pending", errorMessage: null, createdAt: Date.now() })
       .where(eq(schema.problems.id, problemId));
 
     await runInBackground(processProblemSolving(problemId, statement));
