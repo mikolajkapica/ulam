@@ -71,6 +71,7 @@ export const problems = sqliteTable(
     errorMessage: text("errorMessage"),
     userSolution: text("userSolution"),
     userDrawing: text("userDrawing", { mode: "json" }),
+    lastInputMode: text("lastInputMode").notNull().default("text"),
     drawingBoardHeight: integer("drawingBoardHeight"),
     agentSolution: text("agentSolution"),
     hintSteps: text("hintSteps", { mode: "json" }).$type<string[]>(),

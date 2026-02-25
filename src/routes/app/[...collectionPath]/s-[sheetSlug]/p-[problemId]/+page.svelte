@@ -11,11 +11,14 @@
     checkAnswer,
     getProblemByPath,
     retryProblemSolving,
+    updateProblemInputMode,
     updateProblemUserDrawing,
     updateProblemUserSolution,
   } from "@/problems/api.remote";
   import { usePollingRefresh } from "@/utils/polling.svelte";
   import type { Stroke } from "@/components/HandwritingInput/types";
+
+  type SubmissionMode = "text" | "draw";
 
   type Feedback = {
     isCorrect: boolean;
@@ -196,27 +199,16 @@
     return data || undefined;
   }
 
-  function getSubmissionForFeedback() {
-    const typedSolution = userSolution.trim();
-    if (typedSolution.length > 0) {
-      return typedSolution;
+  function normalizeInputMode(raw: unknown): SubmissionMode {
+    return raw === "draw" ? "draw" : "text";
+  }
+
+  function getSubmissionForFeedback(mode: SubmissionMode) {
+    if (mode === "draw") {
+      return "Student submission is attached as an image. Grade from the image only.";
     }
 
-    if (drawingStrokes.length === 0) {
-      return "";
-    }
-
-    const compactDrawing = drawingStrokes.map((stroke) => ({
-      color: stroke.color,
-      size: stroke.size,
-      points: sampleStrokePoints(stroke),
-    }));
-
-    return [
-      "The student submitted the solution as a drawing.",
-      "Use the attached drawing image as the primary source and this sampled JSON as supplemental data.",
-      JSON.stringify(compactDrawing),
-    ].join("\n\n");
+    return userSolution.trim();
   }
 
   function getInitialDraft() {
@@ -224,6 +216,7 @@
       problemId: problem.id,
       userSolution: problem.userSolution ?? "",
       userDrawing: parseStoredStrokes(problem.userDrawing),
+      inputMode: normalizeInputMode(problem.lastInputMode),
     };
   }
 
@@ -233,7 +226,7 @@
   let userSolution = $state(initialDraft.userSolution);
   let drawingStrokes = $state<Stroke[]>(initialDraft.userDrawing);
   let lastDrawingFingerprint = $state(drawingFingerprint(initialDraft.userDrawing));
-  let inputMode = $state<"text" | "draw">("text");
+  let inputMode = $state<SubmissionMode>(initialDraft.inputMode);
   let isChecking = $state(false);
   let isRetrying = $state(false);
   let feedback = $state<Feedback | null>(null);
@@ -253,11 +246,13 @@
   const renderedFeedbackDetails = $derived(
     feedback ? renderMarkdownWithKatex(feedback.details) : "",
   );
+  const hasTypedSubmission = $derived(userSolution.trim().length > 0);
+  const hasDrawingSubmission = $derived(drawingStrokes.length > 0);
   const canCheckAnswer = $derived(
     Boolean(
       !isChecking &&
       problem.agentSolution &&
-      (userSolution.trim().length > 0 || drawingStrokes.length > 0),
+      (inputMode === "text" ? hasTypedSubmission : hasDrawingSubmission),
     ),
   );
 
@@ -270,7 +265,7 @@
     userSolution = problem.userSolution ?? "";
     drawingStrokes = parseStoredStrokes(problem.userDrawing);
     lastDrawingFingerprint = drawingFingerprint(drawingStrokes);
-    inputMode = "text";
+    inputMode = normalizeInputMode(problem.lastInputMode);
     feedback = null;
   });
 
@@ -289,6 +284,25 @@
         userSolution,
       });
     }, 350);
+
+    return () => clearTimeout(saveTimeout);
+  });
+
+  $effect(() => {
+    if (activeProblemId !== problem.id) {
+      return;
+    }
+
+    if (inputMode === normalizeInputMode(problem.lastInputMode)) {
+      return;
+    }
+
+    const saveTimeout = setTimeout(() => {
+      void updateProblemInputMode({
+        id: problem.id,
+        inputMode,
+      });
+    }, 150);
 
     return () => clearTimeout(saveTimeout);
   });
@@ -350,16 +364,18 @@
   }
 
   async function handleCheckAnswer() {
-    const submission = getSubmissionForFeedback();
+    const submission = getSubmissionForFeedback(inputMode);
     if (!submission || !problem.agentSolution || isChecking) {
       return;
     }
 
     isChecking = true;
     const drawingImageData =
-      userSolution.trim().length === 0
-        ? getDrawingImageBase64(drawingStrokes)
-        : undefined;
+      inputMode === "draw" ? getDrawingImageBase64(drawingStrokes) : undefined;
+    if (inputMode === "draw" && !drawingImageData) {
+      isChecking = false;
+      return;
+    }
 
     try {
       const result = await runRemoteAction({
@@ -368,6 +384,7 @@
             statement: problem.statement,
             agentSolution: problem.agentSolution!,
             userSolution: submission,
+            submissionMode: inputMode,
             drawingImageData,
           }),
         errorMessage: "Failed to check answer.",
@@ -418,8 +435,11 @@
       <Tabs bind:value={inputMode}>
         <TabsList>
           <TabsTrigger value="text">Type</TabsTrigger>
-          <TabsTrigger value="draw">Draw</TabsTrigger>
+          <TabsTrigger value="draw">Handwrite</TabsTrigger>
         </TabsList>
+        <p class="text-xs text-muted-foreground mt-1">
+          Type = keyboard text. Handwrite = freehand canvas input.
+        </p>
 
         <TabsContent value="text">
           <Textarea

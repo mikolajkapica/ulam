@@ -18,7 +18,14 @@ type LLMTraceStatus =
   | "schema_validation_error";
 
 type LLMTraceMeta = Record<string, unknown>;
+type LLMImageTrace = {
+  mimeType: string;
+  base64Length: number;
+  sha256Base64: string | null;
+  base64Preview: string | null;
+};
 const LLM_TRACE_MAX_CHARS = 24000;
+const LLM_TRACE_IMAGE_PREVIEW_MAX_CHARS = 1200;
 
 function truncateText(value: string | null | undefined, maxChars: number) {
   if (typeof value !== "string") {
@@ -45,6 +52,37 @@ function toTraceText(value: unknown, maxChars: number) {
   }
 }
 
+async function hashTextSha256(value: string) {
+  const encoded = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", encoded);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function createImageTrace(
+  imageData?: string,
+  mimeType?: string,
+): Promise<LLMImageTrace | null> {
+  if (!imageData || !mimeType) {
+    return null;
+  }
+
+  let sha256Base64: string | null = null;
+  try {
+    sha256Base64 = await hashTextSha256(imageData);
+  } catch {
+    sha256Base64 = null;
+  }
+
+  return {
+    mimeType,
+    base64Length: imageData.length,
+    sha256Base64,
+    base64Preview: truncateText(imageData, LLM_TRACE_IMAGE_PREVIEW_MAX_CHARS),
+  };
+}
+
 function logLLMTrace({
   id,
   userId,
@@ -64,6 +102,7 @@ function logLLMTrace({
   completionTokens,
   totalTokens,
   latencyMs,
+  imageTrace,
 }: {
   id: string;
   userId?: string;
@@ -83,6 +122,7 @@ function logLLMTrace({
   completionTokens?: number;
   totalTokens?: number;
   latencyMs: number;
+  imageTrace?: LLMImageTrace | null;
 }) {
   const promptText = truncateText(prompt, LLM_TRACE_MAX_CHARS);
   const rawResponseText = truncateText(rawResponse, LLM_TRACE_MAX_CHARS);
@@ -105,6 +145,7 @@ function logLLMTrace({
     completionTokens: completionTokens ?? null,
     totalTokens: totalTokens ?? null,
     latencyMs,
+    imageTrace: imageTrace ?? null,
     prompt: promptText,
     rawResponse: rawResponseText,
     parsedResponse: parsedResponseText,
@@ -229,6 +270,7 @@ export async function structuredLLMCall<
   const resolvedModel = model || "gemini-2.0-flash";
   const resolvedTemperature = temperature ?? 0.2;
   const hasImage = Boolean(imageData && mimeType);
+  const imageTrace = await createImageTrace(imageData, mimeType);
   let requestId: string | undefined;
   let promptTokens: number | undefined;
   let completionTokens: number | undefined;
@@ -266,6 +308,7 @@ export async function structuredLLMCall<
       errorMessage: message,
       traceMeta,
       latencyMs: Date.now() - startTime,
+      imageTrace,
     });
     throw error;
   }
@@ -308,6 +351,7 @@ export async function structuredLLMCall<
       completionTokens,
       totalTokens,
       latencyMs: Date.now() - startTime,
+      imageTrace,
     });
     throw new Error("Failed to parse AI response as JSON. Got: " + text);
   }
@@ -334,6 +378,7 @@ export async function structuredLLMCall<
       completionTokens,
       totalTokens,
       latencyMs: Date.now() - startTime,
+      imageTrace,
     });
     throw new Error("Invalid data structure from AI");
   }
@@ -356,6 +401,7 @@ export async function structuredLLMCall<
     completionTokens,
     totalTokens,
     latencyMs: Date.now() - startTime,
+    imageTrace,
   });
 
   return validated.output.result as v.InferOutput<TSchema>;

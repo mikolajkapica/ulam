@@ -28,6 +28,8 @@ const strokeSchema = v.object({
   pathData: v.optional(v.string()),
   maxY: v.optional(v.number()),
 });
+const submissionModeSchema = v.picklist(["text", "draw"]);
+type SubmissionMode = v.InferOutput<typeof submissionModeSchema>;
 
 const D1_MAX_BIND_PARAMETERS = 100;
 const CREATE_PROBLEMS_BIND_PARAMS_PER_ROW = 8;
@@ -112,6 +114,7 @@ export const getProblemByPath = query(
         errorMessage: schema.problems.errorMessage,
         userSolution: schema.problems.userSolution,
         userDrawing: schema.problems.userDrawing,
+        lastInputMode: schema.problems.lastInputMode,
         drawingBoardHeight: schema.problems.drawingBoardHeight,
         agentSolution: schema.problems.agentSolution,
         hintSteps: schema.problems.hintSteps,
@@ -178,6 +181,23 @@ export const updateProblemUserDrawing = command(
     await db
       .update(schema.problems)
       .set({ userDrawing })
+      .where(
+        and(eq(schema.problems.id, id), eq(schema.problems.userId, userId)),
+      );
+  },
+);
+
+export const updateProblemInputMode = command(
+  v.object({
+    id: v.string(),
+    inputMode: submissionModeSchema,
+  }),
+  async ({ id, inputMode }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
+    const db = getDb();
+    await db
+      .update(schema.problems)
+      .set({ lastInputMode: inputMode })
       .where(
         and(eq(schema.problems.id, id), eq(schema.problems.userId, userId)),
       );
@@ -319,14 +339,25 @@ const CHECK_ANSWER_PROMPT = (
   statement: string,
   agentSolution: string,
   userSolution: string,
-) => `Compare the student's solution to the model answer.
+  submissionMode: SubmissionMode,
+) => `Grade the student's solution against the model answer.
+
+Submission mode: ${submissionMode}
 
 Grading rules:
 - Use \`correct\` only when the final result and key reasoning are correct.
 - Use \`partially_correct\` when there is meaningful progress but mistakes or missing parts.
 - Use \`incorrect\` when the work does not support the correct result.
 - Always provide specific, actionable feedback about what is right/wrong.
-- If the submission is hard to read, still provide a best-effort evaluation from visible work.
+- For \`correct\`, include concrete evidence from the student's submission.
+- If the submission is empty, irrelevant, or too short to justify a full solution, it must be \`incorrect\`.
+
+Evidence rules:
+- Fill \`evidence.studentEvidence\` with concrete observations from student work.
+- For text mode, each \`studentEvidence\` item must include an exact quoted snippet from Student Submission.
+- For draw mode, each \`studentEvidence\` item must describe a visible element in the attached image.
+- Fill \`evidence.missingOrWrong\` with what is missing or wrong.
+- Fill \`evidence.keyChecks\` with short checks tied to the task requirements and mark each as \`pass\`, \`partial\`, or \`fail\`.
 
 Format your response using Markdown:
 - Use **bold** for emphasis
@@ -345,29 +376,105 @@ export const checkAnswer = command(
     statement: v.string(),
     agentSolution: v.string(),
     userSolution: v.string(),
+    submissionMode: submissionModeSchema,
     drawingImageData: v.optional(v.string()),
   }),
-  async ({ statement, agentSolution, userSolution, drawingImageData }) => {
+  async ({
+    statement,
+    agentSolution,
+    userSolution,
+    submissionMode,
+    drawingImageData,
+  }) => {
     const userId = getAuthenticatedUserIdOrThrow();
+    const imageForEvaluation =
+      submissionMode === "draw" ? drawingImageData : undefined;
+
+    if (submissionMode === "draw" && !imageForEvaluation) {
+      throw new Error("Draw mode submission requires an attached image.");
+    }
+
     const validated = await structuredLLMCall({
-      prompt: CHECK_ANSWER_PROMPT(statement, agentSolution, userSolution),
+      prompt: CHECK_ANSWER_PROMPT(
+        statement,
+        agentSolution,
+        userSolution,
+        submissionMode,
+      ),
       temperature: 0.1,
       schema: v.object({
         verdict: v.picklist(["correct", "incorrect", "partially_correct"]),
         details: v.string(),
         confidence: v.picklist(["high", "medium", "low"]),
+        evidence: v.object({
+          studentEvidence: v.array(v.string()),
+          missingOrWrong: v.array(v.string()),
+          keyChecks: v.array(
+            v.object({
+              check: v.string(),
+              status: v.picklist(["pass", "partial", "fail"]),
+              rationale: v.string(),
+            }),
+          ),
+        }),
       }),
-      imageData: drawingImageData,
-      mimeType: drawingImageData ? "image/png" : undefined,
+      imageData: imageForEvaluation,
+      mimeType: imageForEvaluation ? "image/png" : undefined,
       traceFeature: "check_answer",
       traceUserId: userId,
       traceMeta: {
-        hasDrawing: Boolean(drawingImageData),
+        submissionMode,
+        hasDrawing: Boolean(imageForEvaluation),
+        drawingImageLength: imageForEvaluation?.length ?? 0,
         userSolutionLength: userSolution.length,
         statementLength: statement.length,
         agentSolutionLength: agentSolution.length,
       },
     });
+
+    const normalizedUserSolution = userSolution.trim();
+    const normalizedStudentEvidence = validated.evidence.studentEvidence.map(
+      (item) => item.trim(),
+    );
+    const statementLooksComplex =
+      statement.length >= 180 ||
+      /\([a-z]\)/i.test(statement) ||
+      /macierz|covariance|udowod|prove|derive|wywniosk|oblicz|joint distribution|rozkład łączny/i.test(
+        statement,
+      );
+    const sparseTextSubmission =
+      submissionMode === "text" &&
+      normalizedUserSolution.length <= 3 &&
+      statementLooksComplex;
+    const hasEvidenceForCorrect = normalizedStudentEvidence.some(
+      (item) => item.length >= 4,
+    );
+    const hasQuotedTextEvidence =
+      submissionMode !== "text"
+        ? true
+        : normalizedStudentEvidence.some((item) => {
+            const cleaned = item.replace(/[`"'*]/g, "").toLowerCase();
+            return (
+              cleaned.length >= 4 &&
+              normalizedUserSolution.toLowerCase().includes(cleaned)
+            );
+          });
+
+    const shouldOverrideToIncorrect =
+      validated.verdict === "correct" &&
+      (sparseTextSubmission || !hasEvidenceForCorrect || !hasQuotedTextEvidence);
+
+    if (shouldOverrideToIncorrect) {
+      return {
+        ...validated,
+        verdict: "incorrect" as const,
+        details: [
+          "**Unable to mark this as correct due to missing supporting evidence.**",
+          validated.details,
+        ].join("\n\n"),
+        isCorrect: false,
+      };
+    }
 
     return {
       ...validated,
