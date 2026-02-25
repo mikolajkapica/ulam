@@ -79,7 +79,9 @@
     </div>
 
     <!-- App Mockup Window (Opencode/Zed style) -->
-    <div class="flex-1 w-full max-w-md sm:max-w-2xl lg:max-w-none perspective-1000">
+    <div
+      class="flex-1 w-full max-w-md sm:max-w-2xl lg:max-w-none perspective-1000"
+    >
       <div
         class="rounded-lg border border-border/50 bg-background shadow-2xl overflow-hidden transform-gpu rotate-x-2 rotate-y-[-4deg] transition-transform duration-700 hover:rotate-0 flex flex-col"
       >

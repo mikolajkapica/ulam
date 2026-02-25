@@ -47,7 +47,10 @@ export const createStripeCheckoutSession = command(v.object({}), async () => {
       })) ?? null;
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
-      throw error(503, "Billing is not initialized. Run the latest migrations.");
+      throw error(
+        503,
+        "Billing is not initialized. Run the latest migrations.",
+      );
     }
     throw err;
   }
@@ -130,7 +133,10 @@ export const createStripeCheckoutSession = command(v.object({}), async () => {
     }
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
-      throw error(503, "Billing is not initialized. Run the latest migrations.");
+      throw error(
+        503,
+        "Billing is not initialized. Run the latest migrations.",
+      );
     }
     throw err;
   }
@@ -151,7 +157,10 @@ export const createStripePortalSession = command(v.object({}), async () => {
       })) ?? null;
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
-      throw error(503, "Billing is not initialized. Run the latest migrations.");
+      throw error(
+        503,
+        "Billing is not initialized. Run the latest migrations.",
+      );
     }
     throw err;
   }

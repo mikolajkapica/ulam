@@ -105,12 +105,8 @@
           "name": "account_userId_user_id_fk",
           "tableFrom": "account",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -161,9 +157,7 @@
       "indexes": {
         "collections_path_unique": {
           "name": "collections_path_unique",
-          "columns": [
-            "path"
-          ],
+          "columns": ["path"],
           "isUnique": true
         }
       },
@@ -273,12 +267,8 @@
           "name": "problems_sheetId_sheets_id_fk",
           "tableFrom": "problems",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheetId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheetId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -286,12 +276,8 @@
           "name": "problems_sourceUploadId_uploads_id_fk",
           "tableFrom": "problems",
           "tableTo": "uploads",
-          "columnsFrom": [
-            "sourceUploadId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sourceUploadId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -363,9 +349,7 @@
       "indexes": {
         "session_token_unique": {
           "name": "session_token_unique",
-          "columns": [
-            "token"
-          ],
+          "columns": ["token"],
           "isUnique": true
         }
       },
@@ -374,12 +358,8 @@
           "name": "session_userId_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -447,12 +427,8 @@
           "name": "sheets_collectionId_collections_id_fk",
           "tableFrom": "sheets",
           "tableTo": "collections",
-          "columnsFrom": [
-            "collectionId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["collectionId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -539,23 +515,17 @@
       "indexes": {
         "subscription_userId_unique": {
           "name": "subscription_userId_unique",
-          "columns": [
-            "userId"
-          ],
+          "columns": ["userId"],
           "isUnique": true
         },
         "subscription_stripeCustomerId_unique": {
           "name": "subscription_stripeCustomerId_unique",
-          "columns": [
-            "stripeCustomerId"
-          ],
+          "columns": ["stripeCustomerId"],
           "isUnique": true
         },
         "subscription_stripeSubscriptionId_unique": {
           "name": "subscription_stripeSubscriptionId_unique",
-          "columns": [
-            "stripeSubscriptionId"
-          ],
+          "columns": ["stripeSubscriptionId"],
           "isUnique": true
         }
       },
@@ -564,12 +534,8 @@
           "name": "subscription_userId_user_id_fk",
           "tableFrom": "subscription",
           "tableTo": "user",
-          "columnsFrom": [
-            "userId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["userId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -638,12 +604,8 @@
           "name": "uploads_sheetId_sheets_id_fk",
           "tableFrom": "uploads",
           "tableTo": "sheets",
-          "columnsFrom": [
-            "sheetId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sheetId"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -708,9 +670,7 @@
       "indexes": {
         "user_email_unique": {
           "name": "user_email_unique",
-          "columns": [
-            "email"
-          ],
+          "columns": ["email"],
           "isUnique": true
         }
       },

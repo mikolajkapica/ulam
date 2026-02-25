@@ -3,7 +3,12 @@
   import ClientOnly from "$lib/components/ClientOnly.svelte";
   import HandwritingInput from "$lib/components/HandwritingInput/HandwritingInput.svelte";
   import { Button } from "$lib/components/ui/button";
-  import { Tabs, TabsContent, TabsList, TabsTrigger } from "$lib/components/ui/tabs";
+  import {
+    Tabs,
+    TabsContent,
+    TabsList,
+    TabsTrigger,
+  } from "$lib/components/ui/tabs";
   import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
   import { runRemoteAction, renderMarkdown } from "$lib/utils";
   import AnimatedEllipsis from "$lib/components/AnimatedEllipsis.svelte";
@@ -111,7 +116,8 @@
         })),
         color: stroke.color,
         size: stroke.size,
-        pathData: typeof stroke.pathData === "string" ? stroke.pathData : undefined,
+        pathData:
+          typeof stroke.pathData === "string" ? stroke.pathData : undefined,
         maxY: typeof stroke.maxY === "number" ? stroke.maxY : undefined,
       }));
   }
@@ -225,15 +231,15 @@
   let activeProblemId = $state(initialDraft.problemId);
   let userSolution = $state(initialDraft.userSolution);
   let drawingStrokes = $state<Stroke[]>(initialDraft.userDrawing);
-  let lastDrawingFingerprint = $state(drawingFingerprint(initialDraft.userDrawing));
+  let lastDrawingFingerprint = $state(
+    drawingFingerprint(initialDraft.userDrawing),
+  );
   let inputMode = $state<SubmissionMode>(initialDraft.inputMode);
   let isChecking = $state(false);
   let isRetrying = $state(false);
   let feedback = $state<Feedback | null>(null);
 
-  const renderedStatementHtml = $derived(
-    renderMarkdown(problem.statement),
-  );
+  const renderedStatementHtml = $derived(renderMarkdown(problem.statement));
   const renderedHintSteps = $derived(
     (problem.hintSteps ?? []).map((step) => ({
       key: step,
@@ -313,7 +319,10 @@
     }
 
     const persistedDrawing = parseStoredStrokes(problem.userDrawing);
-    if (drawingFingerprint(drawingStrokes) === drawingFingerprint(persistedDrawing)) {
+    if (
+      drawingFingerprint(drawingStrokes) ===
+      drawingFingerprint(persistedDrawing)
+    ) {
       return;
     }
 
@@ -431,7 +440,9 @@
       {@html renderedStatementHtml}
     </section>
 
-    <section class="rounded-lg border border-border bg-background p-4 space-y-3">
+    <section
+      class="rounded-lg border border-border bg-background p-4 space-y-3"
+    >
       <Tabs bind:value={inputMode}>
         <TabsList>
           <TabsTrigger value="text">Text</TabsTrigger>
@@ -508,7 +519,9 @@
     {#if renderedHintSteps.length > 0 || problem.agentSolution}
       <section class="space-y-3 pb-4">
         {#each renderedHintSteps as step, index (step.key)}
-          <details class="rounded-lg border border-border bg-background px-4 py-3">
+          <details
+            class="rounded-lg border border-border bg-background px-4 py-3"
+          >
             <summary class="cursor-pointer text-sm font-medium">
               Hint step {index + 1}
             </summary>
@@ -519,9 +532,15 @@
         {/each}
 
         {#if problem.agentSolution}
-          <details class="rounded-lg border border-border bg-background px-4 py-3">
-            <summary class="cursor-pointer text-sm font-medium">Solution</summary>
-            <div class="prose prose-sm max-w-none dark:prose-invert mt-3 leading-8">
+          <details
+            class="rounded-lg border border-border bg-background px-4 py-3"
+          >
+            <summary class="cursor-pointer text-sm font-medium"
+              >Solution</summary
+            >
+            <div
+              class="prose prose-sm max-w-none dark:prose-invert mt-3 leading-8"
+            >
               {@html renderedSolutionHtml}
             </div>
           </details>

@@ -202,7 +202,9 @@
               {/if}
               <span class="truncate text-left">{group.label}</span>
               <span class="ml-auto shrink-0 text-[10px]">
-                {group.items.length > 0 ? group.items.length : group.pendingCount}
+                {group.items.length > 0
+                  ? group.items.length
+                  : group.pendingCount}
               </span>
             </button>
 
@@ -257,7 +259,11 @@
 {#if sheet}
   <div class="flex h-screen flex-col overflow-hidden">
     <div class="md:hidden">
-      <Drawer.Root snapPoints={[1, 1.2]} fadeFromIndex={0} bind:open={isDrawerOpen}>
+      <Drawer.Root
+        snapPoints={[1, 1.2]}
+        fadeFromIndex={0}
+        bind:open={isDrawerOpen}
+      >
         <Drawer.Content>
           <div class="h-full overflow-hidden">
             {@render problemList()}
@@ -287,7 +293,9 @@
           size="icon"
           class="size-11 rounded-full shadow-none ring-1 ring-border/40"
           onclick={() => (isDrawerOpen = !isDrawerOpen)}
-          aria-label={isDrawerOpen ? "Hide problems list" : "Show problems list"}
+          aria-label={isDrawerOpen
+            ? "Hide problems list"
+            : "Show problems list"}
         >
           <ListTree class="h-4 w-4" />
         </Button>
@@ -305,15 +313,25 @@
 
     <div class="flex-1 overflow-hidden" data-vaul-drawer-wrapper>
       <Resizable.PaneGroup direction="horizontal" class="h-full">
-        <Resizable.Pane class="hidden md:block" defaultSize={24} minSize={16} maxSize={40}>
-          <aside class="hidden h-full flex-col overflow-hidden border-r bg-background md:flex">
+        <Resizable.Pane
+          class="hidden md:block"
+          defaultSize={24}
+          minSize={16}
+          maxSize={40}
+        >
+          <aside
+            class="hidden h-full flex-col overflow-hidden border-r bg-background md:flex"
+          >
             <header class="flex shrink-0 items-center border-b p-2">
               <a href={collectionHref}>
                 <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                   <ChevronLeft class="h-4 w-4" />
                 </Button>
               </a>
-              <a href={sheetHref} class="ml-2 truncate text-sm font-semibold hover:underline">
+              <a
+                href={sheetHref}
+                class="ml-2 truncate text-sm font-semibold hover:underline"
+              >
                 {sheetName}
               </a>
             </header>

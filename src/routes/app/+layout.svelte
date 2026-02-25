@@ -7,7 +7,9 @@
   let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="relative min-h-screen bg-background text-foreground overflow-hidden">
+<div
+  class="relative min-h-screen bg-background text-foreground overflow-hidden"
+>
   <GridBackground />
 
   <div class="relative z-10">

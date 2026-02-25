@@ -55,7 +55,10 @@
     <RadioGroup.Root
       value={settings.defaultInputMode}
       onValueChange={(v) => {
-        saveSetting("defaultInputMode", v as SettingValueMap["defaultInputMode"]);
+        saveSetting(
+          "defaultInputMode",
+          v as SettingValueMap["defaultInputMode"],
+        );
       }}
     >
       <div class="flex items-center gap-2">
