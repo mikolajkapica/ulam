@@ -42,7 +42,7 @@
   const DRAWING_SAVE_DEBOUNCE_MS = 350;
   const INPUT_MODE_SAVE_DEBOUNCE_MS = 150;
 
-  // 1) Resolve route params
+  // Route params
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived.by(() => {
     const slug = page.params.sheetSlug;
@@ -60,7 +60,7 @@
     return id;
   });
 
-  // 2) Load current problem + keep it fresh while backend is working
+  // Problem loading + polling
   const problemRequest = $derived(
     getProblemByPath({ collectionPath, sheetSlug, problemId }),
   );
@@ -76,7 +76,7 @@
     refresh: () => problemRequest.refresh(),
   });
 
-  // 3) Local editable draft for this problem
+  // Local editable draft state
   const initialDraft = (() => ({
     problemId: problem.id,
     userSolution: problem.userSolution ?? "",
@@ -95,7 +95,7 @@
   let isRetrying = $state(false);
   let feedback = $state<Feedback | null>(null);
 
-  // 4) Render-ready derived values
+  // Derived UI values
   const renderedStatementHtml = $derived(renderMarkdown(problem.statement));
   const renderedHintSteps = $derived(
     (problem.hintSteps ?? []).map((step) => ({
@@ -110,9 +110,15 @@
     feedback ? renderMarkdown(feedback.details) : "",
   );
   const hasAgentSolution = $derived(Boolean(problem.agentSolution));
+  const persistedUserSolution = $derived(problem.userSolution ?? "");
+  const persistedDrawingStrokes = $derived(parseStoredStrokes(problem.userDrawing));
+  const persistedDrawingFingerprint = $derived(
+    drawingFingerprint(persistedDrawingStrokes),
+  );
   const persistedInputMode = $derived(
     normalizeSubmissionMode(problem.lastInputMode),
   );
+  const isActiveProblem = $derived(activeProblemId === problem.id);
   const shouldShowHintsSection = $derived(
     renderedHintSteps.length > 0 || hasAgentSolution,
   );
@@ -126,27 +132,27 @@
     ),
   );
 
-  // 5) Reset local draft when route points at a different problem
+  // Reset local draft when route points at a different problem
   $effect(() => {
     if (problem.id === activeProblemId) {
       return;
     }
 
     activeProblemId = problem.id;
-    userSolution = problem.userSolution ?? "";
-    drawingStrokes = parseStoredStrokes(problem.userDrawing);
+    userSolution = persistedUserSolution;
+    drawingStrokes = persistedDrawingStrokes;
     lastDrawingFingerprint = drawingFingerprint(drawingStrokes);
     inputMode = persistedInputMode;
     feedback = null;
   });
 
-  // 6) Persist text draft
+  // Persist text draft
   $effect(() => {
-    if (activeProblemId !== problem.id) {
+    if (!isActiveProblem) {
       return;
     }
 
-    if (userSolution === (problem.userSolution ?? "")) {
+    if (userSolution === persistedUserSolution) {
       return;
     }
 
@@ -160,9 +166,9 @@
     return () => clearTimeout(saveTimeout);
   });
 
-  // 7) Persist input mode
+  // Persist input mode
   $effect(() => {
-    if (activeProblemId !== problem.id) {
+    if (!isActiveProblem) {
       return;
     }
 
@@ -180,15 +186,13 @@
     return () => clearTimeout(saveTimeout);
   });
 
-  // 8) Persist drawing draft
+  // Persist drawing draft
   $effect(() => {
-    if (activeProblemId !== problem.id) {
+    if (!isActiveProblem) {
       return;
     }
 
-    const persistedDrawing = parseStoredStrokes(problem.userDrawing);
     const currentDrawingFingerprint = drawingFingerprint(drawingStrokes);
-    const persistedDrawingFingerprint = drawingFingerprint(persistedDrawing);
     if (currentDrawingFingerprint === persistedDrawingFingerprint) {
       return;
     }
@@ -203,9 +207,9 @@
     return () => clearTimeout(saveTimeout);
   });
 
-  // 9) Clear feedback whenever drawing changes
+  // Clear feedback whenever drawing changes
   $effect(() => {
-    if (activeProblemId !== problem.id) {
+    if (!isActiveProblem) {
       return;
     }
 
@@ -218,7 +222,7 @@
     feedback = null;
   });
 
-  // 10) User actions
+  // User actions
   async function handleCheckAnswer() {
     const agentSolution = problem.agentSolution;
     const submission = getSubmissionForFeedback(inputMode, userSolution);
@@ -385,7 +389,7 @@
           </details>
         {/each}
 
-        {#if problem.agentSolution}
+        {#if hasAgentSolution}
           <details
             class="rounded-lg border border-border bg-background px-4 py-3"
           >
