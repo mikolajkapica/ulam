@@ -60,17 +60,13 @@
     currentStroke ? computeStrokePath(currentStroke) : "",
   );
 
-  // Recompute missing path data when restoring persisted strokes.
-  $effect(() => {
-    if (!strokes.some((stroke) => !stroke.pathData)) {
-      return;
-    }
-
-    strokes = strokes.map((stroke) => ({
+  // Ensure server and client render the same stroke paths.
+  let renderedStrokes = $derived(
+    strokes.map((stroke) => ({
       ...stroke,
       pathData: stroke.pathData ?? computeStrokePath(stroke),
-    }));
-  });
+    })),
+  );
 
   // Helper functions for state
   function pushState() {
@@ -408,7 +404,7 @@
 
       <g transform="translate({pan.x}, {pan.y}) scale({scale})">
         <!-- Render committed strokes -->
-        {#each strokes as stroke (stroke.id)}
+        {#each renderedStrokes as stroke (stroke.id)}
           <path id={stroke.id} d={stroke.pathData} fill={stroke.color} />
         {/each}
 
