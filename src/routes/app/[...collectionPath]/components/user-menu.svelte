@@ -6,7 +6,7 @@
   import {
     createStripeCheckoutSession,
     createStripePortalSession,
-  } from "$lib/features/stripe/api.remote";
+  } from "$lib/features/billing/api.remote";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { getErrorMessage } from "$lib/utils";
   import { toast } from "svelte-sonner";
