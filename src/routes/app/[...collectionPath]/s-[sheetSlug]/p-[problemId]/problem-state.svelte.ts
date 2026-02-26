@@ -39,24 +39,20 @@ export class ProblemState {
 
   constructor(getProblem: () => Problem, refreshProblem: () => void) {
     this.#getProblem = getProblem;
-
-    // Initialize values safely on first load
-    const initialProblem = this.problem;
-    if (initialProblem && initialProblem.id) {
-      this.activeProblemId = initialProblem.id;
-      this.userSolution = initialProblem.userSolution ?? "";
-      this.drawingStrokes = parseStoredStrokes(initialProblem.userDrawing);
+    const problem = this.problem;
+    if (problem.id) {
+      this.activeProblemId = problem.id;
+      this.userSolution = problem.userSolution ?? "";
+      this.drawingStrokes = parseStoredStrokes(problem.userDrawing);
       this.lastDrawingFingerprint = drawingFingerprint(this.drawingStrokes);
-      this.inputMode = normalizeSubmissionMode(initialProblem.lastInputMode);
+      this.inputMode = normalizeSubmissionMode(problem.lastInputMode);
     }
 
-    // Encapsulated Polling
     usePollingRefresh({
       shouldPoll: () => this.isProblemPending || this.isProblemGenerating,
       refresh: refreshProblem,
     });
 
-    // Reactive Side Effects (These safely skip SSR automatically)
     $effect(() => this.#syncProblemChange());
     $effect(() => this.#persistText());
     $effect(() => this.#persistInputMode());
@@ -118,24 +114,26 @@ export class ProblemState {
   // --- Private Effects ---
 
   #syncProblemChange() {
-    if (!this.problem.id || this.problem.id === this.activeProblemId) return;
+    const problem = this.problem;
+    if (!problem.id || problem.id === this.activeProblemId) return;
 
-    this.activeProblemId = this.problem.id;
-    this.userSolution = this.problem.userSolution ?? "";
-    this.drawingStrokes = parseStoredStrokes(this.problem.userDrawing);
+    this.activeProblemId = problem.id;
+    this.userSolution = problem.userSolution ?? "";
+    this.drawingStrokes = parseStoredStrokes(problem.userDrawing);
     this.lastDrawingFingerprint = drawingFingerprint(this.drawingStrokes);
-    this.inputMode = normalizeSubmissionMode(this.problem.lastInputMode);
+    this.inputMode = normalizeSubmissionMode(problem.lastInputMode);
     this.feedback = null;
   }
 
   #persistText() {
-    if (this.problem.id !== this.activeProblemId) return;
-    const persisted = this.problem.userSolution ?? "";
-    if (this.userSolution === persisted) return;
+    const problem = this.problem;
+    if (problem.id !== this.activeProblemId) return;
+    const persistedUserSolution = problem.userSolution ?? "";
+    if (this.userSolution === persistedUserSolution) return;
 
     const saveTimeout = setTimeout(() => {
       void updateProblemUserSolution({
-        id: this.problem.id,
+        id: problem.id,
         userSolution: this.userSolution,
       });
     }, TEXT_SAVE_DEBOUNCE_MS);
@@ -143,13 +141,14 @@ export class ProblemState {
   }
 
   #persistInputMode() {
-    if (this.problem.id !== this.activeProblemId) return;
-    const persisted = normalizeSubmissionMode(this.problem.lastInputMode);
-    if (this.inputMode === persisted) return;
+    const problem = this.problem;
+    if (problem.id !== this.activeProblemId) return;
+    const persistedInputMode = normalizeSubmissionMode(problem.lastInputMode);
+    if (this.inputMode === persistedInputMode) return;
 
     const saveTimeout = setTimeout(() => {
       void updateProblemInputMode({
-        id: this.problem.id,
+        id: problem.id,
         inputMode: this.inputMode,
       });
     }, INPUT_MODE_SAVE_DEBOUNCE_MS);
@@ -157,17 +156,18 @@ export class ProblemState {
   }
 
   #persistDrawing() {
-    if (this.problem.id !== this.activeProblemId) return;
+    const problem = this.problem;
+    if (problem.id !== this.activeProblemId) return;
 
     const currentFingerprint = drawingFingerprint(this.drawingStrokes);
     const persistedFingerprint = drawingFingerprint(
-      parseStoredStrokes(this.problem.userDrawing),
+      parseStoredStrokes(problem.userDrawing),
     );
     if (currentFingerprint === persistedFingerprint) return;
 
     const saveTimeout = setTimeout(() => {
       void updateProblemUserDrawing({
-        id: this.problem.id,
+        id: problem.id,
         userDrawing: toPersistedStrokes(this.drawingStrokes),
       });
     }, DRAWING_SAVE_DEBOUNCE_MS);
@@ -187,12 +187,11 @@ export class ProblemState {
 
   async handleCheckAnswer() {
     const agentSolution = this.problem.agentSolution;
-    const submission = getSubmissionForFeedback(
+    const userSolution = getSubmissionForFeedback(
       this.inputMode,
       this.userSolution,
     );
-
-    if (!submission || !agentSolution || this.isChecking) return;
+    if (!agentSolution || !userSolution || this.isChecking) return;
 
     this.isChecking = true;
     let drawingImageData: string | undefined;
@@ -211,7 +210,7 @@ export class ProblemState {
           checkAnswer({
             statement: this.problem.statement,
             agentSolution,
-            userSolution: submission,
+            userSolution,
             submissionMode: this.inputMode,
             drawingImageData,
           }),
