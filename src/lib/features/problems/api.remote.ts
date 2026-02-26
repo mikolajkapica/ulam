@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
-import { and, eq, asc, isNull, or } from "drizzle-orm";
+import { and, eq, asc, isNull, or, sql } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
 import {
   processSheetExtraction,
@@ -13,6 +13,8 @@ import {
   getAuthenticatedUserIdOrThrow,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
+
+const PROBLEM_TITLE_LENGTH = 120;
 
 const strokePointSchema = v.object({
   x: v.number(),
@@ -31,11 +33,30 @@ const strokeSchema = v.object({
 const submissionModeSchema = v.picklist(["text", "draw"]);
 type SubmissionMode = v.InferOutput<typeof submissionModeSchema>;
 
-export const getProblemsForSheet = query(v.string(), async (sheetId) => {
+export const getProblemTitlesForSheet = query(v.string(), async (sheetId) => {
   const userId = getAuthenticatedUserIdOrThrow();
   const db = getDb();
-  return await db
-    .select()
+  const sheet = await db
+    .select({
+      state: schema.sheets.state,
+    })
+    .from(schema.sheets)
+    .where(
+      and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
+    )
+    .get();
+
+  if (!sheet) {
+    throw new Error("Sheet not found");
+  }
+
+  const problemRows = await db
+    .select({
+      id: schema.problems.id,
+      sourceFileName: schema.problems.sourceFileName,
+      title: sql<string>`substr(${schema.problems.statement}, 1, ${PROBLEM_TITLE_LENGTH})`,
+      createdAt: schema.problems.createdAt,
+    })
     .from(schema.problems)
     .where(
       and(
@@ -44,6 +65,15 @@ export const getProblemsForSheet = query(v.string(), async (sheetId) => {
       ),
     )
     .orderBy(asc(schema.problems.createdAt));
+
+  return {
+    sheetState: sheet.state,
+    problems: problemRows.map((problem) => ({
+      id: problem.id,
+      sourceFileName: problem.sourceFileName,
+      title: problem.title.replace(/\s+/g, " ").trim(),
+    })),
+  };
 });
 
 export const getProblemByPath = query(

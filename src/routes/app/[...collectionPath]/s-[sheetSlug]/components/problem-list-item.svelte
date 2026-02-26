@@ -3,12 +3,12 @@
 
   let {
     href,
-    statement,
+    title,
     active = false,
     onClick,
   } = $props<{
     href: string;
-    statement: string;
+    title: string;
     active?: boolean;
     onClick?: () => void;
   }>();
@@ -23,6 +23,6 @@
   )}
 >
   <p class="text-sm overflow-hidden whitespace-nowrap">
-    {statement}
+    {title}
   </p>
 </a>

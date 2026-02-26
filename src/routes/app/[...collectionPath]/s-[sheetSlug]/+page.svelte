@@ -2,7 +2,10 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { getSheetByPath } from "$lib/features/collections/api.remote";
-  import { extractProblems } from "$lib/features/problems/api.remote";
+  import {
+    extractProblems,
+    getProblemTitlesForSheet,
+  } from "$lib/features/problems/api.remote";
   import {
     getSheetUploads,
     retryExtraction,
@@ -34,16 +37,31 @@
     fileName: string | null;
   };
 
-  const pageData = $derived(
-    await (async () => {
-      const sheet = await getSheetByPath({ collectionPath, sheetSlug });
-      const uploads = await getSheetUploads({ sheetId: sheet.id });
-      return { sheet, uploads };
-    })(),
+  const sheetRequest = $derived(getSheetByPath({ collectionPath, sheetSlug }));
+  const sheet = $derived((await sheetRequest) as SheetModel);
+  const sheetProgressRequest = $derived(
+    sheet ? getProblemTitlesForSheet(sheet.id) : null,
   );
-  const sheet = $derived((pageData?.sheet ?? null) as SheetModel | null);
+  const sheetProgress = $derived(
+    sheetProgressRequest ? await sheetProgressRequest : null,
+  );
+  const effectiveSheetState = $derived(
+    sheetProgress?.sheetState ?? sheet?.state ?? null,
+  );
+  const uploadsRequest = $derived(
+    sheet ? getSheetUploads({ sheetId: sheet.id }) : null,
+  );
+  const sheetForHeader = $derived(
+    sheet
+      ? {
+          ...sheet,
+          state: effectiveSheetState ?? sheet.state,
+          problemCount: sheetProgress?.problems.length ?? sheet.problemCount,
+        }
+      : null,
+  );
   const uploads = $derived(
-    (Array.isArray(pageData?.uploads) ? pageData.uploads : []) as UploadModel[],
+    (Array.isArray(await uploadsRequest) ? await uploadsRequest : []) as UploadModel[],
   );
   const rawBaseUrl = $derived(
     collectionPath
@@ -51,21 +69,21 @@
       : `/app/s-${sheetSlug}/raw`,
   );
   const showUploads = $derived(!problemId);
+  const shouldPollUploads = $derived(
+    showUploads && effectiveSheetState === "processing" && uploads.length === 0,
+  );
 
   const getRawUrl = (uploadId: string, fileName: string | null) =>
     `${rawBaseUrl}/${encodeURIComponent(fileName ?? `upload-${uploadId}`)}?id=${uploadId}`;
 
   function refreshUploads() {
-    if (!sheet) {
-      return;
-    }
-
-    getSheetUploads({ sheetId: sheet.id }).refresh();
+    uploadsRequest?.refresh();
   }
 
   usePollingRefresh({
-    shouldPoll: () => showUploads && sheet?.state === "processing",
+    shouldPoll: () => shouldPollUploads,
     refresh: refreshUploads,
+    interval: 1500,
   });
 
   async function handleAddFiles(files: FileList | null) {
@@ -94,7 +112,8 @@
           : `${selectedFiles.length} files added to sheet.`,
       );
       refreshUploads();
-      getSheetByPath({ collectionPath, sheetSlug }).refresh();
+      sheetProgressRequest?.refresh();
+      sheetRequest.refresh();
     } catch (error) {
       console.error("Error adding files to sheet:", error);
       toast.error("Failed to add files to sheet. Please try again.");
@@ -139,14 +158,15 @@
 
     await retryExtraction({ sheetId: sheet.id });
     refreshUploads();
-    getSheetByPath({ collectionPath, sheetSlug }).refresh();
+    sheetProgressRequest?.refresh();
+    sheetRequest.refresh();
   }
 </script>
 
-{#if sheet}
+{#if sheetForHeader}
   <div class="w-full max-w-4xl mx-auto py-10 space-y-8">
     <SheetHeader
-      {sheet}
+      sheet={sheetForHeader}
       onRename={handleRenameSheet}
       onRetryExtraction={handleRetryExtraction}
     />

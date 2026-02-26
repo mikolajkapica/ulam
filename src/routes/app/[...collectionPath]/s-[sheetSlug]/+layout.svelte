@@ -2,7 +2,7 @@
   import * as Drawer from "$lib/components/ui/drawer";
   import * as Resizable from "$lib/components/ui/resizable";
   import { getSheetByPath } from "$lib/features/collections/api.remote";
-  import { getProblemsForSheet } from "$lib/features/problems/api.remote";
+  import { getProblemTitlesForSheet } from "$lib/features/problems/api.remote";
   import { getSheetUploads } from "$lib/features/sheets/api.remote";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import ProblemListItem from "./components/problem-list-item.svelte";
@@ -20,8 +20,7 @@
   type Problem = {
     id: string;
     sourceFileName: string | null;
-    state: string;
-    statement: string;
+    title: string;
   };
 
   type Upload = {
@@ -49,22 +48,22 @@
   });
   const problemId = $derived(page.params.problemId ?? "");
 
-  const sheetData = $derived(
-    await (async () => {
-      const sheet = await getSheetByPath({ collectionPath, sheetSlug });
-      const problems = await getProblemsForSheet(sheet.id);
-      const shouldFetchUploads =
-        !problemId && sheet.state === "processing" && problems.length === 0;
-      const uploads = shouldFetchUploads
-        ? await getSheetUploads({ sheetId: sheet.id })
-        : [];
-      return { sheet, problems, uploads };
-    })(),
+  const sheetRequest = $derived(getSheetByPath({ collectionPath, sheetSlug }));
+  const sheet = $derived(await sheetRequest);
+  const problemTitlesRequest = $derived(
+    sheet ? getProblemTitlesForSheet(sheet.id) : null,
   );
-
-  const sheet = $derived(sheetData?.sheet ?? null);
+  const problemTitlesData = $derived(
+    problemTitlesRequest ? await problemTitlesRequest : null,
+  );
+  const uploadsRequest = $derived(
+    sheet && !problemId ? getSheetUploads({ sheetId: sheet.id }) : null,
+  );
+  const uploadsData = $derived(uploadsRequest ? await uploadsRequest : null);
   const sheetName = $derived(sheet?.name ?? "Sheet");
-  const sheetState = $derived(sheet?.state ?? null);
+  const sheetState = $derived(
+    problemTitlesData?.sheetState ?? sheet?.state ?? null,
+  );
   const sheetHref = $derived(
     collectionPath
       ? `/app/${collectionPath}/s-${sheetSlug}`
@@ -74,10 +73,10 @@
     collectionPath ? `/app/${collectionPath}` : "/app",
   );
   const problems = $derived(
-    Array.isArray(sheetData?.problems) ? sheetData.problems : [],
+    Array.isArray(problemTitlesData?.problems) ? problemTitlesData.problems : [],
   );
   const uploads = $derived(
-    Array.isArray(sheetData?.uploads) ? sheetData.uploads : [],
+    Array.isArray(uploadsData) ? uploadsData : [],
   );
 
   function groupProblemsBySource(problemItems: Problem[]): ListGroup[] {
@@ -151,6 +150,7 @@
     isDrawerOpen: false,
     collapsedGroups: {} as Record<string, boolean>,
   });
+  let readyWithoutProblemsPollAttempts = $state(0);
 
   function isGroupCollapsed(groupKey: string) {
     return ui.collapsedGroups[groupKey] === true;
@@ -170,29 +170,19 @@
   usePollingRefresh({
     shouldPoll: () =>
       sheetState === "processing" ||
-      problems.some(
-        (problem) =>
-          problem.state === "pending" ||
-          problem.state === "solving" ||
-          problem.state === "processing",
-      ),
+      (sheetState === "ready" &&
+        problems.length === 0 &&
+        uploads.length > 0 &&
+        readyWithoutProblemsPollAttempts < 10),
     refresh: () => {
-      const currentSheet = sheet;
-      if (!currentSheet) {
-        return;
-      }
-
-      const currentSheetId = currentSheet.id;
-      getSheetByPath({ collectionPath, sheetSlug }).refresh();
-      getProblemsForSheet(currentSheetId).refresh();
-      if (
-        !problemId &&
-        sheetState === "processing" &&
-        problems.length === 0
-      ) {
-        getSheetUploads({ sheetId: currentSheetId }).refresh();
-      }
+      const isReadyWithoutProblems =
+        sheetState === "ready" && problems.length === 0 && uploads.length > 0;
+      readyWithoutProblemsPollAttempts = isReadyWithoutProblems
+        ? readyWithoutProblemsPollAttempts + 1
+        : 0;
+      problemTitlesRequest?.refresh();
     },
+    interval: 1500,
   });
 
   const layoutState = {
@@ -264,7 +254,7 @@
                 {#each group.items as problem (problem.id)}
                   <ProblemListItem
                     href={`${layoutState.sheetHref}/p-${problem.id}`}
-                    statement={problem.statement}
+                    title={problem.title}
                     active={layoutState.problemId === problem.id}
                     onClick={layoutState.closeDrawer}
                   />
@@ -285,7 +275,7 @@
           {#each layoutState.problems as problem (problem.id)}
             <ProblemListItem
               href={`${layoutState.sheetHref}/p-${problem.id}`}
-              statement={problem.statement}
+              title={problem.title}
               active={layoutState.problemId === problem.id}
               onClick={layoutState.closeDrawer}
             />

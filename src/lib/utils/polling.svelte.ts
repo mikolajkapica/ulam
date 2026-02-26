@@ -6,11 +6,31 @@ export function usePollingRefresh({
   interval = 1000,
 }: {
   shouldPoll: () => boolean;
-  refresh: () => void;
+  refresh: () => void | Promise<void>;
   interval?: number;
 }) {
   const isBrowser = typeof window !== "undefined";
   let pollInterval: ReturnType<typeof setInterval> | null = null;
+  let isRefreshInFlight = false;
+
+  async function runRefresh() {
+    if (!shouldPoll() || isRefreshInFlight) {
+      return;
+    }
+
+    if (typeof document !== "undefined" && document.hidden) {
+      return;
+    }
+
+    isRefreshInFlight = true;
+    try {
+      await Promise.resolve(refresh());
+    } catch (error) {
+      console.error("Polling refresh failed", error);
+    } finally {
+      isRefreshInFlight = false;
+    }
+  }
 
   function start() {
     if (!isBrowser) {
@@ -19,9 +39,7 @@ export function usePollingRefresh({
 
     if (!pollInterval) {
       pollInterval = setInterval(() => {
-        if (shouldPoll()) {
-          refresh();
-        }
+        void runRefresh();
       }, interval);
     }
   }
