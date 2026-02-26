@@ -17,6 +17,7 @@ import {
   normalizeSubmissionMode,
 } from "$lib/problems/submission";
 import { usePollingRefresh } from "$lib/utils/polling.svelte";
+import { useDebounce, watch } from "runed";
 import type { Feedback, SubmissionMode } from "$lib/problems/types";
 import type { Stroke } from "$lib/components/HandwritingInput/types";
 import type { Problem } from "$lib/server/db/schema";
@@ -27,36 +28,98 @@ const INPUT_MODE_SAVE_DEBOUNCE_MS = 150;
 
 export class ProblemState {
   #getProblem: () => Problem;
-  #textSaveTimeout: ReturnType<typeof setTimeout> | null = null;
-  #inputModeSaveTimeout: ReturnType<typeof setTimeout> | null = null;
-  #drawingSaveTimeout: ReturnType<typeof setTimeout> | null = null;
-  #userSolution = $state("");
-  #drawingStrokes = $state.raw<Stroke[]>([]);
-  #inputMode = $state<SubmissionMode>("text");
   #lastDrawingFingerprint = "";
   #persistedDrawingFingerprint = "";
+
+  userSolution = $state("");
+  drawingStrokes = $state.raw<Stroke[]>([]);
+  inputMode = $state<SubmissionMode>("text");
 
   activeProblemId = $state("");
   isChecking = $state(false);
   isRetrying = $state(false);
   feedback = $state<Feedback | null>(null);
 
+  #debouncedSaveText = useDebounce(() => {
+    void updateProblemUserSolution({
+      id: this.activeProblemId,
+      userSolution: this.userSolution,
+    });
+  }, () => TEXT_SAVE_DEBOUNCE_MS);
+
+  #debouncedSaveInputMode = useDebounce(() => {
+    void updateProblemInputMode({
+      id: this.activeProblemId,
+      inputMode: this.inputMode,
+    });
+  }, () => INPUT_MODE_SAVE_DEBOUNCE_MS);
+
+  #debouncedSaveDrawing = useDebounce(() => {
+    void updateProblemUserDrawing({
+      id: this.activeProblemId,
+      userDrawing: toPersistedStrokes(this.drawingStrokes),
+    });
+    this.#persistedDrawingFingerprint = drawingFingerprint(this.drawingStrokes);
+  }, () => DRAWING_SAVE_DEBOUNCE_MS);
+
   constructor(getProblem: () => Problem, refreshProblem: () => void) {
     this.#getProblem = getProblem;
     const problem = this.problem;
     if (problem.id) {
       this.activeProblemId = problem.id;
-      this.#userSolution = problem.userSolution ?? "";
-      this.#drawingStrokes = parseStoredStrokes(problem.userDrawing);
-      this.#lastDrawingFingerprint = drawingFingerprint(this.#drawingStrokes);
+      this.userSolution = problem.userSolution ?? "";
+      this.drawingStrokes = parseStoredStrokes(problem.userDrawing);
+      this.#lastDrawingFingerprint = drawingFingerprint(this.drawingStrokes);
       this.#persistedDrawingFingerprint = this.#lastDrawingFingerprint;
-      this.#inputMode = normalizeSubmissionMode(problem.lastInputMode);
+      this.inputMode = normalizeSubmissionMode(problem.lastInputMode);
     }
 
     usePollingRefresh({
       shouldPoll: () => this.isProblemPending || this.isProblemGenerating,
       refresh: refreshProblem,
     });
+
+    watch(
+      () => this.userSolution,
+      () => {
+        if (this.userSolution === (this.problem.userSolution ?? "")) {
+          this.#debouncedSaveText.cancel();
+          return;
+        }
+        this.#debouncedSaveText();
+      },
+      { lazy: true },
+    );
+
+    watch(
+      () => this.inputMode,
+      () => {
+        if (this.inputMode === normalizeSubmissionMode(this.problem.lastInputMode)) {
+          this.#debouncedSaveInputMode.cancel();
+          return;
+        }
+        this.#debouncedSaveInputMode();
+      },
+      { lazy: true },
+    );
+
+    watch(
+      () => this.drawingStrokes,
+      () => {
+        const currentFingerprint = drawingFingerprint(this.drawingStrokes);
+        if (currentFingerprint !== this.#lastDrawingFingerprint) {
+          this.#lastDrawingFingerprint = currentFingerprint;
+          this.feedback = null;
+        }
+
+        if (currentFingerprint === this.#persistedDrawingFingerprint) {
+          this.#debouncedSaveDrawing.cancel();
+          return;
+        }
+        this.#debouncedSaveDrawing();
+      },
+      { lazy: true },
+    );
 
     $effect(() => this.#syncProblemChange());
     $effect(() => () => this.#clearPendingSaves());
@@ -106,127 +169,14 @@ export class ProblemState {
   get canCheckAnswer() {
     return Boolean(
       !this.isChecking &&
-      this.hasAgentSolution &&
-      (this.#inputMode === "text"
-        ? this.#userSolution.trim().length > 0
-        : this.#drawingStrokes.length > 0),
+        this.hasAgentSolution &&
+        (this.inputMode === "text"
+          ? this.userSolution.trim().length > 0
+          : this.drawingStrokes.length > 0),
     );
   }
 
-  get userSolution() {
-    return this.#userSolution;
-  }
-
-  set userSolution(value: string) {
-    if (value === this.#userSolution) return;
-    this.#userSolution = value;
-
-    const problem = this.problem;
-    if (problem.id !== this.activeProblemId) return;
-    const persistedUserSolution = problem.userSolution ?? "";
-
-    if (value === persistedUserSolution) {
-      if (this.#textSaveTimeout) {
-        clearTimeout(this.#textSaveTimeout);
-        this.#textSaveTimeout = null;
-      }
-      return;
-    }
-
-    if (this.#textSaveTimeout) clearTimeout(this.#textSaveTimeout);
-    const problemId = problem.id;
-    this.#textSaveTimeout = setTimeout(() => {
-      if (problemId !== this.activeProblemId) {
-        this.#textSaveTimeout = null;
-        return;
-      }
-      void updateProblemUserSolution({
-        id: problemId,
-        userSolution: this.#userSolution,
-      });
-      this.#textSaveTimeout = null;
-    }, TEXT_SAVE_DEBOUNCE_MS);
-  }
-
-  get inputMode() {
-    return this.#inputMode;
-  }
-
-  set inputMode(value: SubmissionMode) {
-    if (value === this.#inputMode) return;
-    this.#inputMode = value;
-
-    const problem = this.problem;
-    if (problem.id !== this.activeProblemId) return;
-    const persistedInputMode = normalizeSubmissionMode(problem.lastInputMode);
-
-    if (value === persistedInputMode) {
-      if (this.#inputModeSaveTimeout) {
-        clearTimeout(this.#inputModeSaveTimeout);
-        this.#inputModeSaveTimeout = null;
-      }
-      return;
-    }
-
-    if (this.#inputModeSaveTimeout) clearTimeout(this.#inputModeSaveTimeout);
-    const problemId = problem.id;
-    this.#inputModeSaveTimeout = setTimeout(() => {
-      if (problemId !== this.activeProblemId) {
-        this.#inputModeSaveTimeout = null;
-        return;
-      }
-      void updateProblemInputMode({
-        id: problemId,
-        inputMode: this.#inputMode,
-      });
-      this.#inputModeSaveTimeout = null;
-    }, INPUT_MODE_SAVE_DEBOUNCE_MS);
-  }
-
-  get drawingStrokes() {
-    return this.#drawingStrokes;
-  }
-
-  set drawingStrokes(strokes: Stroke[]) {
-    if (strokes === this.#drawingStrokes) return;
-    this.#drawingStrokes = strokes;
-
-    const currentFingerprint = drawingFingerprint(strokes);
-    if (currentFingerprint !== this.#lastDrawingFingerprint) {
-      this.#lastDrawingFingerprint = currentFingerprint;
-      this.feedback = null;
-    }
-
-    const problem = this.problem;
-    if (problem.id !== this.activeProblemId) return;
-
-    if (currentFingerprint === this.#persistedDrawingFingerprint) {
-      if (this.#drawingSaveTimeout) {
-        clearTimeout(this.#drawingSaveTimeout);
-        this.#drawingSaveTimeout = null;
-      }
-      return;
-    }
-
-    if (this.#drawingSaveTimeout) clearTimeout(this.#drawingSaveTimeout);
-    const problemId = problem.id;
-    this.#drawingSaveTimeout = setTimeout(() => {
-      if (problemId !== this.activeProblemId) {
-        this.#drawingSaveTimeout = null;
-        return;
-      }
-      void updateProblemUserDrawing({
-        id: problemId,
-        userDrawing: toPersistedStrokes(this.#drawingStrokes),
-      });
-      this.#persistedDrawingFingerprint = drawingFingerprint(
-        this.#drawingStrokes,
-      );
-      this.#drawingSaveTimeout = null;
-    }, DRAWING_SAVE_DEBOUNCE_MS);
-  }
-
-  // --- Private Effects ---
+  // --- Private Methods ---
 
   #syncProblemChange() {
     const problem = this.problem;
@@ -234,27 +184,18 @@ export class ProblemState {
 
     this.#clearPendingSaves();
     this.activeProblemId = problem.id;
-    this.#userSolution = problem.userSolution ?? "";
-    this.#drawingStrokes = parseStoredStrokes(problem.userDrawing);
-    this.#lastDrawingFingerprint = drawingFingerprint(this.#drawingStrokes);
+    this.userSolution = problem.userSolution ?? "";
+    this.drawingStrokes = parseStoredStrokes(problem.userDrawing);
+    this.#lastDrawingFingerprint = drawingFingerprint(this.drawingStrokes);
     this.#persistedDrawingFingerprint = this.#lastDrawingFingerprint;
-    this.#inputMode = normalizeSubmissionMode(problem.lastInputMode);
+    this.inputMode = normalizeSubmissionMode(problem.lastInputMode);
     this.feedback = null;
   }
 
   #clearPendingSaves() {
-    if (this.#textSaveTimeout) {
-      clearTimeout(this.#textSaveTimeout);
-      this.#textSaveTimeout = null;
-    }
-    if (this.#inputModeSaveTimeout) {
-      clearTimeout(this.#inputModeSaveTimeout);
-      this.#inputModeSaveTimeout = null;
-    }
-    if (this.#drawingSaveTimeout) {
-      clearTimeout(this.#drawingSaveTimeout);
-      this.#drawingSaveTimeout = null;
-    }
+    this.#debouncedSaveText.cancel();
+    this.#debouncedSaveInputMode.cancel();
+    this.#debouncedSaveDrawing.cancel();
   }
 
   // --- Public Actions ---
@@ -262,16 +203,16 @@ export class ProblemState {
   async handleCheckAnswer() {
     const agentSolution = this.problem.agentSolution;
     const userSolution = getSubmissionForFeedback(
-      this.#inputMode,
-      this.#userSolution,
+      this.inputMode,
+      this.userSolution,
     );
     if (!agentSolution || !userSolution || this.isChecking) return;
 
     this.isChecking = true;
     let drawingImageData: string | undefined;
 
-    if (this.#inputMode === "draw") {
-      drawingImageData = getDrawingImageBase64(this.#drawingStrokes);
+    if (this.inputMode === "draw") {
+      drawingImageData = getDrawingImageBase64(this.drawingStrokes);
       if (!drawingImageData) {
         this.isChecking = false;
         return;
@@ -285,7 +226,7 @@ export class ProblemState {
             statement: this.problem.statement,
             agentSolution,
             userSolution,
-            submissionMode: this.#inputMode,
+            submissionMode: this.inputMode,
             drawingImageData,
           }),
         errorMessage: "Failed to check answer.",
