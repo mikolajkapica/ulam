@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
-import { getDb, schema } from "$lib/server/db";
+import { ensureRootCollectionForUser, getDb, schema } from "$lib/server/db";
 import { directDescendantsWhere } from "$lib/server/db/predicates";
 import { getAuthenticatedUserIdOrThrow } from "$lib/server/context";
 
@@ -89,6 +89,11 @@ export const getCollectionByPath = query(
   async ({ collectionPath }) => {
     const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
+
+    if (collectionPath === "") {
+      await ensureRootCollectionForUser(userId);
+    }
+
     const collection = await db
       .select()
       .from(schema.collections)
