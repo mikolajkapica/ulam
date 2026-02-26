@@ -1,14 +1,22 @@
 <script lang="ts">
-  import { page } from "$app/state";
-  import DropZone from "$lib/components/drop-zone.svelte";
-  import type { Collection, Sheet } from "$lib/server/db/schema";
-  import { runRemoteAction } from "$lib/utils";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
-  import { getAppViewer } from "$lib/features/app/api.remote";
   import ChangeCollectionColorDialog from "$lib/features/collections/dialogs/change-collection-color-dialog.svelte";
+  import CollectionsSection from "$lib/features/workspace/components/collections-section.svelte";
   import CreateCollectionDialog from "$lib/features/collections/dialogs/create-collection-dialog.svelte";
   import DeleteCollectionDialog from "$lib/features/collections/dialogs/delete-collection-dialog.svelte";
+  import DeleteSheetDialog from "$lib/features/sheets/dialogs/delete-sheet-dialog.svelte";
+  import DropZone from "$lib/components/drop-zone.svelte";
+  import MoveSheetDialog from "$lib/features/sheets/dialogs/move-sheet-dialog.svelte";
   import RenameCollectionDialog from "$lib/features/collections/dialogs/rename-collection-dialog.svelte";
+  import RenameSheetDialog from "$lib/features/sheets/dialogs/rename-sheet-dialog.svelte";
+  import SheetsSection from "$lib/features/workspace/components/sheets-section.svelte";
+  import WorkspaceHeader from "./components/workspace-header.svelte";
+  import type { Collection, Sheet } from "$lib/server/db/schema";
+  import { getAppViewer } from "$lib/features/app/api.remote";
+  import { handleUpload } from "$lib/features/sheets/upload";
+  import { page } from "$app/state";
+  import { runRemoteAction } from "$lib/utils";
+  import { textBookColors } from "$lib/features/collections/utils";
+  import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import {
     createCollection,
     deleteCollection,
@@ -17,19 +25,11 @@
     getDirectDescendantsOfCollection,
     updateCollection,
   } from "$lib/features/collections/api.remote";
-  import { textBookColors } from "$lib/features/collections/utils";
   import {
     deleteSheet,
     getSheetsByCollectionId,
     updateSheet,
   } from "$lib/features/sheets/api.remote";
-  import DeleteSheetDialog from "$lib/features/sheets/dialogs/delete-sheet-dialog.svelte";
-  import MoveSheetDialog from "$lib/features/sheets/dialogs/move-sheet-dialog.svelte";
-  import RenameSheetDialog from "$lib/features/sheets/dialogs/rename-sheet-dialog.svelte";
-  import { handleUpload } from "$lib/features/sheets/upload";
-  import CollectionsSection from "$lib/features/workspace/components/collections-section.svelte";
-  import SheetsSection from "$lib/features/workspace/components/sheets-section.svelte";
-  import WorkspaceHeader from "./components/workspace-header.svelte";
 
   type DialogStateFields = { collection?: Collection; sheet?: Sheet };
   type DialogState =
