@@ -1,4 +1,4 @@
-import type { SubmissionMode } from "$lib/problems/types";
+import type { SubmissionMode } from "$lib/features/problems/types";
 
 const DRAW_SUBMISSION_PLACEHOLDER =
   "Student submission is attached as an image. Grade from the image only.";
@@ -17,3 +17,4 @@ export function getSubmissionForFeedback(
 
   return userSolution.trim();
 }
+

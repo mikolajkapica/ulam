@@ -3,16 +3,16 @@
   import {
     FEEDBACK_HEADING_BY_VERDICT,
     FEEDBACK_TONE_BY_VERDICT,
-  } from "$lib/problems/feedback";
+  } from "$lib/features/problems/feedback";
   import {
     getDrawingImageBase64,
-  } from "$lib/problems/drawing";
-  import { getSubmissionForFeedback } from "$lib/problems/submission";
-  import type { Feedback, SubmissionMode } from "$lib/problems/types";
+  } from "$lib/features/problems/drawing";
+  import { getSubmissionForFeedback } from "$lib/features/problems/submission";
+  import type { Feedback, SubmissionMode } from "$lib/features/problems/types";
   import {
     useProblemDraft,
     type ProblemDraftSaveHandlers,
-  } from "$lib/problems/useProblemDraft.svelte";
+  } from "$lib/features/problems/useProblemDraft.svelte";
   import { renderMarkdown } from "$lib/utils";
   import ProblemInput from "./ProblemInput.svelte";
 
@@ -149,3 +149,4 @@
     </div>
   </section>
 {/if}
+

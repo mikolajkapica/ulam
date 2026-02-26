@@ -1,15 +1,15 @@
 <script lang="ts">
   import ClientOnly from "$lib/components/ClientOnly.svelte";
-  import HandwritingInput from "$lib/components/HandwritingInput/HandwritingInput.svelte";
-  import type { Stroke } from "$lib/components/HandwritingInput/types";
-  import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
+  import HandwritingInput from "./handwriting/HandwritingInput.svelte";
+  import type { Stroke } from "./handwriting/types";
+  import TextareaWithLineNumbers from "./TextareaWithLineNumbers.svelte";
   import {
     Tabs,
     TabsContent,
     TabsList,
     TabsTrigger,
   } from "$lib/components/ui/tabs";
-  import type { SubmissionMode } from "$lib/problems/types";
+  import type { SubmissionMode } from "$lib/features/problems/types";
 
   let {
     inputMode = $bindable<SubmissionMode>("text"),
@@ -48,3 +48,5 @@
     </div>
   </TabsContent>
 </Tabs>
+
+

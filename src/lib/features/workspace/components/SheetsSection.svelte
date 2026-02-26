@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SheetsGrid from "$lib/sheets/Grid.svelte";
+  import SheetsGrid from "$lib/features/sheets/Grid.svelte";
   import { FileText } from "@lucide/svelte";
 
   let { collectionPath, collectionId } = $props<{
@@ -15,3 +15,4 @@
   </div>
   <SheetsGrid {collectionPath} {collectionId} />
 </div>
+

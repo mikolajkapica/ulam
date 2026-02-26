@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { authClient } from "$lib/auth/client";
-  import { getBillingSummary } from "$lib/billing/api.remote";
+  import { authClient } from "$lib/features/auth/client";
+  import { getBillingSummary } from "$lib/features/billing/api.remote";
   import {
     createStripeCheckoutSession,
     createStripePortalSession,
-  } from "$lib/stripe/api.remote";
+  } from "$lib/features/stripe/api.remote";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { getErrorMessage } from "$lib/utils";
   import { toast } from "svelte-sonner";
@@ -163,3 +163,5 @@
     </DropdownMenu.Item>
   </DropdownMenu.Content>
 </DropdownMenu.Root>
+
+

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { authClient } from "$lib/auth/client";
+  import { authClient } from "$lib/features/auth/client";
   import { Button } from "$lib/components/ui/button";
   import GridBackground from "$lib/components/GridBackground.svelte";
   import OAuthProviders from "./components/OAuthProviders.svelte";
@@ -118,3 +118,5 @@
     </div>
   </div>
 </div>
+
+

@@ -1,31 +1,28 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { ChevronLeft } from "@lucide/svelte";
-  import AppUserHeader from "$lib/components/AppUserHeader.svelte";
-  import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
-  import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
-  import { textBookColors } from "$lib/collections/utils";
+  import AppUserHeader from "$lib/features/workspace/components/AppUserHeader.svelte";
+  import CollectionsSection from "$lib/features/workspace/components/CollectionsSection.svelte";
+  import SheetsSection from "$lib/features/workspace/components/SheetsSection.svelte";
   import DropZone from "$lib/components/DropZone.svelte";
-  import { getAppViewer } from "$lib/app/api.remote";
-  import { handleUpload } from "$lib/sheets/upload";
-  import { getSheetsByCollectionId } from "$lib/sheets/api.remote";
+  import { getAppViewer } from "$lib/features/app/api.remote";
+  import { handleUpload } from "$lib/features/sheets/upload";
+  import { getSheetsByCollectionId } from "$lib/features/sheets/api.remote";
   import {
     createCollection,
     getCollectionByPath,
     getDirectDescendantsOfCollection,
-  } from "$lib/collections/api.remote";
-  import CreateCollectionDialog from "$lib/collections/dialogs/CreateCollectionDialog.svelte";
-  import { runRemoteAction } from "$lib/utils";
+  } from "$lib/features/collections/api.remote";
+  import { textBookColors } from "$lib/features/collections/utils";
+  import CreateCollectionDialog from "$lib/features/collections/dialogs/CreateCollectionDialog.svelte";
   import ClientOnly from "$lib/components/ClientOnly.svelte";
+  import { runRemoteAction } from "$lib/utils";
   import { useDialogState } from "../runes/useDialogState.svelte";
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const collection = $derived(await getCollectionByPath({ collectionPath }));
   const collectionId = $derived(collection.id);
   const sheets = $derived(await getSheetsByCollectionId(collectionId));
-  const viewer = $derived(await getAppViewer());
-  const user = $derived(viewer);
-
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
   const createCollectionDialog = useDialogState();
 
@@ -41,6 +38,9 @@
         }).updates(getDirectDescendantsOfCollection({ collectionPath })),
     });
   }
+
+  const viewer = $derived(await getAppViewer());
+  const user = $derived(viewer);
 
 </script>
 
@@ -89,3 +89,7 @@
     onCancel={() => {}}
   />
 </ClientOnly>
+
+
+
+

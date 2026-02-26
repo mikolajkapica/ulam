@@ -12,7 +12,7 @@
   import RenameSheetDialog from "./dialogs/RenameSheetDialog.svelte";
   import DeleteSheetDialog from "./dialogs/DeleteSheetDialog.svelte";
   import MoveSheetDialog from "./dialogs/MoveSheetDialog.svelte";
-  import { getCollections } from "$lib/collections/api.remote";
+  import { getCollections } from "$lib/features/collections/api.remote";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
 
   let { collectionPath, collectionId } = $props<{
@@ -167,3 +167,6 @@
     onCancel={() => {}}
   />
 {/if}
+
+
+

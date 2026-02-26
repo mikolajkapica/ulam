@@ -1,4 +1,4 @@
-import type { Stroke } from "$lib/components/HandwritingInput/types";
+import type { Stroke } from "$lib/features/problems/stroke";
 
 type PersistedPoint = {
   x: number;
@@ -153,3 +153,4 @@ export function getDrawingImageBase64(strokes: Stroke[]): string | undefined {
   const data = canvas.toDataURL("image/png").split(",")[1];
   return data || undefined;
 }
+

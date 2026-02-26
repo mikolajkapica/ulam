@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { toast } from "svelte-sonner";
-import { getUserSettings, updateUserSettings } from "$lib/settings/api.remote";
+import { getUserSettings, updateUserSettings } from "$lib/features/settings/api.remote";
 
 const defaultInputModeSchema = v.picklist(["text", "handwriting"]);
 const defaultHighlightingSchema = v.picklist(["text", "tex", "typst"]);
@@ -45,3 +45,5 @@ export function useSettingsUpdates() {
     updateDefaultHighlighting,
   };
 }
+
+

@@ -7,20 +7,20 @@
     updateProblemInputMode,
     updateProblemUserDrawing,
     updateProblemUserSolution,
-  } from "$lib/problems/api.remote";
-  import { toPersistedStrokes } from "$lib/problems/drawing";
-  import type { Feedback, SubmissionMode } from "$lib/problems/types";
+  } from "$lib/features/problems/api.remote";
+  import { toPersistedStrokes } from "$lib/features/problems/drawing";
+  import type { Feedback, SubmissionMode } from "$lib/features/problems/types";
   import type {
     SaveInputModeInput,
     SaveUserDrawingInput,
     SaveUserSolutionInput,
-  } from "$lib/problems/useProblemDraft.svelte";
+  } from "$lib/features/problems/useProblemDraft.svelte";
   import { runRemoteAction } from "$lib/utils";
+  import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import ProblemHints from "./components/ProblemHints.svelte";
   import ProblemStatement from "./components/ProblemStatement.svelte";
   import ProblemStatus from "./components/ProblemStatus.svelte";
   import ProblemSubmission from "./components/ProblemSubmission.svelte";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
 
   // Route params
   const collectionPath = $derived(page.params.collectionPath ?? "");
@@ -40,7 +40,6 @@
     return id;
   });
 
-  // Problem loading + polling
   const problemRequest = $derived(
     getProblemByPath({ collectionPath, sheetSlug, problemId }),
   );
@@ -131,3 +130,5 @@
     />
   </div>
 </div>
+
+

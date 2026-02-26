@@ -1,13 +1,13 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { getSheetByPath } from "$lib/collections/api.remote";
-  import { extractProblems } from "$lib/problems/api.remote";
+  import { getSheetByPath } from "$lib/features/collections/api.remote";
+  import { extractProblems } from "$lib/features/problems/api.remote";
   import {
     getSheetUploads,
     retryExtraction,
     updateSheet,
-  } from "$lib/sheets/api.remote";
+  } from "$lib/features/sheets/api.remote";
   import { fileToBase64, slugify } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import { toast } from "svelte-sonner";
@@ -18,6 +18,22 @@
   const sheetSlug = $derived(page.params.sheetSlug!);
   const problemId = $derived(page.params.problemId);
 
+  type SheetModel = {
+    id: string;
+    name: string;
+    slug: string;
+    state: string;
+    collectionId: string | null;
+    errorMessage: string | null;
+    problemCount: number;
+  };
+
+  type UploadModel = {
+    id: string;
+    mimeType: string;
+    fileName: string | null;
+  };
+
   const pageData = $derived(
     await (async () => {
       const sheet = await getSheetByPath({ collectionPath, sheetSlug });
@@ -25,35 +41,32 @@
       return { sheet, uploads };
     })(),
   );
-  const sheet = $derived(pageData?.sheet ?? null);
+  const sheet = $derived((pageData?.sheet ?? null) as SheetModel | null);
   const uploads = $derived(
-    Array.isArray(pageData?.uploads) ? pageData.uploads : [],
+    (Array.isArray(pageData?.uploads) ? pageData.uploads : []) as UploadModel[],
   );
   const rawBaseUrl = $derived(
     collectionPath
       ? `/app/${collectionPath}/s-${sheetSlug}/raw`
       : `/app/s-${sheetSlug}/raw`,
   );
-  const getRawUrl = (uploadId: string, fileName: string | null) =>
-    `${rawBaseUrl}/${encodeURIComponent(fileName ?? `upload-${uploadId}`)}?id=${uploadId}`;
   const showUploads = $derived(!problemId);
 
-  usePollingRefresh({
-    shouldPoll: () => sheet?.state === "processing",
-    refresh: () => refreshSheetData(),
-  });
+  const getRawUrl = (uploadId: string, fileName: string | null) =>
+    `${rawBaseUrl}/${encodeURIComponent(fileName ?? `upload-${uploadId}`)}?id=${uploadId}`;
 
-  function refreshSheetData() {
+  function refreshUploads() {
     if (!sheet) {
       return;
     }
 
-    getSheetByPath({
-      collectionPath,
-      sheetSlug,
-    }).refresh();
     getSheetUploads({ sheetId: sheet.id }).refresh();
   }
+
+  usePollingRefresh({
+    shouldPoll: () => showUploads && sheet?.state === "processing",
+    refresh: refreshUploads,
+  });
 
   async function handleAddFiles(files: FileList | null) {
     if (!sheet || !files || files.length === 0) {
@@ -80,7 +93,8 @@
           ? "File added to sheet."
           : `${selectedFiles.length} files added to sheet.`,
       );
-      refreshSheetData();
+      refreshUploads();
+      getSheetByPath({ collectionPath, sheetSlug }).refresh();
     } catch (error) {
       console.error("Error adding files to sheet:", error);
       toast.error("Failed to add files to sheet. Please try again.");
@@ -124,7 +138,8 @@
     }
 
     await retryExtraction({ sheetId: sheet.id });
-    refreshSheetData();
+    refreshUploads();
+    getSheetByPath({ collectionPath, sheetSlug }).refresh();
   }
 </script>
 
@@ -141,3 +156,5 @@
     {/if}
   </div>
 {/if}
+
+

@@ -1,7 +1,7 @@
-import type { Stroke } from "$lib/components/HandwritingInput/types";
-import { drawingFingerprint, parseStoredStrokes } from "$lib/problems/drawing";
-import { normalizeSubmissionMode } from "$lib/problems/submission";
-import type { SubmissionMode } from "$lib/problems/types";
+import type { Stroke } from "$lib/features/problems/stroke";
+import { drawingFingerprint, parseStoredStrokes } from "$lib/features/problems/drawing";
+import { normalizeSubmissionMode } from "$lib/features/problems/submission";
+import type { SubmissionMode } from "$lib/features/problems/types";
 
 const DEFAULT_TEXT_SAVE_DEBOUNCE_MS = 350;
 const DEFAULT_DRAWING_SAVE_DEBOUNCE_MS = 350;
@@ -175,3 +175,4 @@ export function useProblemDraft({
     },
   };
 }
+

@@ -4,7 +4,7 @@
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import { Label } from "$lib/components/ui/label";
   import { Separator } from "$lib/components/ui/separator";
-  import { getUserSettings } from "$lib/settings/api.remote";
+  import { getUserSettings } from "$lib/features/settings/api.remote";
   import { useSettingsUpdates } from "./runes/useSettingsUpdates.svelte";
 
   const settings = await getUserSettings();
@@ -70,3 +70,5 @@
     </RadioGroup.Root>
   </section>
 </div>
+
+

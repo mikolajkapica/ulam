@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Google from "$lib/components/icons/Google.svelte";
+  import Google from "./icons/Google.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Github } from "@lucide/svelte";
 
@@ -42,3 +42,4 @@
     Continue with GitHub
   </Button>
 </div>
+

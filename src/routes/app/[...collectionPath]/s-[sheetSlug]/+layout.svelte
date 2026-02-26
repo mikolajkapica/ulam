@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as Drawer from "$lib/components/ui/drawer";
   import * as Resizable from "$lib/components/ui/resizable";
-  import ProblemListItem from "$lib/components/problem-list/ProblemListItem.svelte";
+  import ProblemListItem from "./components/ProblemListItem.svelte";
   import { ScrollArea } from "$lib/components/ui/scroll-area";
   import { Button } from "$lib/components/ui/button";
   import { page } from "$app/state";
@@ -12,10 +12,7 @@
     FileText,
     ListTree,
   } from "@lucide/svelte";
-  import { getSheetByPath } from "$lib/collections/api.remote";
-  import { getProblemsForSheet } from "$lib/problems/api.remote";
-  import { getSheetUploads } from "$lib/sheets/api.remote";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
+  import { useSheetLayoutState } from "./runes/useSheetLayoutState.svelte";
 
   const { children } = $props();
 
@@ -28,174 +25,25 @@
     return slug;
   });
   const problemId = $derived(page.params.problemId ?? "");
-
-  const sheetData = $derived(
-    await (async () => {
-      const sheet = await getSheetByPath({ collectionPath, sheetSlug });
-      const problems = await getProblemsForSheet(sheet.id);
-      const shouldFetchUploads =
-        !problemId && sheet.state === "processing" && problems.length === 0;
-      const uploads = shouldFetchUploads
-        ? await getSheetUploads({ sheetId: sheet.id })
-        : [];
-      return { sheet, problems, uploads };
-    })(),
-  );
-
-  const sheet = $derived(sheetData?.sheet ?? null);
-  const sheetId = $derived(sheet?.id ?? "");
-  const sheetName = $derived(sheet?.name ?? "Sheet");
-  const sheetState = $derived(sheet?.state ?? null);
-  const sheetHref = $derived(
-    collectionPath
-      ? `/app/${collectionPath}/s-${sheetSlug}`
-      : `/app/s-${sheetSlug}`,
-  );
-  const collectionHref = $derived(
-    collectionPath ? `/app/${collectionPath}` : "/app",
-  );
-  const problems = $derived(
-    Array.isArray(sheetData?.problems) ? sheetData.problems : [],
-  );
-  const uploads = $derived(
-    Array.isArray(sheetData?.uploads) ? sheetData.uploads : [],
-  );
-
-  type Problem = (typeof problems)[number];
-  type Upload = (typeof uploads)[number];
-  type ListGroup = {
-    key: string;
-    label: string;
-    items: Problem[];
-    pendingCount: number;
-  };
-
-  const GROUP_SKELETON_ROWS = [0, 1, 2];
-  const PROCESSING_SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-
-  function groupProblemsBySource(problemItems: Problem[]): ListGroup[] {
-    const grouped = new Map<string, ListGroup>();
-
-    for (const problem of problemItems) {
-      const key = problem.sourceFileName ?? "__unknown__";
-      const label = problem.sourceFileName ?? "Unknown source file";
-      const existing = grouped.get(key);
-
-      if (existing) {
-        existing.items.push(problem);
-        continue;
-      }
-
-      grouped.set(key, {
-        key,
-        label,
-        items: [problem],
-        pendingCount: 0,
-      });
-    }
-
-    return [...grouped.values()];
-  }
-
-  function groupPendingUploads(uploadItems: Upload[]): ListGroup[] {
-    const grouped = new Map<string, ListGroup>();
-
-    for (const upload of uploadItems) {
-      const key = upload.fileName ?? "Unknown source file";
-      const existing = grouped.get(key);
-
-      if (existing) {
-        existing.pendingCount += 1;
-        continue;
-      }
-
-      grouped.set(key, {
-        key,
-        label: key,
-        items: [],
-        pendingCount: 1,
-      });
-    }
-
-    return [...grouped.values()];
-  }
-
-  const listGroups = $derived.by(() => {
-    if (problems.length > 0) {
-      return groupProblemsBySource(problems);
-    }
-
-    if (sheetState !== "processing") {
-      return [];
-    }
-
-    return groupPendingUploads(uploads);
+  const layoutState = await useSheetLayoutState({
+    collectionPathSource: () => collectionPath,
+    sheetSlugSource: () => sheetSlug,
+    problemIdSource: () => problemId,
   });
-
-  const showFileGroups = $derived(
-    listGroups.length > 1 ||
-      (sheetState === "processing" && listGroups.length > 0),
-  );
-  const showProcessingSkeletons = $derived(
-    sheetState === "processing" && problems.length === 0,
-  );
-
-  usePollingRefresh({
-    shouldPoll: () => {
-      if (!sheet) {
-        return false;
-      }
-
-      return (
-        sheetState === "processing" ||
-        problems.some(
-          (problem) =>
-            problem.state === "pending" ||
-            problem.state === "solving" ||
-            problem.state === "processing",
-        )
-      );
-    },
-    refresh: () => {
-      if (!sheetId) {
-        return;
-      }
-
-      getSheetByPath({ collectionPath, sheetSlug }).refresh();
-    },
-  });
-
-  let isDrawerOpen = $state(false);
-  let collapsedGroups = $state<Record<string, boolean>>({});
-
-  function isGroupCollapsed(groupKey: string) {
-    return collapsedGroups[groupKey] === true;
-  }
-
-  function toggleGroup(groupKey: string) {
-    collapsedGroups = {
-      ...collapsedGroups,
-      [groupKey]: !isGroupCollapsed(groupKey),
-    };
-  }
-
-  function closeDrawer() {
-    isDrawerOpen = false;
-  }
 </script>
 
 {#snippet problemList()}
   <div class="flex h-full flex-col">
     <ScrollArea class="flex-1">
       <div class="divide-y border-b">
-        {#if showFileGroups}
-          {#each listGroups as group (group.key)}
+        {#if layoutState.showFileGroups}
+          {#each layoutState.listGroups as group (group.key)}
             <button
               type="button"
-              onclick={() => toggleGroup(group.key)}
+              onclick={() => layoutState.toggleGroup(group.key)}
               class="flex w-full items-center gap-2 border-t bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/60"
             >
-              {#if isGroupCollapsed(group.key)}
+              {#if layoutState.isGroupCollapsed(group.key)}
                 <ChevronRight class="h-3 w-3 shrink-0" />
               {:else}
                 <ChevronDown class="h-3 w-3 shrink-0" />
@@ -208,18 +56,18 @@
               </span>
             </button>
 
-            {#if !isGroupCollapsed(group.key)}
+            {#if !layoutState.isGroupCollapsed(group.key)}
               {#if group.items.length > 0}
                 {#each group.items as problem (problem.id)}
                   <ProblemListItem
-                    href={`${sheetHref}/p-${problem.id}`}
+                    href={`${layoutState.sheetHref}/p-${problem.id}`}
                     statement={problem.statement}
-                    active={problemId === problem.id}
-                    onClick={closeDrawer}
+                    active={layoutState.problemId === problem.id}
+                    onClick={layoutState.closeDrawer}
                   />
                 {/each}
-              {:else if sheetState === "processing"}
-                {#each GROUP_SKELETON_ROWS as i (i)}
+              {:else if layoutState.sheetState === "processing"}
+                {#each layoutState.GROUP_SKELETON_ROWS as i (i)}
                   <div class="px-4 py-3">
                     <div
                       class="h-4 w-full animate-pulse rounded bg-muted"
@@ -231,18 +79,18 @@
             {/if}
           {/each}
         {:else}
-          {#each problems as problem (problem.id)}
+          {#each layoutState.problems as problem (problem.id)}
             <ProblemListItem
-              href={`${sheetHref}/p-${problem.id}`}
+              href={`${layoutState.sheetHref}/p-${problem.id}`}
               statement={problem.statement}
-              active={problemId === problem.id}
-              onClick={closeDrawer}
+              active={layoutState.problemId === problem.id}
+              onClick={layoutState.closeDrawer}
             />
           {/each}
         {/if}
 
-        {#if showProcessingSkeletons}
-          {#each PROCESSING_SKELETON_ROWS as i (i)}
+        {#if layoutState.showProcessingSkeletons}
+          {#each layoutState.PROCESSING_SKELETON_ROWS as i (i)}
             <div class="p-4">
               <div
                 class="h-4 w-full animate-pulse rounded bg-muted"
@@ -256,13 +104,13 @@
   </div>
 {/snippet}
 
-{#if sheet}
+{#if layoutState.sheet}
   <div class="flex h-screen flex-col overflow-hidden">
     <div class="md:hidden">
       <Drawer.Root
         snapPoints={[1, 1.2]}
         fadeFromIndex={0}
-        bind:open={isDrawerOpen}
+        bind:open={layoutState.ui.isDrawerOpen}
       >
         <Drawer.Content>
           <div class="h-full overflow-hidden">
@@ -280,7 +128,7 @@
         class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
       >
         <Button
-          href={collectionHref}
+          href={layoutState.collectionHref}
           variant="ghost"
           size="icon"
           class="size-10 rounded-full"
@@ -289,18 +137,19 @@
           <ChevronLeft class="h-4 w-4" />
         </Button>
         <Button
-          variant={isDrawerOpen ? "secondary" : "default"}
+          variant={layoutState.ui.isDrawerOpen ? "secondary" : "default"}
           size="icon"
           class="size-11 rounded-full shadow-none ring-1 ring-border/40"
-          onclick={() => (isDrawerOpen = !isDrawerOpen)}
-          aria-label={isDrawerOpen
+          onclick={() =>
+            (layoutState.ui.isDrawerOpen = !layoutState.ui.isDrawerOpen)}
+          aria-label={layoutState.ui.isDrawerOpen
             ? "Hide problems list"
             : "Show problems list"}
         >
           <ListTree class="h-4 w-4" />
         </Button>
         <Button
-          href={sheetHref}
+          href={layoutState.sheetHref}
           variant="ghost"
           size="icon"
           class="size-10 rounded-full"
@@ -323,16 +172,16 @@
             class="hidden h-full flex-col overflow-hidden border-r bg-background md:flex"
           >
             <header class="flex shrink-0 items-center border-b p-2">
-              <a href={collectionHref}>
+              <a href={layoutState.collectionHref}>
                 <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                   <ChevronLeft class="h-4 w-4" />
                 </Button>
               </a>
               <a
-                href={sheetHref}
+                href={layoutState.sheetHref}
                 class="ml-2 truncate text-sm font-semibold hover:underline"
               >
-                {sheetName}
+                {layoutState.sheetName}
               </a>
             </header>
             <div class="flex-1 overflow-hidden">
@@ -354,3 +203,4 @@
     </div>
   </div>
 {/if}
+

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import UserMenu from "$lib/components/UserMenu.svelte";
+  import UserMenu from "$lib/features/account/components/UserMenu.svelte";
 
   type UserLike = {
     name?: string | null;
@@ -23,3 +23,4 @@
   </div>
   <UserMenu {user} />
 </div>
+
