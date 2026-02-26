@@ -1,7 +1,6 @@
 <script lang="ts">
   import { GripHorizontal } from "@lucide/svelte";
   import * as Select from "$lib/components/ui/select";
-  import ClientOnly from "$lib/components/client-only.svelte";
   import HandwritingInput from "./handwriting/handwriting-input.svelte";
   import type { Stroke } from "./handwriting/types";
   import TextareaWithLineNumbers from "./textarea-with-line-numbers.svelte";
@@ -116,9 +115,7 @@
 
     <TabsContent value="draw" class="m-0 p-0 border-none shadow-none flex-1 relative h-full">
       <div class="h-full w-full">
-        <ClientOnly>
-          <HandwritingInput bind:strokes={drawingStrokes} />
-        </ClientOnly>
+        <HandwritingInput bind:strokes={drawingStrokes} />
       </div>
     </TabsContent>
   </Tabs>

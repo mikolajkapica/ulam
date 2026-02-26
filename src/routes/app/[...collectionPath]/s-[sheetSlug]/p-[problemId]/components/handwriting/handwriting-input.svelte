@@ -403,31 +403,10 @@
       onpointerup={handlePointerUp}
       onpointercancel={handlePointerCancel}
     >
-      <defs>
-        <pattern
-          id="handwriting-grid"
-          width="24"
-          height="24"
-          patternUnits="userSpaceOnUse"
-        >
-          <path d="M 24 0 L 0 0 0 24" class="grid-line" />
-        </pattern>
-      </defs>
-
       <!-- Background (static) -->
       <rect class="fill-background" x="0" y="0" width="100%" height="100%" />
 
       <g transform="translate({pan.x}, {pan.y}) scale({scale})">
-        <!-- Grid matches the transformed space -->
-        <rect
-          class="canvas-grid"
-          x={-pan.x / scale}
-          y={-pan.y / scale}
-          width={containerWidth / scale}
-          height={containerHeight / scale}
-          fill="url(#handwriting-grid)"
-        />
-
         <!-- Render committed strokes -->
         {#each strokes as stroke (stroke.id)}
           <path id={stroke.id} d={stroke.pathData} fill={stroke.color} />
@@ -441,18 +420,5 @@
     </svg>
   </div>
 </div>
-
-<style>
-  .canvas-grid {
-    pointer-events: none;
-  }
-
-  .grid-line {
-    fill: none;
-    stroke: var(--muted-foreground);
-    opacity: 0.1;
-    stroke-width: 1;
-  }
-</style>
 
 
