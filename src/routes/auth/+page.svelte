@@ -2,35 +2,44 @@
   import { authClient } from "$lib/auth/client";
   import { Button } from "$lib/components/ui/button";
   import GridBackground from "$lib/components/GridBackground.svelte";
-  import Google from "$lib/components/icons/Google.svelte";
-  import { ArrowRight, Github, LogOut } from "@lucide/svelte";
+  import OAuthProviders from "./components/OAuthProviders.svelte";
+  import { ArrowRight, LogOut } from "@lucide/svelte";
   import { toast } from "svelte-sonner";
 
   let { data } = $props();
 
-  let isLoading = $state(false);
+  type OAuthProvider = "github" | "google";
+  let isOAuthLoading = $state(false);
 
-  const handleOAuth = async (provider: "github" | "google") => {
-    await authClient.signIn.social(
+  function handleOAuth(provider: OAuthProvider) {
+    const fallbackError = `Failed to sign in with ${provider}`;
+
+    authClient.signIn.social(
       {
         provider,
         callbackURL: "/app",
       },
       {
         onRequest: () => {
-          isLoading = true;
+          isOAuthLoading = true;
         },
         onError: ({ error }) => {
-          const msg = error.message || `Failed to sign in with ${provider}`;
-          console.error(msg);
-          toast(msg);
+          const message = error.message || fallbackError;
+          console.error(message);
+          toast.error(message);
         },
         onResponse: () => {
-          isLoading = false;
+          isOAuthLoading = false;
         },
       },
     );
-  };
+  }
+
+  async function handleSignOut() {
+    await authClient.signOut({
+      fetchOptions: { onSuccess: () => window.location.reload() },
+    });
+  }
 </script>
 
 <div
@@ -96,41 +105,14 @@
               <Button
                 variant="ghost"
                 class="w-full h-12 text-sm font-bold uppercase tracking-wider rounded-sm text-muted-foreground hover:text-foreground gap-2 mt-4"
-                onclick={() =>
-                  authClient.signOut({
-                    fetchOptions: { onSuccess: () => window.location.reload() },
-                  })}
+                onclick={handleSignOut}
               >
                 <LogOut class="w-4 h-4" /> Sign out
               </Button>
             </div>
           </div>
         {:else}
-          <div class="space-y-4" aria-label="Sign in providers">
-            <Button
-              variant="outline"
-              class="w-full h-12 text-sm font-bold uppercase tracking-wider rounded-sm border-border/50 hover:bg-muted/10 justify-start px-6 group"
-              onclick={() => handleOAuth("google")}
-              disabled={isLoading}
-            >
-              <Google
-                class="w-5 h-5 mr-3 transition-transform group-hover:scale-110"
-              />
-              Continue with Google
-            </Button>
-
-            <Button
-              variant="outline"
-              class="w-full h-12 text-sm font-bold uppercase tracking-wider rounded-sm border-border/50 hover:bg-muted/10 justify-start px-6 group"
-              onclick={() => handleOAuth("github")}
-              disabled={isLoading}
-            >
-              <Github
-                class="w-5 h-5 mr-3 transition-transform group-hover:scale-110"
-              />
-              Continue with GitHub
-            </Button>
-          </div>
+          <OAuthProviders onOAuth={handleOAuth} isLoading={isOAuthLoading} />
         {/if}
       </div>
     </div>

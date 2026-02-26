@@ -1,9 +1,9 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { ChevronLeft } from "@lucide/svelte";
+  import AppUserHeader from "$lib/components/AppUserHeader.svelte";
   import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
-  import UserMenu from "$lib/components/UserMenu.svelte";
   import { textBookColors } from "$lib/collections/utils";
   import DropZone from "$lib/components/DropZone.svelte";
   import { getAppViewer } from "$lib/app/api.remote";
@@ -17,6 +17,7 @@
   import CreateCollectionDialog from "$lib/collections/dialogs/CreateCollectionDialog.svelte";
   import { runRemoteAction } from "$lib/utils";
   import ClientOnly from "$lib/components/ClientOnly.svelte";
+  import { useDialogState } from "../runes/useDialogState.svelte";
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const collection = $derived(await getCollectionByPath({ collectionPath }));
@@ -26,8 +27,7 @@
   const user = $derived(viewer);
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
-
-  let isCreateDialogOpen = $state(false);
+  const createCollectionDialog = useDialogState();
 
   async function handleCreateCollection(name: string) {
     await runRemoteAction({
@@ -53,7 +53,7 @@
 
   <div class="mx-auto px-4 max-w-7xl space-y-8">
     <!-- Navigation -->
-    <div class="flex items-center justify-between gap-4">
+    <AppUserHeader {user}>
       <div class="flex items-center gap-3">
         <a
           href="/app/{collectionPath.split('/').slice(0, -1).join('/')}"
@@ -70,12 +70,11 @@
           </p>
         </div>
       </div>
-      <UserMenu {user} />
-    </div>
+    </AppUserHeader>
 
     <CollectionsSection
       {collectionPath}
-      onCreate={() => (isCreateDialogOpen = true)}
+      onCreate={createCollectionDialog.open}
     />
 
     <SheetsSection {collectionPath} {collectionId} />
@@ -84,8 +83,8 @@
 
 <ClientOnly>
   <CreateCollectionDialog
-    isOpen={isCreateDialogOpen}
-    onOpenChange={(v) => (isCreateDialogOpen = v)}
+    isOpen={createCollectionDialog.state.isOpen}
+    onOpenChange={createCollectionDialog.onOpenChange}
     onConfirm={handleCreateCollection}
     onCancel={() => {}}
   />

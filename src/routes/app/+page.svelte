@@ -1,8 +1,8 @@
 <script lang="ts">
   import DropZone from "$lib/components/DropZone.svelte";
+  import AppUserHeader from "$lib/components/AppUserHeader.svelte";
   import CollectionsSection from "$lib/components/sections/CollectionsSection.svelte";
   import SheetsSection from "$lib/components/sections/SheetsSection.svelte";
-  import UserMenu from "$lib/components/UserMenu.svelte";
   import { handleUpload } from "$lib/sheets/upload";
   import CreateCollectionDialog from "$lib/collections/dialogs/CreateCollectionDialog.svelte";
   import {
@@ -12,12 +12,12 @@
   import { getAppRootCollectionId, getAppViewer } from "$lib/app/api.remote";
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { runRemoteAction } from "$lib/utils";
+  import { useDialogState } from "./runes/useDialogState.svelte";
 
   const user = $derived(await getAppViewer());
 
   const rootCollectionId = $derived(await getAppRootCollectionId());
-
-  let isCreateDialogOpen = $state(false);
+  const createCollectionDialog = useDialogState();
 
   async function handleCreateCollection(name: string) {
     const colorHue = Math.floor(Math.random() * 360);
@@ -44,14 +44,13 @@
   class="relative min-h-screen"
 >
   <div class="mx-auto px-4 max-w-7xl space-y-8 my-8">
-    <div class="flex items-center justify-between gap-4">
+    <AppUserHeader {user}>
       <h1 class="text-3xl font-bold tracking-tight">Ulam</h1>
-      <UserMenu {user} />
-    </div>
+    </AppUserHeader>
 
     <CollectionsSection
       collectionPath={ROOT_COLLECTION_PATH}
-      onCreate={() => (isCreateDialogOpen = true)}
+      onCreate={createCollectionDialog.open}
     />
 
     <SheetsSection collectionPath="" collectionId={rootCollectionId} />
@@ -59,8 +58,8 @@
 </DropZone>
 
 <CreateCollectionDialog
-  isOpen={isCreateDialogOpen}
-  onOpenChange={(v) => (isCreateDialogOpen = v)}
+  isOpen={createCollectionDialog.state.isOpen}
+  onOpenChange={createCollectionDialog.onOpenChange}
   onConfirm={handleCreateCollection}
   onCancel={() => {}}
 />
