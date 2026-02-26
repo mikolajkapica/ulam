@@ -8,7 +8,7 @@ export type ProblemListUpload = {
   fileName: string | null;
 };
 
-export type ProblemListGroup = {
+type ProblemListGroup = {
   key: string;
   label: string;
   items: ProblemListItem[];

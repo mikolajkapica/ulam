@@ -6,7 +6,7 @@ type PersistedPoint = {
   pressure: number;
 };
 
-export type PersistedStroke = {
+type PersistedStroke = {
   id: string;
   points: PersistedPoint[];
   color: string;

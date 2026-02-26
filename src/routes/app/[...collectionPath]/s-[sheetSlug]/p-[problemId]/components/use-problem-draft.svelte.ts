@@ -1,8 +1,5 @@
 import type { Stroke } from "./stroke";
-import {
-  drawingFingerprint,
-  parseStoredStrokes,
-} from "./drawing";
+import { drawingFingerprint, parseStoredStrokes } from "./drawing";
 import { normalizeSubmissionMode } from "./submission";
 import type { SubmissionMode } from "./types";
 
@@ -10,7 +7,7 @@ const DEFAULT_TEXT_SAVE_DEBOUNCE_MS = 350;
 const DEFAULT_DRAWING_SAVE_DEBOUNCE_MS = 350;
 const DEFAULT_INPUT_MODE_SAVE_DEBOUNCE_MS = 150;
 
-export type ProblemDraftSource = {
+type ProblemDraftSource = {
   id: string;
   userSolution: string | null;
   userDrawing: unknown;

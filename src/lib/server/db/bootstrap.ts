@@ -2,7 +2,6 @@ import { and, eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { ROOT_COLLECTION_PATH } from "../../utils/constants";
 import { getDb } from ".";
-export { schema };
 
 export async function ensureRootCollectionForUser(userId: string) {
   const db = getDb();
