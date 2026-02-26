@@ -109,7 +109,7 @@
   }
 </script>
 
-<div class="h-full overflow-y-auto py-6">
+<div class="py-6 w-full">
   <div class="mx-auto flex max-w-3xl flex-col gap-6 pb-8">
     <ProblemStatement statement={problem.statement} />
 
@@ -140,7 +140,3 @@
     />
   </div>
 </div>
-
-
-
-

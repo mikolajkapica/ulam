@@ -96,104 +96,100 @@
   });
 </script>
 
-{#if sheet}
-  <div class="flex h-screen flex-col overflow-hidden">
-    <div class="md:hidden">
-      <Drawer.Root
-        snapPoints={[1, 1.2]}
-        fadeFromIndex={0}
-        bind:open={ui.isDrawerOpen}
-      >
-        <Drawer.Content>
-          <div class="h-full overflow-hidden">
-            <ProblemList
-              {...problemListProps}
-              onItemClick={closeDrawer}
-            />
-          </div>
-        </Drawer.Content>
-      </Drawer.Root>
-    </div>
-
-    <div
-      class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:hidden"
+<div class="flex min-h-screen flex-col">
+  <div class="md:hidden">
+    <Drawer.Root
+      snapPoints={[1, 1.2]}
+      fadeFromIndex={0}
+      bind:open={ui.isDrawerOpen}
     >
-      <nav
-        aria-label="Mobile sheet navigation"
-        class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
-      >
-        <Button
-          href={collectionHref}
-          variant="ghost"
-          size="icon"
-          class="size-10 rounded-full"
-          aria-label="Back to collection"
-        >
-          <ChevronLeft class="h-4 w-4" />
-        </Button>
-        <Button
-          variant={ui.isDrawerOpen ? "secondary" : "default"}
-          size="icon"
-          class="size-11 rounded-full shadow-none ring-1 ring-border/40"
-          onclick={() => (ui.isDrawerOpen = !ui.isDrawerOpen)}
-          aria-label={ui.isDrawerOpen
-            ? "Hide problems list"
-            : "Show problems list"}
-        >
-          <ListTree class="h-4 w-4" />
-        </Button>
-        <Button
-          href={sheetHref}
-          variant="ghost"
-          size="icon"
-          class="size-10 rounded-full"
-          aria-label="Go to sheet"
-        >
-          <FileText class="h-4 w-4" />
-        </Button>
-      </nav>
-    </div>
-
-    <div class="flex-1 overflow-hidden" data-vaul-drawer-wrapper>
-      <Resizable.PaneGroup direction="horizontal" class="h-full">
-        <Resizable.Pane
-          class="hidden md:block"
-          defaultSize={24}
-          minSize={16}
-          maxSize={40}
-        >
-          <aside
-            class="hidden h-full flex-col overflow-hidden border-r bg-background md:flex"
-          >
-            <header class="flex shrink-0 items-center border-b p-2">
-              <a href={collectionHref}>
-                <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
-                  <ChevronLeft class="h-4 w-4" />
-                </Button>
-              </a>
-              <a
-                href={sheetHref}
-                class="ml-2 truncate text-sm font-semibold hover:underline"
-              >
-                {sheetName}
-              </a>
-            </header>
-            <div class="flex-1 overflow-hidden">
-              <ProblemList {...problemListProps} onItemClick={closeDrawer} />
-            </div>
-          </aside>
-        </Resizable.Pane>
-
-        <Resizable.Handle class="hidden w-0 hover:bg-border/80 md:flex" />
-
-        <Resizable.Pane defaultSize={76} minSize={40}>
-          <main class="h-full min-w-0 overflow-hidden px-4 md:px-6 lg:px-8">
-            {#key problemId}
-              {@render children()}
-            {/key}
-          </main>
-        </Resizable.Pane>
-      </Resizable.PaneGroup>
-    </div>
+      <Drawer.Content>
+        <div class="h-full overflow-hidden">
+          <ProblemList {...problemListProps} onItemClick={closeDrawer} />
+        </div>
+      </Drawer.Content>
+    </Drawer.Root>
   </div>
-{/if}
+
+  <div
+    class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:hidden"
+  >
+    <nav
+      aria-label="Mobile sheet navigation"
+      class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
+    >
+      <Button
+        href={collectionHref}
+        variant="ghost"
+        size="icon"
+        class="size-10 rounded-full"
+        aria-label="Back to collection"
+      >
+        <ChevronLeft class="h-4 w-4" />
+      </Button>
+      <Button
+        variant={ui.isDrawerOpen ? "secondary" : "default"}
+        size="icon"
+        class="size-11 rounded-full shadow-none ring-1 ring-border/40"
+        onclick={() => (ui.isDrawerOpen = !ui.isDrawerOpen)}
+        aria-label={ui.isDrawerOpen
+          ? "Hide problems list"
+          : "Show problems list"}
+      >
+        <ListTree class="h-4 w-4" />
+      </Button>
+      <Button
+        href={sheetHref}
+        variant="ghost"
+        size="icon"
+        class="size-10 rounded-full"
+        aria-label="Go to sheet"
+      >
+        <FileText class="h-4 w-4" />
+      </Button>
+    </nav>
+  </div>
+
+  <div class="flex-1" data-vaul-drawer-wrapper>
+    <Resizable.PaneGroup
+      direction="horizontal"
+      class="!h-auto !overflow-visible"
+    >
+      <Resizable.Pane
+        class="hidden md:block !overflow-visible min-w-0"
+        defaultSize={24}
+        minSize={16}
+        maxSize={40}
+      >
+        <aside class="sticky top-0 h-screen flex flex-col border-r">
+          <header class="flex shrink-0 items-center border-b p-2">
+            <a href={collectionHref}>
+              <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
+                <ChevronLeft class="h-4 w-4" />
+              </Button>
+            </a>
+            <a
+              href={sheetHref}
+              class="ml-2 truncate text-sm font-semibold hover:underline"
+            >
+              {sheetName}
+            </a>
+          </header>
+          <div class="flex-1 overflow-y-auto">
+            <ProblemList {...problemListProps} onItemClick={closeDrawer} />
+          </div>
+        </aside>
+      </Resizable.Pane>
+
+      <Resizable.Handle class="hidden w-0 hover:bg-border/80 md:flex" />
+
+      <Resizable.Pane defaultSize={76} minSize={40}>
+        <main>
+          {#key problemId}
+            {@render children()}
+          {/key}
+        </main>
+      </Resizable.Pane>
+    </Resizable.PaneGroup>
+  </div>
+</div>
