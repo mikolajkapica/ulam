@@ -3,6 +3,7 @@ import { query, command } from "$app/server";
 import { getDb, schema } from "$lib/server/db";
 import { and, eq, asc, isNull, or } from "drizzle-orm";
 import { structuredLLMCall } from "$lib/server/llm";
+import type { Problem } from "$lib/server/db/schema";
 import {
   processSheetExtraction,
   processProblemSolving,
@@ -52,7 +53,7 @@ export const getProblemByPath = query(
     sheetSlug: v.string(),
     problemId: v.string(),
   }),
-  async ({ collectionPath, sheetSlug, problemId }) => {
+  async ({ collectionPath, sheetSlug, problemId }): Promise<Problem> => {
     const userId = getAuthenticatedUserIdOrThrow();
     const db = getDb();
     const collectionCondition =
@@ -77,6 +78,7 @@ export const getProblemByPath = query(
         drawingBoardHeight: schema.problems.drawingBoardHeight,
         agentSolution: schema.problems.agentSolution,
         hintSteps: schema.problems.hintSteps,
+        userId: schema.problems.userId,
         createdAt: schema.problems.createdAt,
       })
       .from(schema.problems)
