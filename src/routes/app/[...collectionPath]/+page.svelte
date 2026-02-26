@@ -6,25 +6,111 @@
   import DropZone from "$lib/components/drop-zone.svelte";
   import { getAppViewer } from "$lib/features/app/api.remote";
   import { handleUpload } from "$lib/features/sheets/upload";
-  import { getSheetsByCollectionId } from "$lib/features/sheets/api.remote";
+  import {
+    deleteSheet,
+    getSheetsByCollectionId,
+    updateSheet,
+  } from "$lib/features/sheets/api.remote";
   import {
     createCollection,
     getCollectionByPath,
+    getCollections,
     getDirectDescendantsOfCollection,
   } from "$lib/features/collections/api.remote";
   import { textBookColors } from "$lib/features/collections/utils";
   import CreateCollectionDialog from "$lib/features/collections/dialogs/create-collection-dialog.svelte";
   import ClientOnly from "$lib/components/client-only.svelte";
   import { runRemoteAction } from "$lib/utils";
+  import { usePollingRefresh } from "$lib/utils/polling.svelte";
+  import type { Sheet } from "$lib/server/db/schema";
   import { useDialogState } from "../runes/use-dialog-state.svelte";
-    import UserMenu from "$lib/features/account/components/user-menu.svelte";
+  import UserMenu from "$lib/features/account/components/user-menu.svelte";
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const collection = $derived(await getCollectionByPath({ collectionPath }));
-  const collectionId = $derived(collection.id);
-  const sheets = $derived(await getSheetsByCollectionId(collectionId));
+  const collectionId = $derived(
+    typeof collection?.id === "string" && collection.id.length > 0
+      ? collection.id
+      : null,
+  );
+  const sheetsRequest = $derived(
+    collectionId === null ? null : getSheetsByCollectionId(collectionId),
+  );
+  const sheets = $derived(
+    (Array.isArray(await sheetsRequest) ? await sheetsRequest : []) as Sheet[],
+  );
+  const collections = $derived(await getCollections());
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
   const createCollectionDialog = useDialogState();
+  let uploading = $state(false);
+
+  usePollingRefresh({
+    shouldPoll: () =>
+      collectionId !== null && sheets.some((sheet) => sheet.state === "processing"),
+    refresh: () => {
+      sheetsRequest?.refresh();
+    },
+  });
+
+  async function handleSheetUpload(files: File[]) {
+    if (collectionId === null || files.length === 0) {
+      return;
+    }
+
+    uploading = true;
+    try {
+      await handleUpload({ files, collectionId });
+    } finally {
+      uploading = false;
+    }
+  }
+
+  async function handleRenameSheet(sheet: Sheet, newName: string) {
+    if (collectionId === null) {
+      return;
+    }
+
+    await runRemoteAction({
+      errorMessage: "Error renaming sheet",
+      action: () =>
+        updateSheet({
+          id: sheet.id,
+          oldCollectionId: sheet.collectionId,
+          newName,
+        }).updates(getSheetsByCollectionId(collectionId)),
+    });
+  }
+
+  async function handleDeleteSheet(sheet: Sheet) {
+    if (collectionId === null || !sheet.collectionId) {
+      return;
+    }
+
+    await runRemoteAction({
+      errorMessage: "Error deleting sheet",
+      action: () =>
+        deleteSheet({
+          id: sheet.id,
+          collectionId: sheet.collectionId,
+        }).updates(getSheetsByCollectionId(collectionId)),
+    });
+  }
+
+  async function handleMoveSheet(sheet: Sheet, newCollectionId: string) {
+    if (collectionId === null) {
+      return;
+    }
+
+    await runRemoteAction({
+      errorMessage: "Error moving sheet",
+      action: () =>
+        updateSheet({
+          id: sheet.id,
+          oldCollectionId: sheet.collectionId,
+          newCollectionId,
+        }).updates(getSheetsByCollectionId(collectionId)),
+    });
+  }
 
   async function handleCreateCollection(name: string) {
     await runRemoteAction({
@@ -44,7 +130,7 @@
 </script>
 
 <DropZone
-  onUpload={(files) => handleUpload({ files, collectionId })}
+  onUpload={handleSheetUpload}
   class="relative min-h-screen"
 >
   <!-- Color Bar -->
@@ -79,7 +165,16 @@
       onCreate={createCollectionDialog.open}
     />
 
-    <SheetsSection {collectionPath} {collectionId} />
+    <SheetsSection
+      {collectionPath}
+      {sheets}
+      {collections}
+      {uploading}
+      onUpload={handleSheetUpload}
+      onRename={handleRenameSheet}
+      onDelete={handleDeleteSheet}
+      onMove={handleMoveSheet}
+    />
   </div></DropZone
 >
 

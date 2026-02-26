@@ -1,73 +1,35 @@
 <script lang="ts">
   import SheetsGrid from "$lib/features/sheets/grid.svelte";
   import { FileText } from "@lucide/svelte";
-  import { handleUpload } from "$lib/features/sheets/upload";
-  import {
-    getSheetsByCollectionId,
-    updateSheet,
-    deleteSheet,
-  } from "$lib/features/sheets/api.remote";
-  import { runRemoteAction } from "$lib/utils";
   import RenameSheetDialog from "$lib/features/sheets/dialogs/rename-sheet-dialog.svelte";
   import DeleteSheetDialog from "$lib/features/sheets/dialogs/delete-sheet-dialog.svelte";
   import MoveSheetDialog from "$lib/features/sheets/dialogs/move-sheet-dialog.svelte";
-  import { getCollections } from "$lib/features/collections/api.remote";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
-  import type { Sheet } from "$lib/server/db/schema";
+  import type { Collection, Sheet } from "$lib/server/db/schema";
 
-  let { collectionPath, collectionId } = $props<{
+  let {
+    collectionPath,
+    sheets,
+    collections,
+    uploading,
+    onUpload,
+    onRename,
+    onDelete,
+    onMove,
+  } = $props<{
     collectionPath: string;
-    collectionId: string | null | undefined;
+    sheets: Sheet[];
+    collections: Collection[];
+    uploading: boolean;
+    onUpload: (files: File[]) => void | Promise<void>;
+    onRename: (sheet: Sheet, newName: string) => void | Promise<void>;
+    onDelete: (sheet: Sheet) => void | Promise<void>;
+    onMove: (sheet: Sheet, newCollectionId: string) => void | Promise<void>;
   }>();
 
-  const stableCollectionId = $derived(
-    typeof collectionId === "string" && collectionId.length > 0
-      ? collectionId
-      : null,
-  );
-
-  let sheets = $derived(
-    stableCollectionId === null
-      ? []
-      : await getSheetsByCollectionId(stableCollectionId),
-  );
-  const collections = $derived(await getCollections());
-
-  usePollingRefresh({
-    shouldPoll: () =>
-      stableCollectionId !== null &&
-      sheets.some((sheet) => sheet.state === "processing"),
-    refresh: () => {
-      if (stableCollectionId === null) {
-        return;
-      }
-
-      getSheetsByCollectionId(stableCollectionId).refresh();
-    },
-  });
-
-  let uploading = $state(false);
-
-  let activeSheet: Sheet | undefined = $state(undefined);
+  let activeSheet: Sheet | null = $state(null);
   let isRenameDialogOpen = $state(false);
   let isDeleteDialogOpen = $state(false);
   let isMoveDialogOpen = $state(false);
-
-  async function onUpload(files: File[]) {
-    if (stableCollectionId === null || files.length === 0) {
-      return;
-    }
-
-    uploading = true;
-    try {
-      await handleUpload({
-        files,
-        collectionId: stableCollectionId,
-      });
-    } finally {
-      uploading = false;
-    }
-  }
 
   function openRenameDialog(sheet: Sheet) {
     activeSheet = sheet;
@@ -82,52 +44,6 @@
   function openMoveDialog(sheet: Sheet) {
     activeSheet = sheet;
     isMoveDialogOpen = true;
-  }
-
-  async function handleRename(newName: string) {
-    if (!activeSheet || stableCollectionId === null) return;
-    const sheet = activeSheet;
-    await runRemoteAction({
-      errorMessage: "Error renaming sheet",
-      action: () =>
-        updateSheet({
-          id: sheet.id,
-          oldCollectionId: sheet.collectionId,
-          newName,
-        }).updates(getSheetsByCollectionId(stableCollectionId)),
-    });
-  }
-
-  async function handleDelete() {
-    if (
-      !activeSheet ||
-      !activeSheet.collectionId ||
-      stableCollectionId === null
-    )
-      return;
-    const sheet = activeSheet;
-    await runRemoteAction({
-      errorMessage: "Error deleting sheet",
-      action: () =>
-        deleteSheet({
-          id: sheet.id,
-          collectionId: sheet.collectionId,
-        }).updates(getSheetsByCollectionId(stableCollectionId)),
-    });
-  }
-
-  async function handleMove(newCollectionId: string) {
-    if (!activeSheet || stableCollectionId === null) return;
-    const sheet = activeSheet;
-    await runRemoteAction({
-      errorMessage: "Error moving sheet",
-      action: () =>
-        updateSheet({
-          id: sheet.id,
-          oldCollectionId: sheet.collectionId,
-          newCollectionId,
-        }).updates(getSheetsByCollectionId(stableCollectionId)),
-    });
   }
 </script>
 
@@ -147,19 +63,19 @@
   />
 </div>
 
-{#if activeSheet}
+{#if activeSheet !== null}
   <RenameSheetDialog
     sheet={activeSheet}
     isOpen={isRenameDialogOpen}
     onOpenChange={(v) => (isRenameDialogOpen = v)}
-    onConfirm={handleRename}
+    onConfirm={(newName) => onRename(activeSheet, newName)}
     onCancel={() => {}}
   />
   <DeleteSheetDialog
     sheet={activeSheet}
     isOpen={isDeleteDialogOpen}
     onOpenChange={(v) => (isDeleteDialogOpen = v)}
-    onConfirm={handleDelete}
+    onConfirm={() => onDelete(activeSheet)}
     onCancel={() => {}}
   />
   <MoveSheetDialog
@@ -167,7 +83,7 @@
     {collections}
     isOpen={isMoveDialogOpen}
     onOpenChange={(v) => (isMoveDialogOpen = v)}
-    onConfirm={handleMove}
+    onConfirm={(newCollectionId) => onMove(activeSheet, newCollectionId)}
     onCancel={() => {}}
   />
 {/if}
