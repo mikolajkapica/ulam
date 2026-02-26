@@ -11,7 +11,6 @@
   import SheetsSection from "./components/sheets-section.svelte";
   import WorkspaceHeader from "./components/workspace-header.svelte";
   import type { Collection, Sheet } from "$lib/server/db/schema";
-  import { getAppViewer } from "$lib/features/app/api.remote";
   import { handleUpload } from "./utils/upload";
   import { page } from "$app/state";
   import { runRemoteAction } from "$lib/utils";
@@ -50,11 +49,12 @@
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
 
-  const [collection, directCollections, user] = $derived(
+  let { data } = $props();
+
+  const [collection, directCollections] = $derived(
     await Promise.all([
       getCollectionByPath({ collectionPath }),
       getDirectDescendantsOfCollection({ collectionPath }),
-      getAppViewer(),
     ]),
   );
 
@@ -179,7 +179,11 @@
   {/if}
 
   <div class="mx-auto px-4 max-w-7xl space-y-8">
-    <WorkspaceHeader {collectionPath} collectionName={collection.name} {user} />
+    <WorkspaceHeader
+      {collectionPath}
+      collectionName={collection.name}
+      user={data.user}
+    />
 
     <CollectionsSection
       collections={directCollections}
