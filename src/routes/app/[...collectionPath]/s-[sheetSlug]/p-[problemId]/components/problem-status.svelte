@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AnimatedEllipsis from "$lib/components/animated-ellipsis.svelte";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
 
   let {
@@ -35,12 +35,14 @@
 </script>
 
 {#if isProblemPending}
-  <p class="text-sm text-muted-foreground">
-    Waiting in solving queue<AnimatedEllipsis />
+  <p class="text-sm text-muted-foreground inline-flex items-center gap-1">
+    Waiting in solving queue
+    <Spinner class="size-3.5" />
   </p>
 {:else if isProblemGenerating}
-  <p class="text-sm text-muted-foreground">
-    Generating solution and hints<AnimatedEllipsis />
+  <p class="text-sm text-muted-foreground inline-flex items-center gap-1">
+    Generating solution and hints
+    <Spinner class="size-3.5" />
   </p>
 {:else if isProblemFailed}
   <div class="flex items-center gap-3">

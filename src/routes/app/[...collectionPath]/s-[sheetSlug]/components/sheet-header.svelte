@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AnimatedEllipsis from "$lib/components/animated-ellipsis.svelte";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
   import { RotateCcw } from "@lucide/svelte";
   import SheetNameEditor from "./sheet-name-editor.svelte";
@@ -39,7 +39,8 @@
         <span
           class="flex items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs uppercase tracking-wide"
         >
-          Extracting<AnimatedEllipsis />
+          Extracting
+          <Spinner class="size-3.5" />
         </span>
       {:else if sheet.state === "failed"}
         <div class="flex items-center gap-3 text-destructive">
