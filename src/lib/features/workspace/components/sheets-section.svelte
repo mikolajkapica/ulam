@@ -3,47 +3,27 @@
   import UploadCard from "$lib/features/sheets/upload-card.svelte";
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import { FileText } from "@lucide/svelte";
-  import RenameSheetDialog from "$lib/features/sheets/dialogs/rename-sheet-dialog.svelte";
-  import DeleteSheetDialog from "$lib/features/sheets/dialogs/delete-sheet-dialog.svelte";
-  import MoveSheetDialog from "$lib/features/sheets/dialogs/move-sheet-dialog.svelte";
-  import type { Collection, Sheet } from "$lib/server/db/schema";
+  import type { Sheet } from "$lib/server/db/schema";
 
   let {
     collectionPath,
     sheets,
-    collections,
     uploading,
     onUpload,
-    onRename,
-    onDelete,
-    onMove,
+    onRenameRequest,
+    onDeleteRequest,
+    onMoveRequest,
   } = $props<{
     collectionPath: string;
     sheets: Sheet[];
-    collections: Collection[];
     uploading: boolean;
     onUpload: (files: File[]) => void | Promise<void>;
-    onRename: (sheet: Sheet, newName: string) => void | Promise<void>;
-    onDelete: (sheet: Sheet) => void | Promise<void>;
-    onMove: (sheet: Sheet, newCollectionId: string) => void | Promise<void>;
+    onRenameRequest: (sheet: Sheet) => void;
+    onDeleteRequest: (sheet: Sheet) => void;
+    onMoveRequest: (sheet: Sheet) => void;
   }>();
 
-  type ActiveDialog = "rename" | "delete" | "move";
-  let activeSheet: Sheet | null = $state(null);
-  let activeDialog = $state<ActiveDialog | null>(null);
   let fileInput: HTMLInputElement | undefined;
-
-  function openDialog(dialog: ActiveDialog, sheet: Sheet) {
-    activeSheet = sheet;
-    activeDialog = dialog;
-  }
-
-  function handleDialogOpenChange(isOpen: boolean) {
-    if (isOpen === false) {
-      activeDialog = null;
-      activeSheet = null;
-    }
-  }
 
   function getSheetHref(sheet: Sheet) {
     return collectionPath
@@ -80,13 +60,13 @@
             <Card {sheet} />
           </ContextMenu.Trigger>
           <ContextMenu.Content class="w-48">
-            <ContextMenu.Item onclick={() => openDialog("rename", sheet)}>
+            <ContextMenu.Item onclick={() => onRenameRequest(sheet)}>
               Rename
             </ContextMenu.Item>
-            <ContextMenu.Item onclick={() => openDialog("move", sheet)}>
+            <ContextMenu.Item onclick={() => onMoveRequest(sheet)}>
               Move to collection
             </ContextMenu.Item>
-            <ContextMenu.Item onclick={() => openDialog("delete", sheet)}>
+            <ContextMenu.Item onclick={() => onDeleteRequest(sheet)}>
               Delete
             </ContextMenu.Item>
           </ContextMenu.Content>
@@ -104,28 +84,3 @@
   onchange={(event) => onFileChange(event)}
   accept=".pdf,image/*"
 />
-
-{#if activeSheet !== null}
-  <RenameSheetDialog
-    sheet={activeSheet}
-    isOpen={activeDialog === "rename"}
-    onOpenChange={handleDialogOpenChange}
-    onConfirm={(newName) => onRename(activeSheet, newName)}
-    onCancel={() => {}}
-  />
-  <DeleteSheetDialog
-    sheet={activeSheet}
-    isOpen={activeDialog === "delete"}
-    onOpenChange={handleDialogOpenChange}
-    onConfirm={() => onDelete(activeSheet)}
-    onCancel={() => {}}
-  />
-  <MoveSheetDialog
-    sheet={activeSheet}
-    {collections}
-    isOpen={activeDialog === "move"}
-    onOpenChange={handleDialogOpenChange}
-    onConfirm={(newCollectionId) => onMove(activeSheet, newCollectionId)}
-    onCancel={() => {}}
-  />
-{/if}

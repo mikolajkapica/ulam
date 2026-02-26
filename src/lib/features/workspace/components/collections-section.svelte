@@ -4,41 +4,24 @@
   import { BookOpen, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import type { Collection } from "$lib/server/db/schema";
-  import RenameCollectionDialog from "$lib/features/collections/dialogs/rename-collection-dialog.svelte";
-  import DeleteCollectionDialog from "$lib/features/collections/dialogs/delete-collection-dialog.svelte";
-  import ChangeCollectionColorDialog from "$lib/features/collections/dialogs/change-collection-color-dialog.svelte";
 
-  let { collections, onCreate, onRename, onDelete, onChangeColor } = $props<{
+  let {
+    collections,
+    onCreate,
+    onRenameRequest,
+    onDeleteRequest,
+    onChangeColorRequest,
+  } = $props<{
     collections: Collection[];
     onCreate: () => void;
-    onRename: (collection: Collection, newName: string) => void | Promise<void>;
-    onDelete: (collection: Collection) => void | Promise<void>;
-    onChangeColor: (
-      collection: Collection,
-      newColorHue: number,
-    ) => void | Promise<void>;
+    onRenameRequest: (collection: Collection) => void;
+    onDeleteRequest: (collection: Collection) => void;
+    onChangeColorRequest: (collection: Collection) => void;
   }>();
-
-  type ActiveDialog = "rename" | "delete" | "color";
-  let activeCollection: Collection | null = $state(null);
-  let activeDialog = $state<ActiveDialog | null>(null);
-
-  function openDialog(dialog: ActiveDialog, collection: Collection) {
-    activeCollection = collection;
-    activeDialog = dialog;
-  }
-
-  function handleDialogOpenChange(isOpen: boolean) {
-    if (isOpen === false) {
-      activeDialog = null;
-      activeCollection = null;
-    }
-  }
 
   function getCollectionHref(collection: Collection) {
     return `/app/${collection.path}`;
   }
-
 </script>
 
 <div>
@@ -63,25 +46,25 @@
           </ContextMenu.Trigger>
           <ContextMenu.Content class="w-48">
             <ContextMenu.Item
-              onclick={() => openDialog("rename", collection)}
+              onclick={() => onRenameRequest(collection)}
               onkeydown={(e) => {
-                if (e.key === "Enter") openDialog("rename", collection);
+                if (e.key === "Enter") onRenameRequest(collection);
               }}
             >
               Rename
             </ContextMenu.Item>
             <ContextMenu.Item
-              onclick={() => openDialog("color", collection)}
+              onclick={() => onChangeColorRequest(collection)}
               onkeydown={(e) => {
-                if (e.key === "Enter") openDialog("color", collection);
+                if (e.key === "Enter") onChangeColorRequest(collection);
               }}
             >
               Change color
             </ContextMenu.Item>
             <ContextMenu.Item
-              onclick={() => openDialog("delete", collection)}
+              onclick={() => onDeleteRequest(collection)}
               onkeydown={(e) => {
-                if (e.key === "Enter") openDialog("delete", collection);
+                if (e.key === "Enter") onDeleteRequest(collection);
               }}
             >
               Delete
@@ -94,27 +77,3 @@
     <p class="text-sm text-muted-foreground">No collections yet</p>
   {/if}
 </div>
-
-{#if activeCollection !== null}
-  <RenameCollectionDialog
-    collection={activeCollection}
-    isOpen={activeDialog === "rename"}
-    onOpenChange={handleDialogOpenChange}
-    onConfirm={(newName) => onRename(activeCollection, newName)}
-    onCancel={() => {}}
-  />
-  <DeleteCollectionDialog
-    collection={activeCollection}
-    isOpen={activeDialog === "delete"}
-    onOpenChange={handleDialogOpenChange}
-    onConfirm={() => onDelete(activeCollection)}
-    onCancel={() => {}}
-  />
-  <ChangeCollectionColorDialog
-    collection={activeCollection}
-    isOpen={activeDialog === "color"}
-    onOpenChange={handleDialogOpenChange}
-    onConfirm={(newColorHue) => onChangeColor(activeCollection, newColorHue)}
-    onCancel={() => {}}
-  />
-{/if}
