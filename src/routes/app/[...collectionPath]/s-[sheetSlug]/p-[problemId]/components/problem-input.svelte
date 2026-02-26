@@ -10,7 +10,7 @@
     TabsList,
     TabsTrigger,
   } from "$lib/components/ui/tabs";
-  import type { SubmissionMode } from "$lib/features/problems/types";
+  import type { SubmissionMode } from "./types";
 
   let {
     inputMode = $bindable<SubmissionMode>("text"),

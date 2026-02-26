@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ChevronLeft } from "@lucide/svelte";
-  import UserMenu from "$lib/features/account/components/user-menu.svelte";
+  import UserMenu from "./user-menu.svelte";
 
   type UserLike = {
     name?: string | null;

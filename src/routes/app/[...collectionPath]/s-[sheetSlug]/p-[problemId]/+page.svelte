@@ -9,13 +9,13 @@
     updateProblemUserDrawing,
     updateProblemUserSolution,
   } from "$lib/features/problems/api.remote";
-  import { toPersistedStrokes } from "$lib/features/problems/drawing";
-  import type { Feedback, SubmissionMode } from "$lib/features/problems/types";
+  import { toPersistedStrokes } from "./components/drawing";
+  import type { Feedback, SubmissionMode } from "./components/types";
   import type {
     SaveInputModeInput,
     SaveUserDrawingInput,
     SaveUserSolutionInput,
-  } from "$lib/features/problems/use-problem-draft.svelte";
+  } from "./components/use-problem-draft.svelte";
   import { runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import ProblemHints from "./components/problem-hints.svelte";

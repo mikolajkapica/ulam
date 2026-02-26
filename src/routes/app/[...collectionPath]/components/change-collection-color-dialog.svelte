@@ -1,5 +1,5 @@
 <script lang="ts">
-  import HueSlider from "$lib/features/collections/hue-slider.svelte";
+  import HueSlider from "./hue-slider.svelte"; 
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog";
   import type { Collection } from "$lib/server/db/schema";

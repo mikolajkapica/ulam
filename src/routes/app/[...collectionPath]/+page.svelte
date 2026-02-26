@@ -1,14 +1,14 @@
 <script lang="ts">
-  import ChangeCollectionColorDialog from "$lib/features/collections/dialogs/change-collection-color-dialog.svelte";
-  import CollectionsSection from "$lib/features/workspace/components/collections-section.svelte";
+  import ChangeCollectionColorDialog from "./components/change-collection-color-dialog.svelte";
+  import CollectionsSection from "./components/collections-section.svelte";
   import CreateCollectionDialog from "./components/create-collection-dialog.svelte";
   import DeleteCollectionDialog from "./components/delete-collection-dialog.svelte";
-  import DeleteSheetDialog from "$lib/features/sheets/dialogs/delete-sheet-dialog.svelte";
+  import DeleteSheetDialog from "./components/delete-sheet-dialog.svelte";
   import DropZone from "$lib/components/drop-zone.svelte";
   import MoveSheetDialog from "./components/move-sheet-dialog.svelte";
   import RenameCollectionDialog from "./components/rename-collection-dialog.svelte";
   import RenameSheetDialog from "./components/rename-sheet-dialog.svelte";
-  import SheetsSection from "$lib/features/workspace/components/sheets-section.svelte";
+  import SheetsSection from "./components/sheets-section.svelte";
   import WorkspaceHeader from "./components/workspace-header.svelte";
   import type { Collection, Sheet } from "$lib/server/db/schema";
   import { getAppViewer } from "$lib/features/app/api.remote";
