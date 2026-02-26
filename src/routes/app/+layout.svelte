@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import GridBackground from "$lib/components/GridBackground.svelte";
+  import GridBackground from "$lib/components/grid-background.svelte";
 
   let { children }: { children: Snippet } = $props();
 </script>

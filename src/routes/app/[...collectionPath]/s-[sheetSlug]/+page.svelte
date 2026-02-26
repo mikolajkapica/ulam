@@ -11,8 +11,8 @@
   import { fileToBase64, slugify } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import { toast } from "svelte-sonner";
-  import SheetHeader from "./components/SheetHeader.svelte";
-  import SheetUploadsSection from "./components/SheetUploadsSection.svelte";
+  import SheetHeader from "./components/sheet-header.svelte";
+  import SheetUploadsSection from "./components/sheet-uploads-section.svelte";
 
   const collectionPath = $derived(page.params.collectionPath || "");
   const sheetSlug = $derived(page.params.sheetSlug!);
@@ -156,5 +156,6 @@
     {/if}
   </div>
 {/if}
+
 
 

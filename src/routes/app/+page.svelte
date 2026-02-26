@@ -1,10 +1,10 @@
 <script lang="ts">
-  import DropZone from "$lib/components/DropZone.svelte";
-  import AppUserHeader from "$lib/features/workspace/components/AppUserHeader.svelte";
-  import CollectionsSection from "$lib/features/workspace/components/CollectionsSection.svelte";
-  import SheetsSection from "$lib/features/workspace/components/SheetsSection.svelte";
+  import DropZone from "$lib/components/drop-zone.svelte";
+  import AppUserHeader from "$lib/features/workspace/components/app-user-header.svelte";
+  import CollectionsSection from "$lib/features/workspace/components/collections-section.svelte";
+  import SheetsSection from "$lib/features/workspace/components/sheets-section.svelte";
   import { handleUpload } from "$lib/features/sheets/upload";
-  import CreateCollectionDialog from "$lib/features/collections/dialogs/CreateCollectionDialog.svelte";
+  import CreateCollectionDialog from "$lib/features/collections/dialogs/create-collection-dialog.svelte";
   import { getAppRootCollectionId, getAppViewer } from "$lib/features/app/api.remote";
   import {
     createCollection,
@@ -12,7 +12,7 @@
   } from "$lib/features/collections/api.remote";
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { runRemoteAction } from "$lib/utils";
-  import { useDialogState } from "./runes/useDialogState.svelte";
+  import { useDialogState } from "./runes/use-dialog-state.svelte";
 
   const user = $derived(await getAppViewer());
   const rootCollectionId = $derived(await getAppRootCollectionId());
@@ -62,6 +62,8 @@
   onConfirm={handleCreateCollection}
   onCancel={() => {}}
 />
+
+
 
 
 

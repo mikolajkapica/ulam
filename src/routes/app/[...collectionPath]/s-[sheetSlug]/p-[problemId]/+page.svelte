@@ -14,13 +14,13 @@
     SaveInputModeInput,
     SaveUserDrawingInput,
     SaveUserSolutionInput,
-  } from "$lib/features/problems/useProblemDraft.svelte";
+  } from "$lib/features/problems/use-problem-draft.svelte";
   import { runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
-  import ProblemHints from "./components/ProblemHints.svelte";
-  import ProblemStatement from "./components/ProblemStatement.svelte";
-  import ProblemStatus from "./components/ProblemStatus.svelte";
-  import ProblemSubmission from "./components/ProblemSubmission.svelte";
+  import ProblemHints from "./components/problem-hints.svelte";
+  import ProblemStatement from "./components/problem-statement.svelte";
+  import ProblemStatus from "./components/problem-status.svelte";
+  import ProblemSubmission from "./components/problem-submission.svelte";
 
   // Route params
   const collectionPath = $derived(page.params.collectionPath ?? "");
@@ -130,5 +130,7 @@
     />
   </div>
 </div>
+
+
 
 

@@ -12,9 +12,9 @@
   import {
     useProblemDraft,
     type ProblemDraftSaveHandlers,
-  } from "$lib/features/problems/useProblemDraft.svelte";
+  } from "$lib/features/problems/use-problem-draft.svelte";
   import { renderMarkdown } from "$lib/utils";
-  import ProblemInput from "./ProblemInput.svelte";
+  import ProblemInput from "./problem-input.svelte";
 
   let {
     problemId,
@@ -149,4 +149,6 @@
     </div>
   </section>
 {/if}
+
+
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AnimatedEllipsis from "$lib/components/AnimatedEllipsis.svelte";
+  import AnimatedEllipsis from "$lib/components/animated-ellipsis.svelte";
   import { Button } from "$lib/components/ui/button";
 
   let {
@@ -52,5 +52,6 @@
     </Button>
   </div>
 {/if}
+
 
 

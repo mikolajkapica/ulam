@@ -1,10 +1,10 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { ChevronLeft } from "@lucide/svelte";
-  import AppUserHeader from "$lib/features/workspace/components/AppUserHeader.svelte";
-  import CollectionsSection from "$lib/features/workspace/components/CollectionsSection.svelte";
-  import SheetsSection from "$lib/features/workspace/components/SheetsSection.svelte";
-  import DropZone from "$lib/components/DropZone.svelte";
+  import AppUserHeader from "$lib/features/workspace/components/app-user-header.svelte";
+  import CollectionsSection from "$lib/features/workspace/components/collections-section.svelte";
+  import SheetsSection from "$lib/features/workspace/components/sheets-section.svelte";
+  import DropZone from "$lib/components/drop-zone.svelte";
   import { getAppViewer } from "$lib/features/app/api.remote";
   import { handleUpload } from "$lib/features/sheets/upload";
   import { getSheetsByCollectionId } from "$lib/features/sheets/api.remote";
@@ -14,10 +14,10 @@
     getDirectDescendantsOfCollection,
   } from "$lib/features/collections/api.remote";
   import { textBookColors } from "$lib/features/collections/utils";
-  import CreateCollectionDialog from "$lib/features/collections/dialogs/CreateCollectionDialog.svelte";
-  import ClientOnly from "$lib/components/ClientOnly.svelte";
+  import CreateCollectionDialog from "$lib/features/collections/dialogs/create-collection-dialog.svelte";
+  import ClientOnly from "$lib/components/client-only.svelte";
   import { runRemoteAction } from "$lib/utils";
-  import { useDialogState } from "../runes/useDialogState.svelte";
+  import { useDialogState } from "../runes/use-dialog-state.svelte";
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const collection = $derived(await getCollectionByPath({ collectionPath }));
@@ -89,6 +89,8 @@
     onCancel={() => {}}
   />
 </ClientOnly>
+
+
 
 
 

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { authClient } from "$lib/features/auth/client";
   import { Button } from "$lib/components/ui/button";
-  import GridBackground from "$lib/components/GridBackground.svelte";
-  import OAuthProviders from "./components/OAuthProviders.svelte";
+  import GridBackground from "$lib/components/grid-background.svelte";
+  import OAuthProviders from "./components/oauth-providers.svelte";
   import { ArrowRight, LogOut } from "@lucide/svelte";
   import { toast } from "svelte-sonner";
 
@@ -118,5 +118,6 @@
     </div>
   </div>
 </div>
+
 
 

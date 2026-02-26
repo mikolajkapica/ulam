@@ -1,8 +1,8 @@
 <script lang="ts">
-  import AnimatedEllipsis from "$lib/components/AnimatedEllipsis.svelte";
+  import AnimatedEllipsis from "$lib/components/animated-ellipsis.svelte";
   import { Button } from "$lib/components/ui/button";
   import { RotateCcw } from "@lucide/svelte";
-  import SheetNameEditor from "./SheetNameEditor.svelte";
+  import SheetNameEditor from "./sheet-name-editor.svelte";
 
   type SheetHeaderModel = {
     id: string;
@@ -63,5 +63,6 @@
     </div>
   </div>
 </header>
+
 
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CollectionsGrid from "$lib/features/collections/Grid.svelte";
+  import CollectionsGrid from "$lib/features/collections/grid.svelte";
   import { BookOpen, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
 

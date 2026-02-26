@@ -5,7 +5,7 @@
   import { Label } from "$lib/components/ui/label";
   import { Separator } from "$lib/components/ui/separator";
   import { getUserSettings } from "$lib/features/settings/api.remote";
-  import { useSettingsUpdates } from "./runes/useSettingsUpdates.svelte";
+  import { useSettingsUpdates } from "./runes/use-settings-updates.svelte";
 
   const settings = await getUserSettings();
   const settingsUpdates = useSettingsUpdates();
@@ -70,5 +70,6 @@
     </RadioGroup.Root>
   </section>
 </div>
+
 
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { renderMarkdown } from "$lib/utils";
   import { Button } from "$lib/components/ui/button";
-  import GridBackground from "$lib/components/GridBackground.svelte";
+  import GridBackground from "$lib/components/grid-background.svelte";
   import {
     BookOpen,
     Zap,
@@ -408,5 +408,6 @@
     perspective: 1000px;
   }
 </style>
+
 
 

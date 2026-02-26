@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Pen } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
-  import { useSheetNameEditor } from "../runes/useSheetNameEditor.svelte";
+  import { useSheetNameEditor } from "../runes/use-sheet-name-editor.svelte";
 
   let {
     sheetId,
@@ -51,3 +51,5 @@
     </Button>
   {/if}
 </div>
+
+

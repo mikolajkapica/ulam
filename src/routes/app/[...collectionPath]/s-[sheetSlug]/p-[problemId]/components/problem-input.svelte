@@ -1,8 +1,8 @@
 <script lang="ts">
-  import ClientOnly from "$lib/components/ClientOnly.svelte";
-  import HandwritingInput from "./handwriting/HandwritingInput.svelte";
+  import ClientOnly from "$lib/components/client-only.svelte";
+  import HandwritingInput from "./handwriting/handwriting-input.svelte";
   import type { Stroke } from "./handwriting/types";
-  import TextareaWithLineNumbers from "./TextareaWithLineNumbers.svelte";
+  import TextareaWithLineNumbers from "./textarea-with-line-numbers.svelte";
   import {
     Tabs,
     TabsContent,
@@ -48,5 +48,6 @@
     </div>
   </TabsContent>
 </Tabs>
+
 
 

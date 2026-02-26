@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Card from "./Card.svelte";
-  import UploadCard from "./UploadCard.svelte";
+  import Card from "./card.svelte";
+  import UploadCard from "./upload-card.svelte";
   import type { Sheet } from "$lib/server/db/schema";
   import { handleUpload } from "./upload";
   import {
@@ -9,9 +9,9 @@
     deleteSheet,
   } from "./api.remote";
   import { runRemoteAction } from "$lib/utils";
-  import RenameSheetDialog from "./dialogs/RenameSheetDialog.svelte";
-  import DeleteSheetDialog from "./dialogs/DeleteSheetDialog.svelte";
-  import MoveSheetDialog from "./dialogs/MoveSheetDialog.svelte";
+  import RenameSheetDialog from "./dialogs/rename-sheet-dialog.svelte";
+  import DeleteSheetDialog from "./dialogs/delete-sheet-dialog.svelte";
+  import MoveSheetDialog from "./dialogs/move-sheet-dialog.svelte";
   import { getCollections } from "$lib/features/collections/api.remote";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
 
@@ -167,6 +167,7 @@
     onCancel={() => {}}
   />
 {/if}
+
 
 
 

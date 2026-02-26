@@ -11,8 +11,8 @@
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { cn } from "$lib/utils";
-  import ColorPicker from "./ColorPicker.svelte";
-  import { computeStrokePath, strokeHitsPoint } from "./strokeUtils";
+  import ColorPicker from "./color-picker.svelte";
+  import { computeStrokePath, strokeHitsPoint } from "./stroke-utils";
   import type { Stroke, DrawMode } from "./types";
 
   // Component Props
@@ -454,3 +454,5 @@
     stroke-width: 1;
   }
 </style>
+
+

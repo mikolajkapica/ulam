@@ -9,9 +9,14 @@ export function usePollingRefresh({
   refresh: () => void;
   interval?: number;
 }) {
+  const isBrowser = typeof window !== "undefined";
   let pollInterval: ReturnType<typeof setInterval> | null = null;
 
   function start() {
+    if (!isBrowser) {
+      return;
+    }
+
     if (!pollInterval) {
       pollInterval = setInterval(() => {
         if (shouldPoll()) {
@@ -30,6 +35,10 @@ export function usePollingRefresh({
 
   // Auto-start/stop based on shouldPoll condition
   $effect(() => {
+    if (!isBrowser) {
+      return;
+    }
+
     if (shouldPoll()) {
       start();
     } else {
@@ -37,9 +46,11 @@ export function usePollingRefresh({
     }
   });
 
-  onDestroy(() => {
-    stop();
-  });
+  if (isBrowser) {
+    onDestroy(() => {
+      stop();
+    });
+  }
 
   return { start, stop };
 }

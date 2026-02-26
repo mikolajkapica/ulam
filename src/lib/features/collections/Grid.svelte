@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Card from "./Card.svelte";
+  import Card from "./card.svelte";
   import type { Collection } from "$lib/server/db/schema";
   import {
     getDirectDescendantsOfCollection,
@@ -7,9 +7,9 @@
     deleteCollection,
   } from "./api.remote";
   import { runRemoteAction } from "$lib/utils";
-  import RenameCollectionDialog from "./dialogs/RenameCollectionDialog.svelte";
-  import DeleteCollectionDialog from "./dialogs/DeleteCollectionDialog.svelte";
-  import ChangeCollectionColorDialog from "./dialogs/ChangeCollectionColorDialog.svelte";
+  import RenameCollectionDialog from "./dialogs/rename-collection-dialog.svelte";
+  import DeleteCollectionDialog from "./dialogs/delete-collection-dialog.svelte";
+  import ChangeCollectionColorDialog from "./dialogs/change-collection-color-dialog.svelte";
 
   const { collectionPath } = $props<{
     collectionPath: string;
@@ -116,5 +116,6 @@
     onCancel={() => {}}
   />
 {/if}
+
 
 
