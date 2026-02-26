@@ -20,18 +20,29 @@
     updateProblemUserDrawing,
     updateProblemUserSolution,
   } from "$lib/problems/api.remote";
+  import {
+    FEEDBACK_HEADING_BY_VERDICT,
+    FEEDBACK_TONE_BY_VERDICT,
+  } from "$lib/problems/feedback";
+  import {
+    drawingFingerprint,
+    getDrawingImageBase64,
+    parseStoredStrokes,
+    toPersistedStrokes,
+  } from "$lib/problems/drawing";
+  import {
+    getSubmissionForFeedback,
+    normalizeSubmissionMode,
+  } from "$lib/problems/submission";
+  import type { Feedback, SubmissionMode } from "$lib/problems/types";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import type { Stroke } from "$lib/components/HandwritingInput/types";
 
-  type SubmissionMode = "text" | "draw";
+  const TEXT_SAVE_DEBOUNCE_MS = 350;
+  const DRAWING_SAVE_DEBOUNCE_MS = 350;
+  const INPUT_MODE_SAVE_DEBOUNCE_MS = 150;
 
-  type Feedback = {
-    isCorrect: boolean;
-    verdict: "correct" | "incorrect" | "partially_correct";
-    details: string;
-    confidence?: "high" | "medium" | "low";
-  };
-
+  // 1) Resolve route params
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived.by(() => {
     const slug = page.params.sheetSlug;
@@ -49,184 +60,29 @@
     return id;
   });
 
-  const problem = $derived(
-    await getProblemByPath({ collectionPath, sheetSlug, problemId }),
+  // 2) Load current problem + keep it fresh while backend is working
+  const problemRequest = $derived(
+    getProblemByPath({ collectionPath, sheetSlug, problemId }),
   );
+  const problem = $derived(await problemRequest);
+  const isProblemPending = $derived(problem.state === "pending");
+  const isProblemGenerating = $derived(
+    problem.state === "solving" || problem.state === "processing",
+  );
+  const isProblemFailed = $derived(problem.state === "failed");
 
   usePollingRefresh({
-    shouldPoll: () =>
-      problem.state === "pending" ||
-      problem.state === "solving" ||
-      problem.state === "processing",
-    refresh: () =>
-      getProblemByPath({ collectionPath, sheetSlug, problemId }).refresh(),
+    shouldPoll: () => isProblemPending || isProblemGenerating,
+    refresh: () => problemRequest.refresh(),
   });
 
-  function parseStoredStrokes(raw: unknown): Stroke[] {
-    if (!raw) {
-      return [];
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
-    } catch {
-      return [];
-    }
-
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return parsed
-      .filter((stroke): stroke is Stroke => {
-        if (!stroke || typeof stroke !== "object") {
-          return false;
-        }
-
-        const candidate = stroke as Partial<Stroke>;
-        return (
-          typeof candidate.id === "string" &&
-          typeof candidate.color === "string" &&
-          typeof candidate.size === "number" &&
-          Array.isArray(candidate.points) &&
-          candidate.points.every((point) => {
-            if (!point || typeof point !== "object") {
-              return false;
-            }
-            const candidatePoint = point as {
-              x?: unknown;
-              y?: unknown;
-              pressure?: unknown;
-            };
-            return (
-              typeof candidatePoint.x === "number" &&
-              typeof candidatePoint.y === "number" &&
-              typeof candidatePoint.pressure === "number"
-            );
-          })
-        );
-      })
-      .map((stroke) => ({
-        id: stroke.id,
-        points: stroke.points.map((point) => ({
-          x: point.x,
-          y: point.y,
-          pressure: point.pressure,
-        })),
-        color: stroke.color,
-        size: stroke.size,
-        pathData:
-          typeof stroke.pathData === "string" ? stroke.pathData : undefined,
-        maxY: typeof stroke.maxY === "number" ? stroke.maxY : undefined,
-      }));
-  }
-
-  function toPersistedStrokes(strokes: Stroke[]) {
-    return strokes.map((stroke) => ({
-      id: stroke.id,
-      points: stroke.points.map((point) => ({
-        x: point.x,
-        y: point.y,
-        pressure: point.pressure,
-      })),
-      color: stroke.color,
-      size: stroke.size,
-    }));
-  }
-
-  function drawingFingerprint(strokes: Stroke[]) {
-    return JSON.stringify(toPersistedStrokes(strokes));
-  }
-
-  function sampleStrokePoints(stroke: Stroke) {
-    const step = Math.max(1, Math.ceil(stroke.points.length / 80));
-    return stroke.points.filter(
-      (_point, index) =>
-        index % step === 0 || index === stroke.points.length - 1,
-    );
-  }
-
-  function getDrawingImageBase64(strokes: Stroke[]) {
-    if (typeof document === "undefined" || strokes.length === 0) {
-      return undefined;
-    }
-
-    const sampledStrokes = strokes
-      .map((stroke) => ({ ...stroke, points: sampleStrokePoints(stroke) }))
-      .filter((stroke) => stroke.points.length > 0);
-
-    if (sampledStrokes.length === 0) {
-      return undefined;
-    }
-
-    const allPoints = sampledStrokes.flatMap((stroke) => stroke.points);
-    const minX = Math.min(...allPoints.map((point) => point.x));
-    const minY = Math.min(...allPoints.map((point) => point.y));
-    const maxX = Math.max(...allPoints.map((point) => point.x));
-    const maxY = Math.max(...allPoints.map((point) => point.y));
-    const padding = 12;
-    const width = Math.max(1, Math.ceil(maxX - minX + padding * 2));
-    const height = Math.max(1, Math.ceil(maxY - minY + padding * 2));
-
-    const canvas = document.createElement("canvas");
-    canvas.width = width * 2;
-    canvas.height = height * 2;
-
-    const context = canvas.getContext("2d");
-    if (!context) {
-      return undefined;
-    }
-
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.scale(2, 2);
-    context.translate(-minX + padding, -minY + padding);
-
-    for (const stroke of sampledStrokes) {
-      const [firstPoint, ...restPoints] = stroke.points;
-      if (!firstPoint) {
-        continue;
-      }
-
-      context.beginPath();
-      context.strokeStyle = stroke.color;
-      context.lineWidth = stroke.size;
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.moveTo(firstPoint.x, firstPoint.y);
-      for (const point of restPoints) {
-        context.lineTo(point.x, point.y);
-      }
-      context.stroke();
-    }
-
-    const data = canvas.toDataURL("image/png").split(",")[1];
-    return data || undefined;
-  }
-
-  function normalizeInputMode(raw: unknown): SubmissionMode {
-    return raw === "draw" ? "draw" : "text";
-  }
-
-  function getSubmissionForFeedback(mode: SubmissionMode) {
-    if (mode === "draw") {
-      return "Student submission is attached as an image. Grade from the image only.";
-    }
-
-    return userSolution.trim();
-  }
-
-  function getInitialDraft() {
-    return {
-      problemId: problem.id,
-      userSolution: problem.userSolution ?? "",
-      userDrawing: parseStoredStrokes(problem.userDrawing),
-      inputMode: normalizeInputMode(problem.lastInputMode),
-    };
-  }
-
-  const initialDraft = getInitialDraft();
+  // 3) Local editable draft for this problem
+  const initialDraft = (() => ({
+    problemId: problem.id,
+    userSolution: problem.userSolution ?? "",
+    userDrawing: parseStoredStrokes(problem.userDrawing),
+    inputMode: normalizeSubmissionMode(problem.lastInputMode),
+  }))();
 
   let activeProblemId = $state(initialDraft.problemId);
   let userSolution = $state(initialDraft.userSolution);
@@ -239,6 +95,7 @@
   let isRetrying = $state(false);
   let feedback = $state<Feedback | null>(null);
 
+  // 4) Render-ready derived values
   const renderedStatementHtml = $derived(renderMarkdown(problem.statement));
   const renderedHintSteps = $derived(
     (problem.hintSteps ?? []).map((step) => ({
@@ -252,16 +109,24 @@
   const renderedFeedbackDetails = $derived(
     feedback ? renderMarkdown(feedback.details) : "",
   );
-  const hasTypedSubmission = $derived(userSolution.trim().length > 0);
-  const hasDrawingSubmission = $derived(drawingStrokes.length > 0);
+  const hasAgentSolution = $derived(Boolean(problem.agentSolution));
+  const persistedInputMode = $derived(
+    normalizeSubmissionMode(problem.lastInputMode),
+  );
+  const shouldShowHintsSection = $derived(
+    renderedHintSteps.length > 0 || hasAgentSolution,
+  );
   const canCheckAnswer = $derived(
     Boolean(
       !isChecking &&
-      problem.agentSolution &&
-      (inputMode === "text" ? hasTypedSubmission : hasDrawingSubmission),
+      hasAgentSolution &&
+      (inputMode === "text"
+        ? userSolution.trim().length > 0
+        : drawingStrokes.length > 0),
     ),
   );
 
+  // 5) Reset local draft when route points at a different problem
   $effect(() => {
     if (problem.id === activeProblemId) {
       return;
@@ -271,10 +136,11 @@
     userSolution = problem.userSolution ?? "";
     drawingStrokes = parseStoredStrokes(problem.userDrawing);
     lastDrawingFingerprint = drawingFingerprint(drawingStrokes);
-    inputMode = normalizeInputMode(problem.lastInputMode);
+    inputMode = persistedInputMode;
     feedback = null;
   });
 
+  // 6) Persist text draft
   $effect(() => {
     if (activeProblemId !== problem.id) {
       return;
@@ -289,17 +155,18 @@
         id: problem.id,
         userSolution,
       });
-    }, 350);
+    }, TEXT_SAVE_DEBOUNCE_MS);
 
     return () => clearTimeout(saveTimeout);
   });
 
+  // 7) Persist input mode
   $effect(() => {
     if (activeProblemId !== problem.id) {
       return;
     }
 
-    if (inputMode === normalizeInputMode(problem.lastInputMode)) {
+    if (inputMode === persistedInputMode) {
       return;
     }
 
@@ -308,21 +175,21 @@
         id: problem.id,
         inputMode,
       });
-    }, 150);
+    }, INPUT_MODE_SAVE_DEBOUNCE_MS);
 
     return () => clearTimeout(saveTimeout);
   });
 
+  // 8) Persist drawing draft
   $effect(() => {
     if (activeProblemId !== problem.id) {
       return;
     }
 
     const persistedDrawing = parseStoredStrokes(problem.userDrawing);
-    if (
-      drawingFingerprint(drawingStrokes) ===
-      drawingFingerprint(persistedDrawing)
-    ) {
+    const currentDrawingFingerprint = drawingFingerprint(drawingStrokes);
+    const persistedDrawingFingerprint = drawingFingerprint(persistedDrawing);
+    if (currentDrawingFingerprint === persistedDrawingFingerprint) {
       return;
     }
 
@@ -331,11 +198,12 @@
         id: problem.id,
         userDrawing: toPersistedStrokes(drawingStrokes),
       });
-    }, 350);
+    }, DRAWING_SAVE_DEBOUNCE_MS);
 
     return () => clearTimeout(saveTimeout);
   });
 
+  // 9) Clear feedback whenever drawing changes
   $effect(() => {
     if (activeProblemId !== problem.id) {
       return;
@@ -350,40 +218,22 @@
     feedback = null;
   });
 
-  function feedbackTone(verdict: Feedback["verdict"]) {
-    if (verdict === "correct") {
-      return "bg-muted text-foreground";
-    }
-
-    if (verdict === "partially_correct") {
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-300";
-    }
-
-    return "bg-destructive/10 text-destructive";
-  }
-
-  function feedbackHeading(verdict: Feedback["verdict"]) {
-    if (verdict === "correct") {
-      return "Correct";
-    }
-    if (verdict === "partially_correct") {
-      return "Partially correct";
-    }
-    return "Incorrect";
-  }
-
+  // 10) User actions
   async function handleCheckAnswer() {
-    const submission = getSubmissionForFeedback(inputMode);
-    if (!submission || !problem.agentSolution || isChecking) {
+    const agentSolution = problem.agentSolution;
+    const submission = getSubmissionForFeedback(inputMode, userSolution);
+    if (!submission || !agentSolution || isChecking) {
       return;
     }
 
     isChecking = true;
-    const drawingImageData =
-      inputMode === "draw" ? getDrawingImageBase64(drawingStrokes) : undefined;
-    if (inputMode === "draw" && !drawingImageData) {
-      isChecking = false;
-      return;
+    let drawingImageData: string | undefined;
+    if (inputMode === "draw") {
+      drawingImageData = getDrawingImageBase64(drawingStrokes);
+      if (!drawingImageData) {
+        isChecking = false;
+        return;
+      }
     }
 
     try {
@@ -391,7 +241,7 @@
         action: () =>
           checkAnswer({
             statement: problem.statement,
-            agentSolution: problem.agentSolution!,
+            agentSolution,
             userSolution: submission,
             submissionMode: inputMode,
             drawingImageData,
@@ -424,7 +274,7 @@
       });
 
       if (result) {
-        getProblemByPath({ collectionPath, sheetSlug, problemId }).refresh();
+        problemRequest.refresh();
       }
     } finally {
       isRetrying = false;
@@ -475,7 +325,7 @@
         <Button onclick={handleCheckAnswer} disabled={!canCheckAnswer}>
           {isChecking ? "Checking..." : "Get feedback"}
         </Button>
-        {#if !problem.agentSolution}
+        {#if !hasAgentSolution}
           <p class="text-xs text-muted-foreground">
             Feedback will be available once the model solution is ready.
           </p>
@@ -483,15 +333,15 @@
       </div>
     </section>
 
-    {#if problem.state === "pending"}
+    {#if isProblemPending}
       <p class="text-sm text-muted-foreground">
         Waiting in solving queue<AnimatedEllipsis />
       </p>
-    {:else if problem.state === "solving" || problem.state === "processing"}
+    {:else if isProblemGenerating}
       <p class="text-sm text-muted-foreground">
         Generating solution and hints<AnimatedEllipsis />
       </p>
-    {:else if problem.state === "failed"}
+    {:else if isProblemFailed}
       <div class="flex items-center gap-3">
         <p class="text-sm text-destructive">
           {problem.errorMessage || "Problem solving failed."}
@@ -508,15 +358,19 @@
     {/if}
 
     {#if feedback}
-      <section class={`rounded-md p-4 ${feedbackTone(feedback.verdict)}`}>
-        <h3 class="font-semibold mb-2">{feedbackHeading(feedback.verdict)}</h3>
+      <section
+        class={`rounded-md p-4 ${FEEDBACK_TONE_BY_VERDICT[feedback.verdict]}`}
+      >
+        <h3 class="font-semibold mb-2">
+          {FEEDBACK_HEADING_BY_VERDICT[feedback.verdict]}
+        </h3>
         <div class="prose prose-sm max-w-none dark:prose-invert">
           {@html renderedFeedbackDetails}
         </div>
       </section>
     {/if}
 
-    {#if renderedHintSteps.length > 0 || problem.agentSolution}
+    {#if shouldShowHintsSection}
       <section class="space-y-3 pb-4">
         {#each renderedHintSteps as step, index (step.key)}
           <details
