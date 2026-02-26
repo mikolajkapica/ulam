@@ -12,12 +12,14 @@ export async function runRemoteAction<T>({
   errorMessage,
   successMessage,
   onError,
+  onFinally,
   refresh,
 }: {
   action: () => Promise<T>;
   errorMessage: string;
   successMessage?: string;
   onError?: (error: unknown) => void;
+  onFinally?: () => void;
   refresh?: () => void | Promise<void>;
 }) {
   try {
@@ -34,6 +36,8 @@ export async function runRemoteAction<T>({
     onError?.(error);
     toast.error(errorMessage);
     return null;
+  } finally {
+    onFinally?.();
   }
 }
 
