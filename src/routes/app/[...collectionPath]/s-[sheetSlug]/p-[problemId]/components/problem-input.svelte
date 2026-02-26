@@ -86,8 +86,8 @@
   <Tabs bind:value={inputMode} class="gap-0 flex-1 flex flex-col h-full">
     <div class="w-full bg-muted shrink-0 flex items-center justify-between">
       <TabsList>
-        <TabsTrigger value="draw">Draw</TabsTrigger>
-        <TabsTrigger value="text">Type</TabsTrigger>
+        <TabsTrigger value="text">Text</TabsTrigger>
+        <TabsTrigger value="draw">Canvas</TabsTrigger>
       </TabsList>
     </div>
 
