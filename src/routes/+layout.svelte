@@ -13,7 +13,7 @@
 <ModeWatcher />
 <Toaster />
 
-<main class="min-h-screen">
+<main>
   {@render children()}
 </main>
 

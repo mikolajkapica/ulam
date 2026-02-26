@@ -1,6 +1,5 @@
 <script lang="ts">
   import DropZone from "$lib/components/drop-zone.svelte";
-  import AppUserHeader from "$lib/features/workspace/components/app-user-header.svelte";
   import CollectionsSection from "$lib/features/workspace/components/collections-section.svelte";
   import SheetsSection from "$lib/features/workspace/components/sheets-section.svelte";
   import { handleUpload } from "$lib/features/sheets/upload";
@@ -16,6 +15,7 @@
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { runRemoteAction } from "$lib/utils";
   import { useDialogState } from "./runes/use-dialog-state.svelte";
+  import UserMenu from "$lib/features/account/components/user-menu.svelte";
 
   const user = $derived(await getAppViewer());
   const rootCollectionId = $derived(await getAppRootCollectionId());
@@ -46,9 +46,12 @@
   class="relative min-h-screen"
 >
   <div class="mx-auto px-4 max-w-7xl space-y-8 my-8">
-    <AppUserHeader {user}>
-      <h1 class="text-3xl font-bold tracking-tight">Ulam</h1>
-    </AppUserHeader>
+    <div class="flex items-center justify-between gap-4">
+      <div class="min-w-0">
+        <h1 class="text-3xl font-bold tracking-tight">Ulam</h1>
+      </div>
+      <UserMenu {user} />
+    </div>
 
     <CollectionsSection
       collectionPath={ROOT_COLLECTION_PATH}
