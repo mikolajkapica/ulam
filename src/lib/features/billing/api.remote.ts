@@ -38,11 +38,11 @@ export const getBillingSummary = query(async () => {
   const userId = getAuthenticatedUserIdOrRedirect();
   const db = getDb();
 
-  let subscription: typeof schema.subscriptions.$inferSelect | null = null;
+  let subscription: typeof schema.subscription.$inferSelect | null = null;
   try {
     subscription =
-      (await db.query.subscriptions.findFirst({
-        where: eq(schema.subscriptions.userId, userId),
+      (await db.query.subscription.findFirst({
+        where: eq(schema.subscription.userId, userId),
       })) ?? null;
   } catch (error) {
     if (!isMissingSubscriptionTableError(error)) {

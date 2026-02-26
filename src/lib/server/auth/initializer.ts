@@ -3,7 +3,6 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 import { env } from "$env/dynamic/private";
-import * as schema from "$lib/server/db/schema";
 import { getDb } from "$lib/server/db";
 
 export function createAuthInitializer() {
@@ -12,12 +11,6 @@ export function createAuthInitializer() {
     baseURL: getRequestEvent().url.origin,
     database: drizzleAdapter(getDb(), {
       provider: "sqlite",
-      schema: {
-        user: schema.users,
-        session: schema.sessions,
-        account: schema.accounts,
-        verification: schema.verifications,
-      },
     }),
     socialProviders: {
       google: {

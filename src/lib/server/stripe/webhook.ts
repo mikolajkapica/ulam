@@ -95,26 +95,26 @@ export function getPayloadDebugInfo(payload: string) {
 async function upsertSubscription(data: SubscriptionUpsert) {
   try {
     const db = getDb();
-    let existing: typeof schema.subscriptions.$inferSelect | undefined;
+    let existing: typeof schema.subscription.$inferSelect | undefined;
 
     if (data.userId) {
-      existing = await db.query.subscriptions.findFirst({
-        where: eq(schema.subscriptions.userId, data.userId),
+      existing = await db.query.subscription.findFirst({
+        where: eq(schema.subscription.userId, data.userId),
       });
     }
 
     if (!existing && data.stripeSubscriptionId) {
-      existing = await db.query.subscriptions.findFirst({
+      existing = await db.query.subscription.findFirst({
         where: eq(
-          schema.subscriptions.stripeSubscriptionId,
+          schema.subscription.stripeSubscriptionId,
           data.stripeSubscriptionId,
         ),
       });
     }
 
     if (!existing && data.stripeCustomerId) {
-      existing = await db.query.subscriptions.findFirst({
-        where: eq(schema.subscriptions.stripeCustomerId, data.stripeCustomerId),
+      existing = await db.query.subscription.findFirst({
+        where: eq(schema.subscription.stripeCustomerId, data.stripeCustomerId),
       });
     }
 
@@ -124,7 +124,7 @@ async function upsertSubscription(data: SubscriptionUpsert) {
         return;
       }
 
-      await db.insert(schema.subscriptions).values({
+      await db.insert(schema.subscription).values({
         id: crypto.randomUUID(),
         userId: data.userId,
         stripeCustomerId: data.stripeCustomerId,
@@ -140,7 +140,7 @@ async function upsertSubscription(data: SubscriptionUpsert) {
     }
 
     await db
-      .update(schema.subscriptions)
+      .update(schema.subscription)
       .set({
         stripeCustomerId: data.stripeCustomerId ?? existing.stripeCustomerId,
         stripeSubscriptionId:
@@ -151,7 +151,7 @@ async function upsertSubscription(data: SubscriptionUpsert) {
         cancelAtPeriodEnd: data.cancelAtPeriodEnd,
         updatedAt: now,
       })
-      .where(eq(schema.subscriptions.id, existing.id));
+      .where(eq(schema.subscription.id, existing.id));
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
       return;

@@ -12,7 +12,7 @@ export const collections = sqliteTable(
     id: text("id").primaryKey(),
     userId: text("userId")
       .notNull()
-      .references(() => users.id),
+      .references(() => user.id),
     name: text("name").notNull(),
     path: text("path").notNull(),
     colorHue: integer("colorHue").notNull(),
@@ -35,7 +35,7 @@ export const sheets = sqliteTable(
     id: text("id").primaryKey(),
     userId: text("userId")
       .notNull()
-      .references(() => users.id),
+      .references(() => user.id),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     collectionId: text("collectionId").references(() => collections.id),
@@ -60,7 +60,7 @@ export const problems = sqliteTable(
     id: text("id").primaryKey(),
     userId: text("userId")
       .notNull()
-      .references(() => users.id),
+      .references(() => user.id),
     sheetId: text("sheetId")
       .notNull()
       .references(() => sheets.id),
@@ -94,7 +94,7 @@ export const uploads = sqliteTable(
     id: text("id").primaryKey(),
     userId: text("userId")
       .notNull()
-      .references(() => users.id),
+      .references(() => user.id),
     sheetId: text("sheetId")
       .notNull()
       .references(() => sheets.id),
@@ -118,14 +118,14 @@ export type NewUpload = typeof uploads.$inferInsert;
 export const userSettings = sqliteTable("user_settings", {
   userId: text("userId")
     .primaryKey()
-    .references(() => users.id),
+    .references(() => user.id),
   defaultInputMode: text("defaultInputMode").notNull().default("text"),
   defaultHighlighting: text("defaultHighlighting").notNull().default("text"),
 });
 export type UserSettings = typeof userSettings.$inferSelect;
 export type NewUserSettings = typeof userSettings.$inferInsert;
 
-export const users = sqliteTable("user", {
+export const user = sqliteTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
@@ -134,15 +134,15 @@ export const users = sqliteTable("user", {
   createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
 });
-export type User = typeof users.$inferSelect;
-export type NewUser = typeof users.$inferInsert;
+export type User = typeof user.$inferSelect;
+export type NewUser = typeof user.$inferInsert;
 
-export const subscriptions = sqliteTable("subscription", {
+export const subscription = sqliteTable("subscription", {
   id: text("id").primaryKey(),
   userId: text("userId")
     .notNull()
     .unique()
-    .references(() => users.id),
+    .references(() => user.id),
   stripeCustomerId: text("stripeCustomerId").notNull().unique(),
   stripeSubscriptionId: text("stripeSubscriptionId").unique(),
   stripePriceId: text("stripePriceId"),
@@ -154,14 +154,14 @@ export const subscriptions = sqliteTable("subscription", {
   createdAt: integer("createdAt").notNull(),
   updatedAt: integer("updatedAt").notNull(),
 });
-export type Subscription = typeof subscriptions.$inferSelect;
-export type NewSubscription = typeof subscriptions.$inferInsert;
+export type Subscription = typeof subscription.$inferSelect;
+export type NewSubscription = typeof subscription.$inferInsert;
 
-export const sessions = sqliteTable("session", {
+export const session = sqliteTable("session", {
   id: text("id").primaryKey(),
   userId: text("userId")
     .notNull()
-    .references(() => users.id),
+    .references(() => user.id),
   token: text("token").notNull().unique(),
   expiresAt: integer("expiresAt", { mode: "timestamp_ms" }).notNull(),
   ipAddress: text("ipAddress"),
@@ -169,14 +169,14 @@ export const sessions = sqliteTable("session", {
   createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
 });
-export type Session = typeof sessions.$inferSelect;
-export type NewSession = typeof sessions.$inferInsert;
+export type Session = typeof session.$inferSelect;
+export type NewSession = typeof session.$inferInsert;
 
-export const accounts = sqliteTable("account", {
+export const account = sqliteTable("account", {
   id: text("id").primaryKey(),
   userId: text("userId")
     .notNull()
-    .references(() => users.id),
+    .references(() => user.id),
   accountId: text("accountId").notNull(),
   providerId: text("providerId").notNull(),
   accessToken: text("accessToken"),
@@ -193,10 +193,10 @@ export const accounts = sqliteTable("account", {
   createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
 });
-export type Account = typeof accounts.$inferSelect;
-export type NewAccount = typeof accounts.$inferInsert;
+export type Account = typeof account.$inferSelect;
+export type NewAccount = typeof account.$inferInsert;
 
-export const verifications = sqliteTable("verification", {
+export const verification = sqliteTable("verification", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull(),
   value: text("value").notNull(),
@@ -204,5 +204,5 @@ export const verifications = sqliteTable("verification", {
   createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
 });
-export type Verification = typeof verifications.$inferSelect;
-export type NewVerification = typeof verifications.$inferInsert;
+export type Verification = typeof verification.$inferSelect;
+export type NewVerification = typeof verification.$inferInsert;

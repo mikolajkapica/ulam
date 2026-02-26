@@ -39,11 +39,11 @@ export const createStripeCheckoutSession = command(v.object({}), async () => {
     throw error(500, "Missing STRIPE_SUBSCRIPTION_PRICE_ID");
   }
 
-  let existing: typeof schema.subscriptions.$inferSelect | null = null;
+  let existing: typeof schema.subscription.$inferSelect | null = null;
   try {
     existing =
-      (await db.query.subscriptions.findFirst({
-        where: eq(schema.subscriptions.userId, user.id),
+      (await db.query.subscription.findFirst({
+        where: eq(schema.subscription.userId, user.id),
       })) ?? null;
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
@@ -111,16 +111,16 @@ export const createStripeCheckoutSession = command(v.object({}), async () => {
   try {
     if (existing) {
       await db
-        .update(schema.subscriptions)
+        .update(schema.subscription)
         .set({
           stripeCustomerId: customerId,
           stripePriceId: priceId,
           status: "pending_checkout",
           updatedAt: now,
         })
-        .where(eq(schema.subscriptions.id, existing.id));
+        .where(eq(schema.subscription.id, existing.id));
     } else {
-      await db.insert(schema.subscriptions).values({
+      await db.insert(schema.subscription).values({
         id: crypto.randomUUID(),
         userId: user.id,
         stripeCustomerId: customerId,
@@ -149,11 +149,11 @@ export const createStripePortalSession = command(v.object({}), async () => {
   const db = getDb();
   const stripe = createStripeClient();
 
-  let subscription: typeof schema.subscriptions.$inferSelect | null = null;
+  let subscription: typeof schema.subscription.$inferSelect | null = null;
   try {
     subscription =
-      (await db.query.subscriptions.findFirst({
-        where: eq(schema.subscriptions.userId, userId),
+      (await db.query.subscription.findFirst({
+        where: eq(schema.subscription.userId, userId),
       })) ?? null;
   } catch (err) {
     if (isMissingSubscriptionTableError(err)) {
