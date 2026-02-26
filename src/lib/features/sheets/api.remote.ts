@@ -91,8 +91,8 @@ export const getSheetsByCollectionId = query(
         createdAt: schema.sheets.createdAt,
       })
       .from(schema.sheets)
-      .where(matchSheetCollectionId(userId, collectionId))
       .groupBy(schema.sheets.id)
+      .where(matchSheetCollectionId(userId, collectionId))
       .orderBy(desc(schema.sheets.createdAt));
   },
 );

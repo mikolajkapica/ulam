@@ -77,13 +77,10 @@ export const problems = sqliteTable(
     hintSteps: text("hintSteps", { mode: "json" }).$type<string[]>(),
     createdAt: integer("createdAt").notNull(),
   },
-  (table) => ({
-    userIdIdx: index("problems_userId_idx").on(table.userId),
-    userSheetIdx: index("problems_userId_sheetId_idx").on(
-      table.userId,
-      table.sheetId,
-    ),
-  }),
+  (table) => [
+    index("problems_userId_idx").on(table.userId),
+    index("problems_userId_sheetId_idx").on(table.userId, table.sheetId),
+  ],
 );
 export type Problem = typeof problems.$inferSelect;
 export type NewProblem = typeof problems.$inferInsert;

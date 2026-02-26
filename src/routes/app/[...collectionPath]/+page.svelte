@@ -13,16 +13,18 @@
   } from "$lib/features/sheets/api.remote";
   import {
     createCollection,
+    deleteCollection,
     getCollectionByPath,
     getCollections,
     getDirectDescendantsOfCollection,
+    updateCollection,
   } from "$lib/features/collections/api.remote";
   import { textBookColors } from "$lib/features/collections/utils";
   import CreateCollectionDialog from "$lib/features/collections/dialogs/create-collection-dialog.svelte";
   import ClientOnly from "$lib/components/client-only.svelte";
   import { runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
-  import type { Sheet } from "$lib/server/db/schema";
+  import type { Collection, Sheet } from "$lib/server/db/schema";
   import { useDialogState } from "../runes/use-dialog-state.svelte";
   import UserMenu from "$lib/features/account/components/user-menu.svelte";
 
@@ -40,6 +42,9 @@
     (Array.isArray(await sheetsRequest) ? await sheetsRequest : []) as Sheet[],
   );
   const collections = $derived(await getCollections());
+  const directCollections = $derived(
+    await getDirectDescendantsOfCollection({ collectionPath }),
+  );
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
   const createCollectionDialog = useDialogState();
   let uploading = $state(false);
@@ -125,6 +130,41 @@
     });
   }
 
+  async function handleRenameCollection(collection: Collection, newName: string) {
+    await runRemoteAction({
+      errorMessage: "Error renaming collection",
+      action: () =>
+        updateCollection({
+          id: collection.id,
+          newName,
+        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+    });
+  }
+
+  async function handleDeleteCollection(collection: Collection) {
+    await runRemoteAction({
+      errorMessage: "Error deleting collection",
+      action: () =>
+        deleteCollection({
+          id: collection.id,
+        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+    });
+  }
+
+  async function handleChangeCollectionColor(
+    collection: Collection,
+    newColorHue: number,
+  ) {
+    await runRemoteAction({
+      errorMessage: "Error changing collection color",
+      action: () =>
+        updateCollection({
+          id: collection.id,
+          newColorHue,
+        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+    });
+  }
+
   const viewer = $derived(await getAppViewer());
   const user = $derived(viewer);
 </script>
@@ -161,8 +201,11 @@
     </div>
 
     <CollectionsSection
-      {collectionPath}
+      collections={directCollections}
       onCreate={createCollectionDialog.open}
+      onRename={handleRenameCollection}
+      onDelete={handleDeleteCollection}
+      onChangeColor={handleChangeCollectionColor}
     />
 
     <SheetsSection

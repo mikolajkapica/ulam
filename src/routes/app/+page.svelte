@@ -15,13 +15,15 @@
   } from "$lib/features/app/api.remote";
   import {
     createCollection,
+    deleteCollection,
     getCollections,
     getDirectDescendantsOfCollection,
+    updateCollection,
   } from "$lib/features/collections/api.remote";
   import { ROOT_COLLECTION_PATH } from "$lib/utils/constants";
   import { runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
-  import type { Sheet } from "$lib/server/db/schema";
+  import type { Collection, Sheet } from "$lib/server/db/schema";
   import { useDialogState } from "./runes/use-dialog-state.svelte";
   import UserMenu from "$lib/features/account/components/user-menu.svelte";
 
@@ -39,6 +41,11 @@
     (Array.isArray(await sheetsRequest) ? await sheetsRequest : []) as Sheet[],
   );
   const collections = $derived(await getCollections());
+  const directCollections = $derived(
+    await getDirectDescendantsOfCollection({
+      collectionPath: ROOT_COLLECTION_PATH,
+    }),
+  );
 
   const createCollectionDialog = useDialogState();
   let uploading = $state(false);
@@ -130,6 +137,53 @@
         ),
     });
   }
+
+  async function handleRenameCollection(collection: Collection, newName: string) {
+    await runRemoteAction({
+      errorMessage: "Error renaming collection",
+      action: () =>
+        updateCollection({
+          id: collection.id,
+          newName,
+        }).updates(
+          getDirectDescendantsOfCollection({
+            collectionPath: ROOT_COLLECTION_PATH,
+          }),
+        ),
+    });
+  }
+
+  async function handleDeleteCollection(collection: Collection) {
+    await runRemoteAction({
+      errorMessage: "Error deleting collection",
+      action: () =>
+        deleteCollection({
+          id: collection.id,
+        }).updates(
+          getDirectDescendantsOfCollection({
+            collectionPath: ROOT_COLLECTION_PATH,
+          }),
+        ),
+    });
+  }
+
+  async function handleChangeCollectionColor(
+    collection: Collection,
+    newColorHue: number,
+  ) {
+    await runRemoteAction({
+      errorMessage: "Error changing collection color",
+      action: () =>
+        updateCollection({
+          id: collection.id,
+          newColorHue,
+        }).updates(
+          getDirectDescendantsOfCollection({
+            collectionPath: ROOT_COLLECTION_PATH,
+          }),
+        ),
+    });
+  }
 </script>
 
 <DropZone
@@ -145,8 +199,11 @@
     </div>
 
     <CollectionsSection
-      collectionPath={ROOT_COLLECTION_PATH}
+      collections={directCollections}
       onCreate={createCollectionDialog.open}
+      onRename={handleRenameCollection}
+      onDelete={handleDeleteCollection}
+      onChangeColor={handleChangeCollectionColor}
     />
 
     <SheetsSection
