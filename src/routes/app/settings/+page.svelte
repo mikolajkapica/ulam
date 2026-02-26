@@ -4,11 +4,51 @@
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import { Label } from "$lib/components/ui/label";
   import { Separator } from "$lib/components/ui/separator";
-  import { getUserSettings } from "$lib/features/settings/api.remote";
-  import { useSettingsUpdates } from "./runes/use-settings-updates.svelte";
+  import {
+    getUserSettings,
+    updateUserSettings,
+  } from "$lib/features/settings/api.remote";
+  import * as v from "valibot";
+  import { toast } from "svelte-sonner";
 
   const settings = await getUserSettings();
-  const settingsUpdates = useSettingsUpdates();
+
+  const defaultInputModeSchema = v.picklist(["text", "handwriting"]);
+  const defaultHighlightingSchema = v.picklist(["text", "tex", "typst"]);
+
+  async function updateDefaultInputMode(value: string) {
+    const parsed = v.safeParse(defaultInputModeSchema, value);
+    if (!parsed.success) {
+      toast("Invalid input mode.");
+      return;
+    }
+
+    try {
+      await updateUserSettings({
+        defaultInputMode: parsed.output,
+      }).updates(getUserSettings());
+    } catch (error) {
+      console.error("Failed to save setting defaultInputMode:", error);
+      toast("Couldn't save settings. Please try again.");
+    }
+  }
+
+  async function updateDefaultHighlighting(value: string) {
+    const parsed = v.safeParse(defaultHighlightingSchema, value);
+    if (!parsed.success) {
+      toast("Invalid highlighting mode.");
+      return;
+    }
+
+    try {
+      await updateUserSettings({
+        defaultHighlighting: parsed.output,
+      }).updates(getUserSettings());
+    } catch (error) {
+      console.error("Failed to save setting defaultHighlighting:", error);
+      toast("Couldn't save settings. Please try again.");
+    }
+  }
 </script>
 
 <div class="max-w-2xl mx-auto px-4 my-8">
@@ -30,7 +70,7 @@
     </p>
     <RadioGroup.Root
       value={settings.defaultInputMode}
-      onValueChange={settingsUpdates.updateDefaultInputMode}
+      onValueChange={updateDefaultInputMode}
     >
       <div class="flex items-center gap-2">
         <RadioGroup.Item value="text" />
@@ -53,7 +93,7 @@
     </p>
     <RadioGroup.Root
       value={settings.defaultHighlighting}
-      onValueChange={settingsUpdates.updateDefaultHighlighting}
+      onValueChange={updateDefaultHighlighting}
     >
       <div class="flex items-center gap-2">
         <RadioGroup.Item value="text" />
