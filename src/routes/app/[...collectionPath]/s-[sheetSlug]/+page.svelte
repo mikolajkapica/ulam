@@ -12,13 +12,7 @@
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import AnimatedEllipsis from "$lib/components/AnimatedEllipsis.svelte";
   import { Button } from "$lib/components/ui/button";
-  import {
-    FileText,
-    Plus,
-    RotateCcw,
-    ExternalLink,
-    Edit2,
-  } from "@lucide/svelte";
+  import { FileText, Plus, RotateCcw, ExternalLink, Pen } from "@lucide/svelte";
   import { toast } from "svelte-sonner";
 
   const collectionPath = $derived(page.params.collectionPath || "");
@@ -38,8 +32,8 @@
   );
   const rawBaseUrl = $derived(
     collectionPath
-      ? `/${collectionPath}/s-${sheetSlug}/raw`
-      : `/s-${sheetSlug}/raw`,
+      ? `/app/${collectionPath}/s-${sheetSlug}/raw`
+      : `/app/s-${sheetSlug}/raw`,
   );
   const getRawUrl = (uploadId: string, fileName: string | null) =>
     `${rawBaseUrl}/${encodeURIComponent(fileName ?? `upload-${uploadId}`)}?id=${uploadId}`;
@@ -141,8 +135,8 @@
 
       const newSlug = slugify(newName);
       const newPath = collectionPath
-        ? `/${collectionPath}/s-${newSlug}`
-        : `/s-${newSlug}`;
+        ? `/app/${collectionPath}/s-${newSlug}`
+        : `/app/s-${newSlug}`;
       goto(newPath, { invalidateAll: true });
     } catch (error) {
       console.error("Error renaming sheet:", error);
@@ -191,7 +185,7 @@
               class="h-8 w-8 rounded-md text-muted-foreground hover:text-foreground shrink-0"
               onclick={startEditingName}
             >
-              <Edit2 class="h-4 w-4" />
+              <Pen class="h-4 w-4" />
               <span class="sr-only">Rename sheet</span>
             </Button>
           {/if}

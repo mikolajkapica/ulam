@@ -2,7 +2,12 @@ import katex from "katex";
 import { Marked } from "marked";
 import markedKatex from "marked-katex-extension";
 
-const marked = new Marked(markedKatex());
+const markedWithKatex = new Marked(
+  markedKatex({
+    throwOnError: false,
+  }),
+);
+const markedWithoutKatex = new Marked();
 
 const MARKDOWN_CACHE_MAX_SIZE = 200;
 const markdownRenderCache = new Map<string, string>();
@@ -41,7 +46,7 @@ function maskCodeSegments(markdown: string): {
   return {
     text: protectedText,
     restore: (input: string) =>
-      input.replace(/@@CODE_SEGMENT_(\d+)@$lib/g, (_, index: string) => {
+      input.replace(/@@CODE_SEGMENT_(\d+)@@/g, (_, index: string) => {
         return segments[Number(index)] ?? "";
       }),
   };
@@ -67,7 +72,13 @@ export function renderMarkdown(markdown: string): string {
   }
 
   const withDisplayMath = renderDisplayMath(normalizeDisplayMath(markdown));
-  const parsed = marked.parse(withDisplayMath) as string;
+  let parsed: string;
+  try {
+    parsed = markedWithKatex.parse(withDisplayMath) as string;
+  } catch {
+    // Degrade gracefully when inline math is malformed.
+    parsed = markedWithoutKatex.parse(withDisplayMath) as string;
+  }
   markdownRenderCache.set(markdown, parsed);
 
   // Trim oldest cache entry to keep memory bounded.

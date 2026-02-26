@@ -9,25 +9,11 @@ import {
 
 export const GET: RequestHandler = async ({ params, url }) => {
   const userId = getAuthenticatedUserIdOrThrow();
-
   const uploadId = url.searchParams.get("id");
-  if (!uploadId) {
-    throw error(400, "Missing upload id");
-  }
-
   const sheetSlug = params.sheetSlug;
-  if (!sheetSlug) {
-    throw error(400, "Missing sheet slug");
-  }
-
   const collectionPath = params.collectionPath ?? "";
-  const collectionCondition =
-    collectionPath === ""
-      ? or(
-          eq(schema.collections.path, collectionPath),
-          isNull(schema.sheets.collectionId),
-        )
-      : eq(schema.collections.path, collectionPath);
+  if (!uploadId) throw error(400, "Missing upload id");
+  if (!sheetSlug) throw error(400, "Missing sheet slug");
 
   const upload = await getDb()
     .select({
@@ -55,7 +41,12 @@ export const GET: RequestHandler = async ({ params, url }) => {
         eq(schema.uploads.id, uploadId),
         eq(schema.uploads.userId, userId),
         eq(schema.sheets.slug, sheetSlug),
-        collectionCondition,
+        collectionPath === ""
+          ? or(
+              eq(schema.collections.path, collectionPath),
+              isNull(schema.sheets.collectionId),
+            )
+          : eq(schema.collections.path, collectionPath),
       ),
     )
     .get();
@@ -69,13 +60,15 @@ export const GET: RequestHandler = async ({ params, url }) => {
     throw error(404, "File not found");
   }
 
-  const rawFileName = upload.fileName ?? `${uploadId}`;
-  const asciiFileName = rawFileName.replace(/[^\x20-\x7E]/g, "_");
-  const encodedFileName = encodeURIComponent(rawFileName);
+  const fileName = upload.fileName ?? uploadId;
+  const asciiFileName = fileName
+    .replace(/[^\x20-\x7E]/g, "_")
+    .replace(/["\\]/g, "_");
+
   return new Response(object.body, {
     headers: {
-      "content-type": upload.mimeType || "application/octet-stream",
-      "content-disposition": `inline; filename="${asciiFileName}"; filename*=UTF-8''${encodedFileName}`,
+      "content-type": upload.mimeType ?? "application/octet-stream",
+      "content-disposition": `inline; filename="${asciiFileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
       "cache-control": "private, max-age=300",
     },
   });

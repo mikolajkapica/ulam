@@ -16,7 +16,6 @@
   const user = $derived(await getAppViewer());
 
   const rootCollectionId = $derived(await getAppRootCollectionId());
-  const resolvedRootCollectionId = $derived(rootCollectionId);
 
   let isCreateDialogOpen = $state(false);
 
@@ -41,11 +40,7 @@
 </script>
 
 <DropZone
-  onUpload={(files) =>
-    handleUpload({
-      files,
-      collectionId: resolvedRootCollectionId,
-    })}
+  onUpload={(files) => handleUpload({ files, collectionId: rootCollectionId })}
   class="relative min-h-screen"
 >
   <div class="mx-auto px-4 max-w-7xl space-y-8 my-8">
@@ -59,7 +54,7 @@
       onCreate={() => (isCreateDialogOpen = true)}
     />
 
-    <SheetsSection collectionPath="" collectionId={resolvedRootCollectionId} />
+    <SheetsSection collectionPath="" collectionId={rootCollectionId} />
   </div>
 </DropZone>
 
