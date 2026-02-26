@@ -36,8 +36,11 @@
   } from "$lib/problems/submission";
   import type { Feedback, SubmissionMode } from "$lib/problems/types";
   import { renderMarkdown, runRemoteAction } from "$lib/utils";
+  import {
+    cancelDebounced,
+    watchDebounced,
+  } from "$lib/utils/debounced-watch.svelte";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
-  import { useDebounce, watch } from "runed";
 
   const TEXT_SAVE_DEBOUNCE_MS = 350;
   const DRAWING_SAVE_DEBOUNCE_MS = 350;
@@ -68,40 +71,54 @@
   let feedback = $state<Feedback | null>(null);
   let lastDrawingFingerprint = "";
   let persistedDrawingFingerprint = "";
+  let currentDrawingFingerprint = "";
 
-  const debouncedSaveText = useDebounce(
-    () => {
+  const debouncedSaveText = watchDebounced({
+    source: () => userSolution,
+    delayMs: () => TEXT_SAVE_DEBOUNCE_MS,
+    run: (value) => {
       if (!activeProblemId) return;
       void updateProblemUserSolution({
         id: activeProblemId,
-        userSolution,
+        userSolution: value,
       });
     },
-    () => TEXT_SAVE_DEBOUNCE_MS,
-  );
+    isSynced: (value) => value === (problem.userSolution ?? ""),
+  });
 
-  const debouncedSaveInputMode = useDebounce(
-    () => {
+  const debouncedSaveInputMode = watchDebounced({
+    source: () => inputMode,
+    delayMs: () => INPUT_MODE_SAVE_DEBOUNCE_MS,
+    run: (value) => {
       if (!activeProblemId) return;
       void updateProblemInputMode({
         id: activeProblemId,
-        inputMode,
+        inputMode: value,
       });
     },
-    () => INPUT_MODE_SAVE_DEBOUNCE_MS,
-  );
+    isSynced: (value) => value === normalizeSubmissionMode(problem.lastInputMode),
+  });
 
-  const debouncedSaveDrawing = useDebounce(
-    () => {
+  const debouncedSaveDrawing = watchDebounced({
+    source: () => drawingStrokes,
+    delayMs: () => DRAWING_SAVE_DEBOUNCE_MS,
+    onValueChange: (value) => {
+      currentDrawingFingerprint = drawingFingerprint(value);
+      if (currentDrawingFingerprint !== lastDrawingFingerprint) {
+        lastDrawingFingerprint = currentDrawingFingerprint;
+        feedback = null;
+      }
+    },
+    run: (value) => {
       if (!activeProblemId) return;
       void updateProblemUserDrawing({
         id: activeProblemId,
-        userDrawing: toPersistedStrokes(drawingStrokes),
+        userDrawing: toPersistedStrokes(value),
       });
-      persistedDrawingFingerprint = drawingFingerprint(drawingStrokes);
+      persistedDrawingFingerprint = drawingFingerprint(value);
     },
-    () => DRAWING_SAVE_DEBOUNCE_MS,
-  );
+    isSynced: () => currentDrawingFingerprint === persistedDrawingFingerprint,
+  });
 
   usePollingRefresh({
     shouldPoll: () => {
@@ -111,54 +128,18 @@
     refresh: () => problemRequest.refresh(),
   });
 
-  watch(
-    () => userSolution,
-    () => {
-      if (userSolution === (problem.userSolution ?? "")) {
-        debouncedSaveText.cancel();
-        return;
-      }
-      debouncedSaveText();
-    },
-    { lazy: true },
-  );
-
-  watch(
-    () => inputMode,
-    () => {
-      if (inputMode === normalizeSubmissionMode(problem.lastInputMode)) {
-        debouncedSaveInputMode.cancel();
-        return;
-      }
-      debouncedSaveInputMode();
-    },
-    { lazy: true },
-  );
-
-  watch(
-    () => drawingStrokes,
-    () => {
-      const currentFingerprint = drawingFingerprint(drawingStrokes);
-      if (currentFingerprint !== lastDrawingFingerprint) {
-        lastDrawingFingerprint = currentFingerprint;
-        feedback = null;
-      }
-
-      if (currentFingerprint === persistedDrawingFingerprint) {
-        debouncedSaveDrawing.cancel();
-        return;
-      }
-      debouncedSaveDrawing();
-    },
-    { lazy: true },
-  );
+  const cancelPendingSaves = () => {
+    cancelDebounced(
+      debouncedSaveText,
+      debouncedSaveInputMode,
+      debouncedSaveDrawing,
+    );
+  };
 
   $effect(() => {
     if (!problem.id || problem.id === activeProblemId) return;
 
-    debouncedSaveText.cancel();
-    debouncedSaveInputMode.cancel();
-    debouncedSaveDrawing.cancel();
+    cancelPendingSaves();
 
     activeProblemId = problem.id;
     userSolution = problem.userSolution ?? "";
@@ -170,9 +151,7 @@
   });
 
   $effect(() => () => {
-    debouncedSaveText.cancel();
-    debouncedSaveInputMode.cancel();
-    debouncedSaveDrawing.cancel();
+    cancelPendingSaves();
   });
 
   const canCheckAnswer = $derived(
