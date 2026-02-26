@@ -16,23 +16,29 @@
     inputMode = $bindable<SubmissionMode>("text"),
     userSolution = $bindable(""),
     drawingStrokes = $bindable<Stroke[]>([]),
+    inputHeight = $bindable(500),
   }: {
     inputMode?: SubmissionMode;
     userSolution?: string;
     drawingStrokes?: Stroke[];
+    inputHeight?: number;
   } = $props();
 
   const MIN_INPUT_HEIGHT = 360;
   const MAX_INPUT_HEIGHT = 900;
 
-  let inputHeight = $state(500);
   let language = $state("text");
 
   let resizeSession: { startY: number; startHeight: number } | null = null;
+  const normalizedInputHeight = $derived(
+    Number.isFinite(inputHeight)
+      ? Math.min(MAX_INPUT_HEIGHT, Math.max(MIN_INPUT_HEIGHT, Math.round(inputHeight)))
+      : 500,
+  );
 
   function startResize(event: PointerEvent) {
     event.preventDefault();
-    resizeSession = { startY: event.clientY, startHeight: inputHeight };
+    resizeSession = { startY: event.clientY, startHeight: normalizedInputHeight };
     window.addEventListener("pointermove", onResizeMove);
     window.addEventListener("pointerup", stopResize);
   }
@@ -44,7 +50,10 @@
 
     const nextHeight =
       resizeSession.startHeight + (event.clientY - resizeSession.startY);
-    inputHeight = Math.min(MAX_INPUT_HEIGHT, Math.max(MIN_INPUT_HEIGHT, nextHeight));
+    inputHeight = Math.min(
+      MAX_INPUT_HEIGHT,
+      Math.max(MIN_INPUT_HEIGHT, nextHeight),
+    );
   }
 
   function stopResize() {
@@ -66,7 +75,7 @@
 
 <div
   class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
-  style:height={`${inputHeight}px`}
+  style:height={`${normalizedInputHeight}px`}
 >
   <Tabs bind:value={inputMode} class="gap-0 flex-1 flex flex-col h-full">
     <div class="w-full bg-muted shrink-0 flex items-center justify-between">

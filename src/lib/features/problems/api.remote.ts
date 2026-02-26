@@ -193,6 +193,28 @@ export const updateProblemInputMode = command(
   },
 );
 
+export const updateProblemDrawingBoardHeight = command(
+  v.object({
+    id: v.string(),
+    drawingBoardHeight: v.number(),
+  }),
+  async ({ id, drawingBoardHeight }) => {
+    const userId = getAuthenticatedUserIdOrThrow();
+    const db = getDb();
+    const normalizedHeight = Math.max(
+      360,
+      Math.min(900, Math.round(drawingBoardHeight)),
+    );
+
+    await db
+      .update(schema.problems)
+      .set({ drawingBoardHeight: normalizedHeight })
+      .where(
+        and(eq(schema.problems.id, id), eq(schema.problems.userId, userId)),
+      );
+  },
+);
+
 export const extractProblems = command(
   v.object({
     sheetId: v.string(),

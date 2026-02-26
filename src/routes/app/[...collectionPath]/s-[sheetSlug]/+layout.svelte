@@ -38,9 +38,8 @@
     problemTitlesRequest ? await problemTitlesRequest : null,
   );
   const uploadsRequest = $derived(
-    sheet && !problemId ? getSheetUploads({ sheetId: sheet.id }) : null,
+    sheet && !problemId ? getSheetUploads({ sheetId: sheet.id }) : [],
   );
-  const uploadsData = $derived(uploadsRequest ? await uploadsRequest : null);
   const sheetName = $derived(sheet?.name ?? "Sheet");
   const sheetState = $derived(
     problemTitlesData?.sheetState ?? sheet?.state ?? null,
@@ -58,18 +57,9 @@
       ? problemTitlesData.problems
       : []) as ProblemListItem[],
   );
-  const uploads = $derived(
-    (Array.isArray(uploadsData) ? uploadsData : []) as ProblemListUpload[],
-  );
 
-  const { listGroups } = useProblemListGroups({
-    problems: () => problems,
-    uploads: () => uploads,
-    sheetState: () => sheetState,
-  });
-  const { ui, isGroupCollapsed, toggleGroup, closeDrawer } = useProblemListUi();
+  const uploads = $derived(await uploadsRequest);
 
-  let readyWithoutProblemsPollAttempts = $state(0);
   usePollingRefresh({
     shouldPoll: () =>
       sheetState === "processing" ||
@@ -87,6 +77,15 @@
     },
     interval: 1500,
   });
+
+  const { listGroups } = useProblemListGroups({
+    problems: () => problems,
+    uploads: () => uploads,
+    sheetState: () => sheetState,
+  });
+
+  let readyWithoutProblemsPollAttempts = $state(0);
+  const { ui, isGroupCollapsed, toggleGroup, closeDrawer } = useProblemListUi();
 </script>
 
 {#if sheet}

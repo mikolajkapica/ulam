@@ -16,6 +16,11 @@
   import { renderMarkdown } from "$lib/utils";
   import ProblemInput from "./problem-input.svelte";
 
+  const DEFAULT_DRAWING_BOARD_HEIGHT = 500;
+  const MIN_DRAWING_BOARD_HEIGHT = 360;
+  const MAX_DRAWING_BOARD_HEIGHT = 900;
+  const DRAWING_BOARD_HEIGHT_SAVE_DEBOUNCE_MS = 150;
+
   let {
     problemId,
     statement,
@@ -23,9 +28,11 @@
     persistedUserSolution,
     persistedUserDrawing,
     persistedInputMode,
+    persistedDrawingBoardHeight,
     onSaveUserSolution,
     onSaveUserDrawing,
     onSaveInputMode,
+    onSaveDrawingBoardHeight,
     onCheckAnswer,
   }: {
     problemId: string;
@@ -34,9 +41,14 @@
     persistedUserSolution: string | null;
     persistedUserDrawing: unknown;
     persistedInputMode: unknown;
+    persistedDrawingBoardHeight: number | null;
     onSaveUserSolution: ProblemDraftSaveHandlers["onSaveUserSolution"];
     onSaveUserDrawing: ProblemDraftSaveHandlers["onSaveUserDrawing"];
     onSaveInputMode: ProblemDraftSaveHandlers["onSaveInputMode"];
+    onSaveDrawingBoardHeight: (input: {
+      id: string;
+      drawingBoardHeight: number;
+    }) => void | Promise<void>;
     onCheckAnswer: (payload: {
       statement: string;
       agentSolution: string;
@@ -45,6 +57,17 @@
       drawingImageData?: string;
     }) => Promise<Feedback | null>;
   } = $props();
+
+  function normalizeDrawingBoardHeight(raw: number | null | undefined) {
+    if (!Number.isFinite(raw)) {
+      return DEFAULT_DRAWING_BOARD_HEIGHT;
+    }
+
+    return Math.max(
+      MIN_DRAWING_BOARD_HEIGHT,
+      Math.min(MAX_DRAWING_BOARD_HEIGHT, Math.round(raw as number)),
+    );
+  }
 
   const draftModel = useProblemDraft({
     source: () => ({
@@ -71,6 +94,36 @@
   const renderedFeedbackDetails = $derived(
     feedback ? renderMarkdown(feedback.details) : "",
   );
+  const normalizedPersistedDrawingBoardHeight = $derived(
+    normalizeDrawingBoardHeight(persistedDrawingBoardHeight),
+  );
+
+  function getInitialDrawingBoardHeight() {
+    return normalizeDrawingBoardHeight(persistedDrawingBoardHeight);
+  }
+
+  let drawingBoardHeight = $state(getInitialDrawingBoardHeight());
+
+  $effect(() => {
+    drawingBoardHeight = normalizeDrawingBoardHeight(persistedDrawingBoardHeight);
+  });
+
+  $effect(() => {
+    if (drawingBoardHeight === normalizedPersistedDrawingBoardHeight) {
+      return;
+    }
+
+    const id = problemId;
+    const drawingBoardHeightToSave = drawingBoardHeight;
+    const saveTimeout = setTimeout(() => {
+      void onSaveDrawingBoardHeight({
+        id,
+        drawingBoardHeight: drawingBoardHeightToSave,
+      });
+    }, DRAWING_BOARD_HEIGHT_SAVE_DEBOUNCE_MS);
+
+    return () => clearTimeout(saveTimeout);
+  });
 
   $effect(() => {
     const currentFingerprint = `${problemId}:${draftModel.submissionFingerprint}`;
@@ -125,6 +178,7 @@
     bind:inputMode={draftModel.draft.inputMode}
     bind:userSolution={draftModel.draft.userSolution}
     bind:drawingStrokes={draftModel.draft.drawingStrokes}
+    bind:inputHeight={drawingBoardHeight}
   />
 
   <div class="flex items-center gap-3">

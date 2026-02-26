@@ -4,6 +4,7 @@
     checkAnswer,
     getProblemByPath,
     retryProblemSolving,
+    updateProblemDrawingBoardHeight,
     updateProblemInputMode,
     updateProblemUserDrawing,
     updateProblemUserSolution,
@@ -69,6 +70,13 @@
     void updateProblemInputMode({ id, inputMode });
   }
 
+  function handleSaveDrawingBoardHeight(payload: {
+    id: string;
+    drawingBoardHeight: number;
+  }) {
+    void updateProblemDrawingBoardHeight(payload);
+  }
+
   async function handleCheckAnswer(payload: {
     statement: string;
     agentSolution: string;
@@ -112,9 +120,11 @@
       persistedUserSolution={problem.userSolution}
       persistedUserDrawing={problem.userDrawing}
       persistedInputMode={problem.lastInputMode}
+      persistedDrawingBoardHeight={problem.drawingBoardHeight}
       onSaveUserSolution={handleSaveUserSolution}
       onSaveUserDrawing={handleSaveUserDrawing}
       onSaveInputMode={handleSaveInputMode}
+      onSaveDrawingBoardHeight={handleSaveDrawingBoardHeight}
       onCheckAnswer={handleCheckAnswer}
     />
 
