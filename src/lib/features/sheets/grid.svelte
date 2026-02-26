@@ -55,7 +55,11 @@
   async function onFileChange(e: Event) {
     const target = e.target as HTMLInputElement;
 
-    if (stableCollectionId !== null && target.files && target.files.length > 0) {
+    if (
+      stableCollectionId !== null &&
+      target.files &&
+      target.files.length > 0
+    ) {
       await handleUpload({
         files: Array.from(target.files),
         collectionId: stableCollectionId,
@@ -94,7 +98,12 @@
   }
 
   async function handleDelete() {
-    if (!activeSheet || !activeSheet.collectionId || stableCollectionId === null) return;
+    if (
+      !activeSheet ||
+      !activeSheet.collectionId ||
+      stableCollectionId === null
+    )
+      return;
     const sheet = activeSheet;
     await runRemoteAction({
       errorMessage: "Error deleting sheet",
@@ -167,7 +176,3 @@
     onCancel={() => {}}
   />
 {/if}
-
-
-
-

@@ -3,7 +3,11 @@ type SheetNameSource = {
   name: string;
 };
 
-export function useSheetNameEditor({ source }: { source: () => SheetNameSource }) {
+export function useSheetNameEditor({
+  source,
+}: {
+  source: () => SheetNameSource;
+}) {
   const initialSource = source();
 
   const state = $state({

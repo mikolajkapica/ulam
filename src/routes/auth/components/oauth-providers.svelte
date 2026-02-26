@@ -42,4 +42,3 @@
     Continue with GitHub
   </Button>
 </div>
-

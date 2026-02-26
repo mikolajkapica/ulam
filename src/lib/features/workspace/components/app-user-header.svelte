@@ -23,5 +23,3 @@
   </div>
   <UserMenu {user} />
 </div>
-
-

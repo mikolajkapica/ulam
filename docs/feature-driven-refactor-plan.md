@@ -1,6 +1,7 @@
 # Feature-Driven Refactor Plan (No Context Files, Route-Specific Polling)
 
 ## Goals
+
 - Co-locate single-route code under `src/routes/**`.
 - Keep cross-route domain logic in `src/lib/features/**`.
 - Keep generic/headless UI in `src/lib/ui/**`.
@@ -109,12 +110,14 @@ src/
 ```
 
 ## Polling Ownership
+
 - `s-[sheetSlug]/+layout.svelte`: poll only sheet meta + problem list.
 - `s-[sheetSlug]/+page.svelte`: poll only uploads for the files panel.
 - `p-[problemId]/+page.svelte`: poll only selected problem data.
 - Remove duplicate sheet polling across parent/child routes.
 
 ## Execution Order
+
 1. Create target folders and move route-only files first.
 2. Extract route runes from bloated route files.
 3. Enforce route-owned polling only.

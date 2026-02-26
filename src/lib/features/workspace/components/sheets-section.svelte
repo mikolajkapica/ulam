@@ -15,4 +15,3 @@
   </div>
   <SheetsGrid {collectionPath} {collectionId} />
 </div>
-

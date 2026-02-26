@@ -25,13 +25,10 @@ export function useProblemListPolling({
       (sheetState() === "ready" &&
         problemCount() === 0 &&
         uploadCount() > 0 &&
-        readyWithoutProblemsPollAttempts <
-          maxReadyWithoutProblemsPollAttempts),
+        readyWithoutProblemsPollAttempts < maxReadyWithoutProblemsPollAttempts),
     refresh: () => {
       const isReadyWithoutProblems =
-        sheetState() === "ready" &&
-        problemCount() === 0 &&
-        uploadCount() > 0;
+        sheetState() === "ready" && problemCount() === 0 && uploadCount() > 0;
 
       readyWithoutProblemsPollAttempts = isReadyWithoutProblems
         ? readyWithoutProblemsPollAttempts + 1

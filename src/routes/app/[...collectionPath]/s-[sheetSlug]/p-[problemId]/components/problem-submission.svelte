@@ -4,9 +4,7 @@
     FEEDBACK_HEADING_BY_VERDICT,
     FEEDBACK_TONE_BY_VERDICT,
   } from "$lib/features/problems/feedback";
-  import {
-    getDrawingImageBase64,
-  } from "$lib/features/problems/drawing";
+  import { getDrawingImageBase64 } from "$lib/features/problems/drawing";
   import { getSubmissionForFeedback } from "$lib/features/problems/submission";
   import type { Feedback, SubmissionMode } from "$lib/features/problems/types";
   import {
@@ -87,9 +85,7 @@
 
   const hasAgentSolution = $derived(Boolean(agentSolution));
   const canCheckAnswer = $derived(
-    Boolean(
-      !isChecking && hasAgentSolution && draftModel.hasSubmissionContent,
-    ),
+    Boolean(!isChecking && hasAgentSolution && draftModel.hasSubmissionContent),
   );
   const renderedFeedbackDetails = $derived(
     feedback ? renderMarkdown(feedback.details) : "",
@@ -105,7 +101,9 @@
   let drawingBoardHeight = $state(getInitialDrawingBoardHeight());
 
   $effect(() => {
-    drawingBoardHeight = normalizeDrawingBoardHeight(persistedDrawingBoardHeight);
+    drawingBoardHeight = normalizeDrawingBoardHeight(
+      persistedDrawingBoardHeight,
+    );
   });
 
   $effect(() => {
@@ -199,7 +197,9 @@
 </section>
 
 {#if feedback}
-  <section class={`rounded-md p-4 ${FEEDBACK_TONE_BY_VERDICT[feedback.verdict]}`}>
+  <section
+    class={`rounded-md p-4 ${FEEDBACK_TONE_BY_VERDICT[feedback.verdict]}`}
+  >
     <h3 class="font-semibold mb-2">
       {FEEDBACK_HEADING_BY_VERDICT[feedback.verdict]}
     </h3>
@@ -208,6 +208,3 @@
     </div>
   </section>
 {/if}
-
-
-

@@ -1,5 +1,8 @@
 import type { Stroke } from "$lib/features/problems/stroke";
-import { drawingFingerprint, parseStoredStrokes } from "$lib/features/problems/drawing";
+import {
+  drawingFingerprint,
+  parseStoredStrokes,
+} from "$lib/features/problems/drawing";
 import { normalizeSubmissionMode } from "$lib/features/problems/submission";
 import type { SubmissionMode } from "$lib/features/problems/types";
 
@@ -30,9 +33,7 @@ export type SaveInputModeInput = {
 };
 
 export type ProblemDraftSaveHandlers = {
-  onSaveUserSolution: (
-    input: SaveUserSolutionInput,
-  ) => void | Promise<void>;
+  onSaveUserSolution: (input: SaveUserSolutionInput) => void | Promise<void>;
   onSaveUserDrawing: (input: SaveUserDrawingInput) => void | Promise<void>;
   onSaveInputMode: (input: SaveInputModeInput) => void | Promise<void>;
 };
@@ -175,4 +176,3 @@ export function useProblemDraft({
     },
   };
 }
-

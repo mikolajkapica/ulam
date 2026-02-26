@@ -47,11 +47,13 @@
     <p class="text-sm text-destructive">
       {errorMessage || "Problem solving failed."}
     </p>
-    <Button variant="outline" size="sm" onclick={handleRetry} disabled={isRetrying}>
+    <Button
+      variant="outline"
+      size="sm"
+      onclick={handleRetry}
+      disabled={isRetrying}
+    >
       {isRetrying ? "Retrying..." : "Retry"}
     </Button>
   </div>
 {/if}
-
-
-

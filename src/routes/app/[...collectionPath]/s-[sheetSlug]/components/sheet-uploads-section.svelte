@@ -41,13 +41,17 @@
 
 <section class="space-y-4">
   <div class="flex items-center justify-between">
-    <h2 class="text-sm font-bold uppercase tracking-widest text-muted-foreground/80">
+    <h2
+      class="text-sm font-bold uppercase tracking-widest text-muted-foreground/80"
+    >
       Files
     </h2>
   </div>
 
   {#if uploads.length > 0}
-    <div class="grid grid-cols-1 divide-y border rounded-lg overflow-hidden bg-card/30">
+    <div
+      class="grid grid-cols-1 divide-y border rounded-lg overflow-hidden bg-card/30"
+    >
       {#each uploads as upload (upload.id)}
         <div class="flex items-center justify-between gap-4 p-4 group">
           <div class="flex items-center gap-4 min-w-0">
@@ -77,7 +81,9 @@
               >
                 {upload.fileName ?? `Upload ${upload.id}`}
               </a>
-              <span class="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider">
+              <span
+                class="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider"
+              >
                 {#if upload.mimeType === "application/pdf"}
                   PDF Document
                 {:else if upload.mimeType.startsWith("image/")}
@@ -113,7 +119,9 @@
       >
         <Plus class="h-6 w-6 text-muted-foreground/40" />
       </div>
-      <p class="text-sm font-medium text-muted-foreground">No resources available.</p>
+      <p class="text-sm font-medium text-muted-foreground">
+        No resources available.
+      </p>
       <p class="text-xs text-muted-foreground/60 mt-1">
         Upload PDF or Image files to start processing.
       </p>

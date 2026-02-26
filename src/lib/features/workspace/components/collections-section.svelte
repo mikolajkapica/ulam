@@ -22,4 +22,3 @@
   </div>
   <CollectionsGrid {collectionPath} />
 </div>
-

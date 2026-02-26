@@ -32,13 +32,19 @@
   let resizeSession: { startY: number; startHeight: number } | null = null;
   const normalizedInputHeight = $derived(
     Number.isFinite(inputHeight)
-      ? Math.min(MAX_INPUT_HEIGHT, Math.max(MIN_INPUT_HEIGHT, Math.round(inputHeight)))
+      ? Math.min(
+          MAX_INPUT_HEIGHT,
+          Math.max(MIN_INPUT_HEIGHT, Math.round(inputHeight)),
+        )
       : 500,
   );
 
   function startResize(event: PointerEvent) {
     event.preventDefault();
-    resizeSession = { startY: event.clientY, startHeight: normalizedInputHeight };
+    resizeSession = {
+      startY: event.clientY,
+      startHeight: normalizedInputHeight,
+    };
     window.addEventListener("pointermove", onResizeMove);
     window.addEventListener("pointerup", stopResize);
   }
@@ -80,23 +86,15 @@
   <Tabs bind:value={inputMode} class="gap-0 flex-1 flex flex-col h-full">
     <div class="w-full bg-muted shrink-0 flex items-center justify-between">
       <TabsList>
-        <TabsTrigger
-          value="draw"
-        >
-          Draw
-        </TabsTrigger>
-        <TabsTrigger
-          value="text"
-        >
-          Type
-        </TabsTrigger>
+        <TabsTrigger value="draw">Draw</TabsTrigger>
+        <TabsTrigger value="text">Type</TabsTrigger>
       </TabsList>
     </div>
 
     <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
       <TextareaWithLineNumbers
         bind:value={userSolution}
-        bind:language={language}
+        bind:language
         placeholder="Your solution..."
         class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
         spellcheck="false"
@@ -122,7 +120,10 @@
       </div>
     </TabsContent>
 
-    <TabsContent value="draw" class="m-0 p-0 border-none shadow-none flex-1 relative h-full">
+    <TabsContent
+      value="draw"
+      class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
+    >
       <div class="h-full w-full">
         <HandwritingInput bind:strokes={drawingStrokes} />
       </div>
@@ -139,4 +140,3 @@
     <GripHorizontal class="w-4 h-4 text-muted-foreground" />
   </div>
 </div>
-

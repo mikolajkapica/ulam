@@ -11,4 +11,3 @@ export const FEEDBACK_HEADING_BY_VERDICT: Record<FeedbackVerdict, string> = {
   partially_correct: "Partially correct",
   incorrect: "Incorrect",
 };
-

@@ -41,9 +41,7 @@ export const getProblemTitlesForSheet = query(v.string(), async (sheetId) => {
       state: schema.sheets.state,
     })
     .from(schema.sheets)
-    .where(
-      and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
-    )
+    .where(and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)))
     .get();
 
   if (!sheet) {

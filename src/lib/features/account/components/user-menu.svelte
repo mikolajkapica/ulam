@@ -124,7 +124,11 @@
     title={triggerTitle}
   >
     {#if user?.image}
-      <img src={user.image} alt={displayName} class="h-full w-full object-cover" />
+      <img
+        src={user.image}
+        alt={displayName}
+        class="h-full w-full object-cover"
+      />
     {:else}
       <span>{initials}</span>
     {/if}
@@ -144,7 +148,10 @@
       <Settings />
       Settings
     </DropdownMenu.Item>
-    <DropdownMenu.Item disabled={isBillingRedirectPending} onclick={handleSubscription}>
+    <DropdownMenu.Item
+      disabled={isBillingRedirectPending}
+      onclick={handleSubscription}
+    >
       <CreditCard />
       {#if isBillingRedirectPending}
         Redirecting...
@@ -163,5 +170,3 @@
     </DropdownMenu.Item>
   </DropdownMenu.Content>
 </DropdownMenu.Root>
-
-

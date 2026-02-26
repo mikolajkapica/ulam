@@ -61,7 +61,9 @@
       : null,
   );
   const uploads = $derived(
-    (Array.isArray(await uploadsRequest) ? await uploadsRequest : []) as UploadModel[],
+    (Array.isArray(await uploadsRequest)
+      ? await uploadsRequest
+      : []) as UploadModel[],
   );
   const rawBaseUrl = $derived(
     collectionPath
@@ -176,6 +178,3 @@
     {/if}
   </div>
 {/if}
-
-
-

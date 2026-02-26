@@ -15,7 +15,9 @@ export type ProblemListGroup = {
   pendingCount: number;
 };
 
-function groupProblemsBySource(problemItems: ProblemListItem[]): ProblemListGroup[] {
+function groupProblemsBySource(
+  problemItems: ProblemListItem[],
+): ProblemListGroup[] {
   const grouped: Record<string, ProblemListGroup> = {};
 
   for (const problem of problemItems) {
@@ -39,7 +41,9 @@ function groupProblemsBySource(problemItems: ProblemListItem[]): ProblemListGrou
   return Object.values(grouped);
 }
 
-function groupPendingUploads(uploadItems: ProblemListUpload[]): ProblemListGroup[] {
+function groupPendingUploads(
+  uploadItems: ProblemListUpload[],
+): ProblemListGroup[] {
   const grouped: Record<string, ProblemListGroup> = {};
 
   for (const upload of uploadItems) {

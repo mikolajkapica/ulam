@@ -41,7 +41,6 @@
 
   const viewer = $derived(await getAppViewer());
   const user = $derived(viewer);
-
 </script>
 
 <DropZone
@@ -89,9 +88,3 @@
     onCancel={() => {}}
   />
 </ClientOnly>
-
-
-
-
-
-

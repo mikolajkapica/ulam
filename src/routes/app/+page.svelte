@@ -5,7 +5,10 @@
   import SheetsSection from "$lib/features/workspace/components/sheets-section.svelte";
   import { handleUpload } from "$lib/features/sheets/upload";
   import CreateCollectionDialog from "$lib/features/collections/dialogs/create-collection-dialog.svelte";
-  import { getAppRootCollectionId, getAppViewer } from "$lib/features/app/api.remote";
+  import {
+    getAppRootCollectionId,
+    getAppViewer,
+  } from "$lib/features/app/api.remote";
   import {
     createCollection,
     getDirectDescendantsOfCollection,
@@ -62,9 +65,3 @@
   onConfirm={handleCreateCollection}
   onCancel={() => {}}
 />
-
-
-
-
-
-

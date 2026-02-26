@@ -25,18 +25,15 @@
 
 <header class="flex flex-col md:flex-row md:items-end justify-between gap-6">
   <div class="space-y-1.5 w-full md:w-auto">
-    <SheetNameEditor
-      sheetId={sheet.id}
-      sheetName={sheet.name}
-      onRename={onRename}
-    />
+    <SheetNameEditor sheetId={sheet.id} sheetName={sheet.name} {onRename} />
 
     <div class="flex items-center text-sm text-muted-foreground font-medium">
       {#if sheet.state === "ready"}
         <span
           class="bg-secondary/50 px-2 py-0.5 rounded text-secondary-foreground text-xs uppercase tracking-wide"
         >
-          {sheet.problemCount} {sheet.problemCount === 1 ? "problem" : "problems"}
+          {sheet.problemCount}
+          {sheet.problemCount === 1 ? "problem" : "problems"}
         </span>
       {:else if sheet.state === "processing"}
         <span
@@ -63,6 +60,3 @@
     </div>
   </div>
 </header>
-
-
-

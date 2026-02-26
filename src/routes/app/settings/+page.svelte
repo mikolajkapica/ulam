@@ -70,6 +70,3 @@
     </RadioGroup.Root>
   </section>
 </div>
-
-
-

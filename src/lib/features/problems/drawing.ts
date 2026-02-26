@@ -67,7 +67,8 @@ export function parseStoredStrokes(raw: unknown): Stroke[] {
       })),
       color: stroke.color,
       size: stroke.size,
-      pathData: typeof stroke.pathData === "string" ? stroke.pathData : undefined,
+      pathData:
+        typeof stroke.pathData === "string" ? stroke.pathData : undefined,
       maxY: typeof stroke.maxY === "number" ? stroke.maxY : undefined,
     }));
 }
@@ -153,4 +154,3 @@ export function getDrawingImageBase64(strokes: Stroke[]): string | undefined {
   const data = canvas.toDataURL("image/png").split(",")[1];
   return data || undefined;
 }
-
