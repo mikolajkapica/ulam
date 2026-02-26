@@ -1,5 +1,6 @@
 <script lang="ts">
-  import CollectionsGrid from "$lib/features/collections/grid.svelte";
+  import Card from "$lib/features/collections/card.svelte";
+  import * as ContextMenu from "$lib/components/ui/context-menu";
   import { BookOpen, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import type { Collection } from "$lib/server/db/schema";
@@ -34,6 +35,10 @@
     }
   }
 
+  function getCollectionHref(collection: Collection) {
+    return `/app/${collection.path}`;
+  }
+
 </script>
 
 <div>
@@ -47,12 +52,47 @@
       New collection
     </Button>
   </div>
-  <CollectionsGrid
-    {collections}
-    onRename={(collection) => openDialog("rename", collection)}
-    onDelete={(collection) => openDialog("delete", collection)}
-    onChangeColor={(collection) => openDialog("color", collection)}
-  />
+  {#if collections.length > 0}
+    <div class="flex flex-wrap gap-3 sm:gap-4">
+      {#each collections as collection (collection.id)}
+        <ContextMenu.Root>
+          <ContextMenu.Trigger class="contents">
+            <a href={getCollectionHref(collection)} class="contents">
+              <Card {collection} />
+            </a>
+          </ContextMenu.Trigger>
+          <ContextMenu.Content class="w-48">
+            <ContextMenu.Item
+              onclick={() => openDialog("rename", collection)}
+              onkeydown={(e) => {
+                if (e.key === "Enter") openDialog("rename", collection);
+              }}
+            >
+              Rename
+            </ContextMenu.Item>
+            <ContextMenu.Item
+              onclick={() => openDialog("color", collection)}
+              onkeydown={(e) => {
+                if (e.key === "Enter") openDialog("color", collection);
+              }}
+            >
+              Change color
+            </ContextMenu.Item>
+            <ContextMenu.Item
+              onclick={() => openDialog("delete", collection)}
+              onkeydown={(e) => {
+                if (e.key === "Enter") openDialog("delete", collection);
+              }}
+            >
+              Delete
+            </ContextMenu.Item>
+          </ContextMenu.Content>
+        </ContextMenu.Root>
+      {/each}
+    </div>
+  {:else}
+    <p class="text-sm text-muted-foreground">No collections yet</p>
+  {/if}
 </div>
 
 {#if activeCollection !== null}
@@ -60,36 +100,21 @@
     collection={activeCollection}
     isOpen={activeDialog === "rename"}
     onOpenChange={handleDialogOpenChange}
-    onConfirm={(newName) => {
-      if (activeCollection === null) {
-        return;
-      }
-      return onRename(activeCollection, newName);
-    }}
+    onConfirm={(newName) => onRename(activeCollection, newName)}
     onCancel={() => {}}
   />
   <DeleteCollectionDialog
     collection={activeCollection}
     isOpen={activeDialog === "delete"}
     onOpenChange={handleDialogOpenChange}
-    onConfirm={() => {
-      if (activeCollection === null) {
-        return;
-      }
-      return onDelete(activeCollection);
-    }}
+    onConfirm={() => onDelete(activeCollection)}
     onCancel={() => {}}
   />
   <ChangeCollectionColorDialog
     collection={activeCollection}
     isOpen={activeDialog === "color"}
     onOpenChange={handleDialogOpenChange}
-    onConfirm={(newColorHue) => {
-      if (activeCollection === null) {
-        return;
-      }
-      return onChangeColor(activeCollection, newColorHue);
-    }}
+    onConfirm={(newColorHue) => onChangeColor(activeCollection, newColorHue)}
     onCancel={() => {}}
   />
 {/if}
