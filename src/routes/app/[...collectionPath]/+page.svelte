@@ -49,25 +49,35 @@
   let uploading = $state(false);
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
-  const isRootPath = $derived(collectionPath === "");
-  const collection = $derived(await getCollectionByPath({ collectionPath }));
-  const collectionId = $derived(collection.id);
-  const sheetsRequest = $derived(getSheetsByCollectionId(collectionId));
-  const sheets = $derived(await sheetsRequest);
-  const collections = $derived(await getCollections());
-  const directCollections = $derived(
-    await getDirectDescendantsOfCollection({ collectionPath }),
+
+  const [collection, directCollections, user] = $derived(
+    await Promise.all([
+      getCollectionByPath({ collectionPath }),
+      getDirectDescendantsOfCollection({ collectionPath }),
+      getAppViewer(),
+    ]),
   );
-  const colors = $derived(textBookColors(collection?.colorHue ?? 0));
-  const viewer = $derived(await getAppViewer());
-  const user = $derived(viewer);
+
+  const sheetsRequest = $derived(getSheetsByCollectionId(collection.id));
+  const sheets = $derived(await sheetsRequest);
 
   usePollingRefresh({
     shouldPoll: () => sheets.some((sheet) => sheet.state === "processing"),
-    refresh: () => {
-      sheetsRequest.refresh();
-    },
+    refresh: () => sheetsRequest.refresh(),
   });
+
+  async function handleSheetUpload(files: File[]) {
+    if (files.length === 0) {
+      return;
+    }
+
+    uploading = true;
+    try {
+      await handleUpload({ files, collectionId: collection.id });
+    } finally {
+      uploading = false;
+    }
+  }
 
   async function handleCreateCollection(name: string) {
     await runRemoteAction({
@@ -120,19 +130,6 @@
     });
   }
 
-  async function handleSheetUpload(files: File[]) {
-    if (files.length === 0) {
-      return;
-    }
-
-    uploading = true;
-    try {
-      await handleUpload({ files, collectionId });
-    } finally {
-      uploading = false;
-    }
-  }
-
   async function handleRenameSheet(sheet: Sheet, newName: string) {
     await runRemoteAction({
       errorMessage: "Error renaming sheet",
@@ -141,7 +138,7 @@
           id: sheet.id,
           oldCollectionId: sheet.collectionId,
           newName,
-        }).updates(getSheetsByCollectionId(collectionId)),
+        }).updates(getSheetsByCollectionId(collection.id)),
     });
   }
 
@@ -156,7 +153,7 @@
         deleteSheet({
           id: sheet.id,
           collectionId: sheet.collectionId,
-        }).updates(getSheetsByCollectionId(collectionId)),
+        }).updates(getSheetsByCollectionId(collection.id)),
     });
   }
 
@@ -168,27 +165,21 @@
           id: sheet.id,
           oldCollectionId: sheet.collectionId,
           newCollectionId,
-        }).updates(getSheetsByCollectionId(collectionId)),
+        }).updates(getSheetsByCollectionId(collection.id)),
     });
   }
 </script>
 
 <DropZone onUpload={handleSheetUpload} class="relative min-h-screen">
-  {#if !isRootPath}
+  {#if collectionPath !== ""}
     <div
       class="h-1 w-screen mb-8"
-      style="background-color: {colors.line}"
+      style="background-color: {textBookColors(collection.colorHue).line}"
     ></div>
   {/if}
 
-  <div class="mx-auto px-4 max-w-7xl space-y-8" class:my-8={isRootPath}>
-    <WorkspaceHeader
-      {isRootPath}
-      {collectionPath}
-      collectionName={collection.name}
-      sheetCount={sheets.length}
-      {user}
-    />
+  <div class="mx-auto px-4 max-w-7xl space-y-8">
+    <WorkspaceHeader {collectionPath} collectionName={collection.name} {user} />
 
     <CollectionsSection
       collections={directCollections}
@@ -272,12 +263,14 @@
 {/if}
 
 {#if dialog.kind === "moveSheet"}
-  <MoveSheetDialog
-    sheet={dialog.sheet}
-    {collections}
-    isOpen={true}
-    onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-    onConfirm={(newId) => handleMoveSheet(dialog.sheet!, newId)}
-    onCancel={() => (dialog = { kind: null })}
-  />
+  {#await getCollections() then collections}
+    <MoveSheetDialog
+      sheet={dialog.sheet}
+      {collections}
+      isOpen={true}
+      onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
+      onConfirm={(newId) => handleMoveSheet(dialog.sheet!, newId)}
+      onCancel={() => (dialog = { kind: null })}
+    />
+  {/await}
 {/if}

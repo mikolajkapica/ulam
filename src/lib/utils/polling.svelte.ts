@@ -5,7 +5,7 @@ export function usePollingRefresh({
   refresh,
   interval = 1000,
 }: {
-  shouldPoll: () => boolean;
+  shouldPoll: () => boolean | Promise<boolean>;
   refresh: () => void | Promise<void>;
   interval?: number;
 }) {
@@ -14,7 +14,7 @@ export function usePollingRefresh({
   let isRefreshInFlight = false;
 
   async function runRefresh() {
-    if (!shouldPoll() || isRefreshInFlight) {
+    if (!(await shouldPoll()) || isRefreshInFlight) {
       return;
     }
 
@@ -57,10 +57,21 @@ export function usePollingRefresh({
       return;
     }
 
-    if (shouldPoll()) {
-      start();
+    const result = shouldPoll();
+    if (result instanceof Promise) {
+      result.then((shouldStart) => {
+        if (shouldStart) {
+          start();
+        } else {
+          stop();
+        }
+      });
     } else {
-      stop();
+      if (result) {
+        start();
+      } else {
+        stop();
+      }
     }
   });
 

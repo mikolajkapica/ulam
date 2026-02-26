@@ -9,21 +9,17 @@
   };
 
   let {
-    isRootPath,
     collectionPath,
     collectionName,
-    sheetCount,
     user = null,
   } = $props<{
-    isRootPath: boolean;
     collectionPath: string;
     collectionName: string;
-    sheetCount: number;
     user?: UserLike | null;
   }>();
 </script>
 
-{#if isRootPath}
+{#if collectionPath === ""}
   <div class="flex items-center justify-between gap-4">
     <div class="min-w-0">
       <h1 class="text-3xl font-bold tracking-tight">Ulam</h1>
@@ -44,9 +40,6 @@
           <h1 class="text-2xl font-bold tracking-tight">
             {collectionName}
           </h1>
-          <p class="text-sm text-muted-foreground">
-            {sheetCount} sheet{sheetCount !== 1 ? "s" : ""}
-          </p>
         </div>
       </div>
     </div>
