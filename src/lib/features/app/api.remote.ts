@@ -1,6 +1,6 @@
 import { getRequestEvent, query } from "$app/server";
 import { redirect } from "@sveltejs/kit";
-import { ensureRootCollectionForUser } from "$lib/server/db";
+import { ensureRootCollectionForUser } from "$lib/server/db/bootstrap";
 
 function getAuthenticatedUserOrRedirect() {
   const event = getRequestEvent();

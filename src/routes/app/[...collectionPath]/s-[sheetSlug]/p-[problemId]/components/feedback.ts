@@ -1,4 +1,4 @@
-import type { FeedbackVerdict } from "$lib/features/problems/types";
+import type { FeedbackVerdict } from "./types";
 
 export const FEEDBACK_TONE_BY_VERDICT: Record<FeedbackVerdict, string> = {
   correct: "bg-muted text-foreground",

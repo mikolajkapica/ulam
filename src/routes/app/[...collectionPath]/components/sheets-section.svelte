@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Card from "$lib/features/sheets/card.svelte";
+  import Card from "./sheet-card.svelte";
   import UploadCard from "$lib/features/sheets/upload-card.svelte";
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import { FileText } from "@lucide/svelte";

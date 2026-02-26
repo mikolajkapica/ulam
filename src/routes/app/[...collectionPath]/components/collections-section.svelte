@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Card from "$lib/features/collections/card.svelte";
+  import Card from "./collection-card.svelte";
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import { BookOpen, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";

@@ -1,4 +1,4 @@
-import type { Stroke } from "$lib/features/problems/stroke";
+import type { Stroke } from "./stroke";
 
 type PersistedPoint = {
   x: number;

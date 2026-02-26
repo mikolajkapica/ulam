@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Collection } from "$lib/server/db/schema";
-  import { textBookColors } from "./utils";
+  import { textBookColors } from "../utils/colors";
 
   const { collection } = $props<{
     collection: Collection;

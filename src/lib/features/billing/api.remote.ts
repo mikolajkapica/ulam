@@ -1,7 +1,7 @@
 import { getRequestEvent, query } from "$app/server";
 import { redirect } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
-import { isMissingSubscriptionTableError } from "$lib/server/billing";
+import { isMissingSubscriptionTableError } from "$lib/server/stripe/billing";
 import { getDb, schema } from "$lib/server/db";
 
 const DEFAULT_BILLING = {

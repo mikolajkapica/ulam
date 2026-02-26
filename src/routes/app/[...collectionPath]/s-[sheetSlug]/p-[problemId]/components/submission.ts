@@ -1,4 +1,4 @@
-import type { SubmissionMode } from "$lib/features/problems/types";
+import type { SubmissionMode } from "./types";
 
 const DRAW_SUBMISSION_PLACEHOLDER =
   "Student submission is attached as an image. Grade from the image only.";

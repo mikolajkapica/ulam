@@ -1,10 +1,10 @@
-import type { Stroke } from "$lib/features/problems/stroke";
+import type { Stroke } from "./stroke";
 import {
   drawingFingerprint,
   parseStoredStrokes,
-} from "$lib/features/problems/drawing";
-import { normalizeSubmissionMode } from "$lib/features/problems/submission";
-import type { SubmissionMode } from "$lib/features/problems/types";
+} from "./drawing";
+import { normalizeSubmissionMode } from "./submission";
+import type { SubmissionMode } from "./types";
 
 const DEFAULT_TEXT_SAVE_DEBOUNCE_MS = 350;
 const DEFAULT_DRAWING_SAVE_DEBOUNCE_MS = 350;

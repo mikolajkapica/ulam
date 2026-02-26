@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { query, command } from "$app/server";
-import { ensureRootCollectionForUser, getDb, schema } from "$lib/server/db";
+import {  getDb, schema } from "$lib/server/db";
+import { ensureRootCollectionForUser } from "$lib/server/db/bootstrap";
 import { directDescendantsWhere } from "$lib/server/db/predicates";
 import { getAuthenticatedUserIdOrThrow } from "$lib/server/context";
 
