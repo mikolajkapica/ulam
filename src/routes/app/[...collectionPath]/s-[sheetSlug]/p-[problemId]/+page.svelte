@@ -1,7 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
   import ClientOnly from "$lib/components/ClientOnly.svelte";
-  import type { Stroke } from "$lib/components/HandwritingInput/types";
   import HandwritingInput from "$lib/components/HandwritingInput/HandwritingInput.svelte";
   import { Button } from "$lib/components/ui/button";
   import {
@@ -12,39 +11,15 @@
   } from "$lib/components/ui/tabs";
   import TextareaWithLineNumbers from "$lib/components/TextareaWithLineNumbers.svelte";
   import AnimatedEllipsis from "$lib/components/AnimatedEllipsis.svelte";
-  import {
-    checkAnswer,
-    getProblemByPath,
-    retryProblemSolving,
-    updateProblemInputMode,
-    updateProblemUserDrawing,
-    updateProblemUserSolution,
-  } from "$lib/problems/api.remote";
-  import {
-    drawingFingerprint,
-    getDrawingImageBase64,
-    parseStoredStrokes,
-    toPersistedStrokes,
-  } from "$lib/problems/drawing";
+  import { getProblemByPath } from "$lib/problems/api.remote";
   import {
     FEEDBACK_HEADING_BY_VERDICT,
     FEEDBACK_TONE_BY_VERDICT,
   } from "$lib/problems/feedback";
-  import {
-    getSubmissionForFeedback,
-    normalizeSubmissionMode,
-  } from "$lib/problems/submission";
-  import type { Feedback, SubmissionMode } from "$lib/problems/types";
-  import { renderMarkdown, runRemoteAction } from "$lib/utils";
-  import {
-    cancelDebounced,
-    watchDebounced,
-  } from "$lib/utils/debounced-watch.svelte";
+  import { renderMarkdown } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
-
-  const TEXT_SAVE_DEBOUNCE_MS = 350;
-  const DRAWING_SAVE_DEBOUNCE_MS = 350;
-  const INPUT_MODE_SAVE_DEBOUNCE_MS = 150;
+  import { ProblemActions } from "./problem-actions.svelte";
+  import { ProblemDraft } from "./problem-draft.svelte";
 
   // Route params
   const collectionPath = $derived(page.params.collectionPath ?? "");
@@ -62,63 +37,12 @@
   );
   const problem = $derived(await problemRequest);
 
-  let activeProblemId = $state("");
-  let userSolution = $state("");
-  let drawingStrokes = $state.raw<Stroke[]>([]);
-  let inputMode = $state<SubmissionMode>("text");
-  let isChecking = $state(false);
-  let isRetrying = $state(false);
-  let feedback = $state<Feedback | null>(null);
-  let lastDrawingFingerprint = "";
-  let persistedDrawingFingerprint = "";
-  let currentDrawingFingerprint = "";
-
-  const debouncedSaveText = watchDebounced({
-    source: () => userSolution,
-    delayMs: () => TEXT_SAVE_DEBOUNCE_MS,
-    run: (value) => {
-      if (!activeProblemId) return;
-      void updateProblemUserSolution({
-        id: activeProblemId,
-        userSolution: value,
-      });
-    },
-    isSynced: (value) => value === (problem.userSolution ?? ""),
-  });
-
-  const debouncedSaveInputMode = watchDebounced({
-    source: () => inputMode,
-    delayMs: () => INPUT_MODE_SAVE_DEBOUNCE_MS,
-    run: (value) => {
-      if (!activeProblemId) return;
-      void updateProblemInputMode({
-        id: activeProblemId,
-        inputMode: value,
-      });
-    },
-    isSynced: (value) => value === normalizeSubmissionMode(problem.lastInputMode),
-  });
-
-  const debouncedSaveDrawing = watchDebounced({
-    source: () => drawingStrokes,
-    delayMs: () => DRAWING_SAVE_DEBOUNCE_MS,
-    onValueChange: (value) => {
-      currentDrawingFingerprint = drawingFingerprint(value);
-      if (currentDrawingFingerprint !== lastDrawingFingerprint) {
-        lastDrawingFingerprint = currentDrawingFingerprint;
-        feedback = null;
-      }
-    },
-    run: (value) => {
-      if (!activeProblemId) return;
-      void updateProblemUserDrawing({
-        id: activeProblemId,
-        userDrawing: toPersistedStrokes(value),
-      });
-      persistedDrawingFingerprint = drawingFingerprint(value);
-    },
-    isSynced: () => currentDrawingFingerprint === persistedDrawingFingerprint,
-  });
+  const draft = new ProblemDraft(() => problem);
+  const actions = new ProblemActions(
+    () => problem,
+    draft,
+    () => problemRequest.refresh(),
+  );
 
   usePollingRefresh({
     shouldPoll: () => {
@@ -127,95 +51,6 @@
     },
     refresh: () => problemRequest.refresh(),
   });
-
-  const cancelPendingSaves = () => {
-    cancelDebounced(
-      debouncedSaveText,
-      debouncedSaveInputMode,
-      debouncedSaveDrawing,
-    );
-  };
-
-  $effect(() => {
-    if (!problem.id || problem.id === activeProblemId) return;
-
-    cancelPendingSaves();
-
-    activeProblemId = problem.id;
-    userSolution = problem.userSolution ?? "";
-    drawingStrokes = parseStoredStrokes(problem.userDrawing);
-    lastDrawingFingerprint = drawingFingerprint(drawingStrokes);
-    persistedDrawingFingerprint = lastDrawingFingerprint;
-    inputMode = normalizeSubmissionMode(problem.lastInputMode);
-    feedback = null;
-  });
-
-  $effect(() => () => {
-    cancelPendingSaves();
-  });
-
-  const canCheckAnswer = $derived(
-    Boolean(
-      !isChecking &&
-      problem.agentSolution &&
-      (inputMode === "text"
-        ? userSolution.trim().length > 0
-        : drawingStrokes.length > 0),
-    ),
-  );
-
-  async function handleCheckAnswer() {
-    const agentSolution = problem.agentSolution;
-    const submission = getSubmissionForFeedback(inputMode, userSolution);
-    if (!agentSolution || !submission || isChecking) return;
-
-    isChecking = true;
-    let drawingImageData: string | undefined;
-
-    if (inputMode === "draw") {
-      drawingImageData = getDrawingImageBase64(drawingStrokes);
-      if (!drawingImageData) {
-        isChecking = false;
-        return;
-      }
-    }
-
-    const result = await runRemoteAction({
-      action: () =>
-        checkAnswer({
-          statement: problem.statement,
-          agentSolution,
-          userSolution: submission,
-          submissionMode: inputMode,
-          drawingImageData,
-        }),
-      errorMessage: "Failed to check answer.",
-      onFinally: () => {
-        isChecking = false;
-      },
-    });
-
-    if (result) feedback = result as Feedback;
-  }
-
-  async function handleRetry() {
-    if (isRetrying) return;
-    isRetrying = true;
-
-    const result = await runRemoteAction({
-      action: () =>
-        retryProblemSolving({
-          problemId: problem.id,
-          statement: problem.statement,
-        }),
-      errorMessage: "Failed to retry problem solving.",
-      onFinally: () => {
-        isRetrying = false;
-      },
-    });
-
-    if (result) problemRequest.refresh();
-  }
 </script>
 
 <div class="h-full overflow-y-auto px-4 md:px-6 lg:px-8 py-4">
@@ -229,7 +64,7 @@
     <section
       class="rounded-lg border border-border bg-background p-4 space-y-3"
     >
-      <Tabs bind:value={inputMode}>
+      <Tabs bind:value={draft.inputMode}>
         <TabsList>
           <TabsTrigger value="text">Text</TabsTrigger>
           <TabsTrigger value="draw">Canvas</TabsTrigger>
@@ -240,8 +75,8 @@
 
         <TabsContent value="text">
           <TextareaWithLineNumbers
-            bind:value={userSolution}
-            oninput={() => (feedback = null)}
+            bind:value={draft.userSolution}
+            oninput={() => draft.clearFeedback()}
             placeholder="Write your solution..."
             class="min-h-72 resize-y font-mono"
             spellcheck="false"
@@ -251,15 +86,18 @@
         <TabsContent value="draw">
           <div class="h-112 overflow-hidden rounded-md border border-border">
             <ClientOnly>
-              <HandwritingInput bind:strokes={drawingStrokes} />
+              <HandwritingInput bind:strokes={draft.drawingStrokes} />
             </ClientOnly>
           </div>
         </TabsContent>
       </Tabs>
 
       <div class="flex items-center justify-between gap-3">
-        <Button onclick={handleCheckAnswer} disabled={!canCheckAnswer}>
-          {isChecking ? "Checking..." : "Get feedback"}
+        <Button
+          onclick={() => actions.handleCheckAnswer()}
+          disabled={!actions.canCheckAnswer}
+        >
+          {actions.isChecking ? "Checking..." : "Get feedback"}
         </Button>
         {#if !problem.agentSolution}
           <p class="text-xs text-muted-foreground">
@@ -285,23 +123,23 @@
         <Button
           variant="outline"
           size="sm"
-          onclick={handleRetry}
-          disabled={isRetrying}
+          onclick={() => actions.handleRetry()}
+          disabled={actions.isRetrying}
         >
-          {isRetrying ? "Retrying..." : "Retry"}
+          {actions.isRetrying ? "Retrying..." : "Retry"}
         </Button>
       </div>
     {/if}
 
-    {#if feedback}
+    {#if draft.feedback}
       <section
-        class={`rounded-md p-4 ${FEEDBACK_TONE_BY_VERDICT[feedback.verdict]}`}
+        class={`rounded-md p-4 ${FEEDBACK_TONE_BY_VERDICT[draft.feedback.verdict]}`}
       >
         <h3 class="font-semibold mb-2">
-          {FEEDBACK_HEADING_BY_VERDICT[feedback.verdict]}
+          {FEEDBACK_HEADING_BY_VERDICT[draft.feedback.verdict]}
         </h3>
         <div class="prose prose-sm max-w-none dark:prose-invert">
-          {@html renderMarkdown(feedback.details)}
+          {@html renderMarkdown(draft.feedback.details)}
         </div>
       </section>
     {/if}
