@@ -3,12 +3,13 @@ import type { RequestHandler } from "./$types";
 import { and, eq, isNull, or } from "drizzle-orm";
 import { getDb, schema } from "$lib/server/db";
 import {
-  getAuthenticatedUserIdOrThrow,
+  getAuthenticatedUserOrThrow,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
 
 export const GET: RequestHandler = async ({ params, url }) => {
-  const userId = getAuthenticatedUserIdOrThrow();
+  const user = getAuthenticatedUserOrThrow();
+  const userId = user.id;
   const uploadId = url.searchParams.get("id");
   const sheetSlug = params.sheetSlug;
   const collectionPath = params.collectionPath ?? "";

@@ -29,13 +29,19 @@ export function createBackgroundRunner() {
   };
 }
 
-export function getAuthenticatedUserIdOrThrow() {
-  const event = getRequestEvent();
-  const userId = event.locals.user?.id;
 
-  if (typeof userId !== "string" || userId.length === 0) {
+export function getAuthenticatedUserOrThrow() {
+  const event = getRequestEvent();
+  const user = event.locals.user;
+
+  if (!user || typeof user.id !== "string" || typeof user.email !== "string") {
     throw error(401, "Authentication required");
   }
 
-  return userId;
+  return {
+    id: user.id,
+    email: user.email,
+    name: typeof user.name === "string" ? user.name : null,
+    origin: event.url.origin,
+  };
 }
