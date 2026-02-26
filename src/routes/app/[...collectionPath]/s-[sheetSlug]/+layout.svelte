@@ -4,7 +4,6 @@
   import { getSheetByPath } from "$lib/features/collections/api.remote";
   import { getProblemTitlesForSheet } from "$lib/features/problems/api.remote";
   import { getSheetUploads } from "$lib/features/sheets/api.remote";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import ProblemList from "./components/problem-list.svelte";
   import { Button } from "$lib/components/ui/button";
   import { page } from "$app/state";
@@ -14,6 +13,7 @@
     type ProblemListItem,
     type ProblemListUpload,
   } from "./runes/use-problem-list-groups.svelte";
+  import { useProblemListPolling } from "./runes/use-problem-list-polling.svelte";
   import { useProblemListUi } from "./runes/use-problem-list-ui.svelte";
 
   const { children } = $props();
@@ -34,12 +34,24 @@
   const problemTitlesRequest = $derived(
     sheet ? getProblemTitlesForSheet(sheet.id) : null,
   );
-  const problemTitlesData = $derived(
-    problemTitlesRequest ? await problemTitlesRequest : null,
-  );
   const uploadsRequest = $derived(
     sheet && !problemId ? getSheetUploads({ sheetId: sheet.id }) : [],
   );
+  const listDataPromise = $derived.by(async () => {
+    const [titlesData, uploadsData] = await Promise.all([
+      problemTitlesRequest ?? null,
+      uploadsRequest,
+    ]);
+
+    return {
+      problemTitlesData: titlesData,
+      uploads: (Array.isArray(uploadsData)
+        ? uploadsData
+        : []) as ProblemListUpload[],
+    };
+  });
+  const listData = $derived(await listDataPromise);
+  const problemTitlesData = $derived(listData?.problemTitlesData ?? null);
   const sheetName = $derived(sheet?.name ?? "Sheet");
   const sheetState = $derived(
     problemTitlesData?.sheetState ?? sheet?.state ?? null,
@@ -57,35 +69,31 @@
       ? problemTitlesData.problems
       : []) as ProblemListItem[],
   );
-
-  const uploads = $derived(await uploadsRequest);
-
-  usePollingRefresh({
-    shouldPoll: () =>
-      sheetState === "processing" ||
-      (sheetState === "ready" &&
-        problems.length === 0 &&
-        uploads.length > 0 &&
-        readyWithoutProblemsPollAttempts < 10),
-    refresh: () => {
-      const isReadyWithoutProblems =
-        sheetState === "ready" && problems.length === 0 && uploads.length > 0;
-      readyWithoutProblemsPollAttempts = isReadyWithoutProblems
-        ? readyWithoutProblemsPollAttempts + 1
-        : 0;
-      problemTitlesRequest?.refresh();
-    },
-    interval: 1500,
-  });
+  const uploads = $derived((listData?.uploads ?? []) as ProblemListUpload[]);
 
   const { listGroups } = useProblemListGroups({
-    problems: () => problems,
-    uploads: () => uploads,
+    problems: () => problems ?? [],
+    uploads: () => uploads ?? [],
     sheetState: () => sheetState,
   });
-
-  let readyWithoutProblemsPollAttempts = $state(0);
   const { ui, isGroupCollapsed, toggleGroup, closeDrawer } = useProblemListUi();
+
+  useProblemListPolling({
+    sheetState: () => sheetState,
+    problemCount: () => problems?.length ?? 0,
+    uploadCount: () => uploads?.length ?? 0,
+    problemTitlesRequest: () => problemTitlesRequest,
+  });
+
+  const problemListProps = $derived({
+    listGroups,
+    sheetState,
+    groupSkeletonRows: GROUP_SKELETON_ROWS,
+    sheetHref,
+    problemId,
+    isGroupCollapsed,
+    toggleGroup,
+  });
 </script>
 
 {#if sheet}
@@ -99,13 +107,7 @@
         <Drawer.Content>
           <div class="h-full overflow-hidden">
             <ProblemList
-              {listGroups}
-              {sheetState}
-              groupSkeletonRows={GROUP_SKELETON_ROWS}
-              {sheetHref}
-              {problemId}
-              {isGroupCollapsed}
-              {toggleGroup}
+              {...problemListProps}
               onItemClick={closeDrawer}
             />
           </div>
@@ -177,16 +179,7 @@
               </a>
             </header>
             <div class="flex-1 overflow-hidden">
-              <ProblemList
-                {listGroups}
-                {sheetState}
-                groupSkeletonRows={GROUP_SKELETON_ROWS}
-                {sheetHref}
-                {problemId}
-                {isGroupCollapsed}
-                {toggleGroup}
-                onItemClick={closeDrawer}
-              />
+              <ProblemList {...problemListProps} onItemClick={closeDrawer} />
             </div>
           </aside>
         </Resizable.Pane>
