@@ -153,10 +153,10 @@
   <div class="flex-1" data-vaul-drawer-wrapper>
     <Resizable.PaneGroup
       direction="horizontal"
-      class="!h-auto !overflow-visible"
+      class="h-auto overflow-visible!"
     >
       <Resizable.Pane
-        class="hidden md:block !overflow-visible min-w-0"
+        class="hidden md:block overflow-visible! min-w-0"
         defaultSize={24}
         minSize={16}
         maxSize={40}
