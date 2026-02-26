@@ -23,7 +23,7 @@ const DEFAULT_BILLING = {
 
 type SubscriptionRow = typeof schema.subscription.$inferSelect;
 
-export type BillingAuthUser = {
+type BillingAuthUser = {
   id: string;
   email: string;
   name: string | null;
@@ -78,7 +78,9 @@ export async function getBillingSummaryForUser(userId: string) {
   };
 }
 
-export async function createStripeCheckoutSessionForUser(user: BillingAuthUser) {
+export async function createStripeCheckoutSessionForUser(
+  user: BillingAuthUser,
+) {
   const db = getDb();
   const stripe = createStripeClient();
   const priceId = env.STRIPE_SUBSCRIPTION_PRICE_ID;
@@ -180,10 +182,7 @@ export async function createStripePortalSessionForUser(user: BillingAuthUser) {
   const subscription = await getSubscriptionByUserId(user.id);
 
   if (!subscription?.stripeCustomerId) {
-    throw error(
-      409,
-      "No Stripe customer found. Start a subscription first.",
-    );
+    throw error(409, "No Stripe customer found. Start a subscription first.");
   }
 
   const portalConfigurationId =
