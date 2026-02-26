@@ -26,24 +26,20 @@
     onMove: (sheet: Sheet, newCollectionId: string) => void | Promise<void>;
   }>();
 
+  type ActiveDialog = "rename" | "delete" | "move";
   let activeSheet: Sheet | null = $state(null);
-  let isRenameDialogOpen = $state(false);
-  let isDeleteDialogOpen = $state(false);
-  let isMoveDialogOpen = $state(false);
+  let activeDialog = $state<ActiveDialog | null>(null);
 
-  function openRenameDialog(sheet: Sheet) {
+  function openDialog(dialog: ActiveDialog, sheet: Sheet) {
     activeSheet = sheet;
-    isRenameDialogOpen = true;
+    activeDialog = dialog;
   }
 
-  function openDeleteDialog(sheet: Sheet) {
-    activeSheet = sheet;
-    isDeleteDialogOpen = true;
-  }
-
-  function openMoveDialog(sheet: Sheet) {
-    activeSheet = sheet;
-    isMoveDialogOpen = true;
+  function handleDialogOpenChange(isOpen: boolean) {
+    if (isOpen === false) {
+      activeDialog = null;
+      activeSheet = null;
+    }
   }
 </script>
 
@@ -57,32 +53,32 @@
     {sheets}
     {uploading}
     {onUpload}
-    onRename={openRenameDialog}
-    onDelete={openDeleteDialog}
-    onMove={openMoveDialog}
+    onRename={(sheet) => openDialog("rename", sheet)}
+    onDelete={(sheet) => openDialog("delete", sheet)}
+    onMove={(sheet) => openDialog("move", sheet)}
   />
 </div>
 
 {#if activeSheet !== null}
   <RenameSheetDialog
     sheet={activeSheet}
-    isOpen={isRenameDialogOpen}
-    onOpenChange={(v) => (isRenameDialogOpen = v)}
+    isOpen={activeDialog === "rename"}
+    onOpenChange={handleDialogOpenChange}
     onConfirm={(newName) => onRename(activeSheet, newName)}
     onCancel={() => {}}
   />
   <DeleteSheetDialog
     sheet={activeSheet}
-    isOpen={isDeleteDialogOpen}
-    onOpenChange={(v) => (isDeleteDialogOpen = v)}
+    isOpen={activeDialog === "delete"}
+    onOpenChange={handleDialogOpenChange}
     onConfirm={() => onDelete(activeSheet)}
     onCancel={() => {}}
   />
   <MoveSheetDialog
     sheet={activeSheet}
     {collections}
-    isOpen={isMoveDialogOpen}
-    onOpenChange={(v) => (isMoveDialogOpen = v)}
+    isOpen={activeDialog === "move"}
+    onOpenChange={handleDialogOpenChange}
     onConfirm={(newCollectionId) => onMove(activeSheet, newCollectionId)}
     onCancel={() => {}}
   />
