@@ -73,11 +73,11 @@
     collectionPath ? `/app/${collectionPath}` : "/app",
   );
   const problems = $derived(
-    Array.isArray(problemTitlesData?.problems) ? problemTitlesData.problems : [],
+    Array.isArray(problemTitlesData?.problems)
+      ? problemTitlesData.problems
+      : [],
   );
-  const uploads = $derived(
-    Array.isArray(uploadsData) ? uploadsData : [],
-  );
+  const uploads = $derived(Array.isArray(uploadsData) ? uploadsData : []);
 
   function groupProblemsBySource(problemItems: Problem[]): ListGroup[] {
     const grouped: Record<string, ListGroup> = {};
@@ -138,10 +138,6 @@
     return groupPendingUploads(uploads);
   });
 
-  const showFileGroups = $derived(
-    listGroups.length > 1 ||
-      (sheetState === "processing" && listGroups.length > 0),
-  );
   const showProcessingSkeletons = $derived(
     sheetState === "processing" && problems.length === 0,
   );
@@ -207,9 +203,6 @@
     get listGroups() {
       return listGroups;
     },
-    get showFileGroups() {
-      return showFileGroups;
-    },
     get showProcessingSkeletons() {
       return showProcessingSkeletons;
     },
@@ -229,69 +222,45 @@
   <div class="flex h-full flex-col">
     <ScrollArea class="flex-1">
       <div class="divide-y border-b">
-        {#if layoutState.showFileGroups}
-          {#each layoutState.listGroups as group (group.key)}
-            <button
-              type="button"
-              onclick={() => layoutState.toggleGroup(group.key)}
-              class="flex w-full items-center gap-2 border-t bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/60"
-            >
-              {#if layoutState.isGroupCollapsed(group.key)}
-                <ChevronRight class="h-3 w-3 shrink-0" />
-              {:else}
-                <ChevronDown class="h-3 w-3 shrink-0" />
-              {/if}
-              <span class="truncate text-left">{group.label}</span>
-              <span class="ml-auto shrink-0 text-[10px]">
-                {group.items.length > 0
-                  ? group.items.length
-                  : group.pendingCount}
-              </span>
-            </button>
-
-            {#if !layoutState.isGroupCollapsed(group.key)}
-              {#if group.items.length > 0}
-                {#each group.items as problem (problem.id)}
-                  <ProblemListItem
-                    href={`${layoutState.sheetHref}/p-${problem.id}`}
-                    title={problem.title}
-                    active={layoutState.problemId === problem.id}
-                    onClick={layoutState.closeDrawer}
-                  />
-                {/each}
-              {:else if layoutState.sheetState === "processing"}
-                {#each layoutState.GROUP_SKELETON_ROWS as i (i)}
-                  <div class="px-4 py-3">
-                    <div
-                      class="h-4 w-full animate-pulse rounded bg-muted"
-                      style="animation-delay: {i * 120}ms"
-                    ></div>
-                  </div>
-                {/each}
-              {/if}
+        {#each layoutState.listGroups as group (group.key)}
+          <button
+            type="button"
+            onclick={() => layoutState.toggleGroup(group.key)}
+            class="flex w-full items-center gap-2 border-t bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/60"
+          >
+            {#if layoutState.isGroupCollapsed(group.key)}
+              <ChevronRight class="h-3 w-3 shrink-0" />
+            {:else}
+              <ChevronDown class="h-3 w-3 shrink-0" />
             {/if}
-          {/each}
-        {:else}
-          {#each layoutState.problems as problem (problem.id)}
-            <ProblemListItem
-              href={`${layoutState.sheetHref}/p-${problem.id}`}
-              title={problem.title}
-              active={layoutState.problemId === problem.id}
-              onClick={layoutState.closeDrawer}
-            />
-          {/each}
-        {/if}
+            <span class="truncate text-left">{group.label}</span>
+            <span class="ml-auto shrink-0 text-[10px]">
+              {group.items.length > 0 ? group.items.length : group.pendingCount}
+            </span>
+          </button>
 
-        {#if layoutState.showProcessingSkeletons}
-          {#each layoutState.PROCESSING_SKELETON_ROWS as i (i)}
-            <div class="p-4">
-              <div
-                class="h-4 w-full animate-pulse rounded bg-muted"
-                style="animation-delay: {i * 150}ms"
-              ></div>
-            </div>
-          {/each}
-        {/if}
+          {#if !layoutState.isGroupCollapsed(group.key)}
+            {#if group.items.length > 0}
+              {#each group.items as problem (problem.id)}
+                <ProblemListItem
+                  href={`${layoutState.sheetHref}/p-${problem.id}`}
+                  title={problem.title}
+                  active={layoutState.problemId === problem.id}
+                  onClick={layoutState.closeDrawer}
+                />
+              {/each}
+            {:else if layoutState.sheetState === "processing"}
+              {#each layoutState.GROUP_SKELETON_ROWS as i (i)}
+                <div class="px-4 py-3">
+                  <div
+                    class="h-4 w-full animate-pulse rounded bg-muted"
+                    style="animation-delay: {i * 120}ms"
+                  ></div>
+                </div>
+              {/each}
+            {/if}
+          {/if}
+        {/each}
       </div>
     </ScrollArea>
   </div>
@@ -396,6 +365,3 @@
     </div>
   </div>
 {/if}
-
-
-
