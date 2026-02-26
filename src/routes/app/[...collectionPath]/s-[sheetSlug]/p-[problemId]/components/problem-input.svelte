@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { GripHorizontal } from "@lucide/svelte";
+  import * as Select from "$lib/components/ui/select";
   import ClientOnly from "$lib/components/client-only.svelte";
   import HandwritingInput from "./handwriting/handwriting-input.svelte";
   import type { Stroke } from "./handwriting/types";
@@ -20,34 +22,115 @@
     userSolution?: string;
     drawingStrokes?: Stroke[];
   } = $props();
+
+  const MIN_INPUT_HEIGHT = 360;
+  const MAX_INPUT_HEIGHT = 900;
+
+  let inputHeight = $state(500);
+  let language = $state("text");
+
+  let resizeSession: { startY: number; startHeight: number } | null = null;
+
+  function startResize(event: PointerEvent) {
+    event.preventDefault();
+    resizeSession = { startY: event.clientY, startHeight: inputHeight };
+    window.addEventListener("pointermove", onResizeMove);
+    window.addEventListener("pointerup", stopResize);
+  }
+
+  function onResizeMove(event: PointerEvent) {
+    if (!resizeSession) {
+      return;
+    }
+
+    const nextHeight =
+      resizeSession.startHeight + (event.clientY - resizeSession.startY);
+    inputHeight = Math.min(MAX_INPUT_HEIGHT, Math.max(MIN_INPUT_HEIGHT, nextHeight));
+  }
+
+  function stopResize() {
+    resizeSession = null;
+    window.removeEventListener("pointermove", onResizeMove);
+    window.removeEventListener("pointerup", stopResize);
+  }
+
+  $effect(() => {
+    return () => {
+      if (typeof window === "undefined") {
+        return;
+      }
+      window.removeEventListener("pointermove", onResizeMove);
+      window.removeEventListener("pointerup", stopResize);
+    };
+  });
 </script>
 
-<Tabs bind:value={inputMode}>
-  <TabsList>
-    <TabsTrigger value="text">Text</TabsTrigger>
-    <TabsTrigger value="draw">Canvas</TabsTrigger>
-  </TabsList>
-  <p class="text-xs text-muted-foreground mt-1">
-    Text = keyboard input. Canvas = freehand writing and sketches.
-  </p>
-
-  <TabsContent value="text">
-    <TextareaWithLineNumbers
-      bind:value={userSolution}
-      placeholder="Write your solution..."
-      class="min-h-72 resize-y font-mono"
-      spellcheck="false"
-    />
-  </TabsContent>
-
-  <TabsContent value="draw">
-    <div class="h-112 overflow-hidden rounded-md border border-border">
-      <ClientOnly>
-        <HandwritingInput bind:strokes={drawingStrokes} />
-      </ClientOnly>
+<div
+  class="border border-border rounded-lg overflow-hidden bg-background max-w-3xl mx-auto flex flex-col"
+  style:height={`${inputHeight}px`}
+>
+  <Tabs bind:value={inputMode} class="gap-0 flex-1 flex flex-col h-full">
+    <div class="w-full bg-muted shrink-0 flex items-center justify-between">
+      <TabsList>
+        <TabsTrigger
+          value="draw"
+        >
+          Draw
+        </TabsTrigger>
+        <TabsTrigger
+          value="text"
+        >
+          Type
+        </TabsTrigger>
+      </TabsList>
     </div>
-  </TabsContent>
-</Tabs>
 
+    <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
+      <TextareaWithLineNumbers
+        bind:value={userSolution}
+        bind:language={language}
+        placeholder="Your solution..."
+        class="h-full rounded-none border-0 focus-visible:ring-0 resize-none"
+        spellcheck="false"
+      />
 
+      <div class="absolute bottom-2 right-2 z-10">
+        <Select.Root type="single" bind:value={language}>
+          <Select.Trigger class="text-[12px] h-7! px-2 bg-background/80">
+            {language === "text"
+              ? "Txt"
+              : language === "latex"
+                ? "TeX"
+                : language === "python"
+                  ? "Py"
+                  : language}
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Item value="text" label="Txt">Txt</Select.Item>
+            <Select.Item value="latex" label="TeX">TeX</Select.Item>
+            <Select.Item value="python" label="Py">Py</Select.Item>
+          </Select.Content>
+        </Select.Root>
+      </div>
+    </TabsContent>
+
+    <TabsContent value="draw" class="m-0 p-0 border-none shadow-none flex-1 relative h-full">
+      <div class="h-full w-full">
+        <ClientOnly>
+          <HandwritingInput bind:strokes={drawingStrokes} />
+        </ClientOnly>
+      </div>
+    </TabsContent>
+  </Tabs>
+
+  <div
+    role="button"
+    tabindex="0"
+    aria-label="Resize handle"
+    class="h-4 w-full bg-muted border-t border-border flex items-center justify-center cursor-ns-resize hover:bg-muted/80 touch-none shrink-0"
+    onpointerdown={startResize}
+  >
+    <GripHorizontal class="w-4 h-4 text-muted-foreground" />
+  </div>
+</div>
 

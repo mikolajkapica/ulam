@@ -120,15 +120,20 @@
   }
 </script>
 
-<section class="rounded-lg border border-border bg-background p-4 space-y-3">
+<section class="space-y-3">
   <ProblemInput
     bind:inputMode={draftModel.draft.inputMode}
     bind:userSolution={draftModel.draft.userSolution}
     bind:drawingStrokes={draftModel.draft.drawingStrokes}
   />
 
-  <div class="flex items-center justify-between gap-3">
-    <Button onclick={handleCheckAnswer} disabled={!canCheckAnswer}>
+  <div class="flex items-center gap-3">
+    <Button
+      variant="secondary"
+      onclick={handleCheckAnswer}
+      disabled={!canCheckAnswer}
+      class="h-10 rounded-lg bg-muted px-5 text-foreground shadow-none hover:bg-muted/80 disabled:bg-muted/60 disabled:text-muted-foreground"
+    >
       {isChecking ? "Checking..." : "Get feedback"}
     </Button>
     {#if !hasAgentSolution}

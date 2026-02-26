@@ -7,7 +7,7 @@
 </script>
 
 <section
-  class="prose prose-base max-w-none dark:prose-invert [&>p]:my-5 text-foreground"
+  class="max-w-none text-balance text-base leading-relaxed text-foreground sm:text-lg [&_.katex-display]:my-3 [&_p]:m-0"
 >
   {@html renderedStatementHtml}
 </section>

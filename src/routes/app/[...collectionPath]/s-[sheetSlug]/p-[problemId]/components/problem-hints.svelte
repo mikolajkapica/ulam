@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronDown } from "@lucide/svelte";
   import { renderMarkdown } from "$lib/utils";
 
   let {
@@ -23,22 +24,34 @@
 </script>
 
 {#if shouldShowHintsSection}
-  <section class="space-y-3 pb-4">
+  <section class="border-t border-border pb-4">
     {#each renderedHintSteps as step, index (step.key)}
-      <details class="rounded-lg border border-border bg-background px-4 py-3">
-        <summary class="cursor-pointer text-sm font-medium">
-          Hint step {index + 1}
+      <details class="group border-b border-border">
+        <summary
+          class="flex cursor-pointer list-none items-center justify-between gap-3 py-4 text-base font-semibold text-foreground [&::-webkit-details-marker]:hidden [&::marker]:content-['']"
+        >
+          <span>Hint step {index + 1}</span>
+          <ChevronDown
+            class="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          />
         </summary>
-        <div class="prose prose-sm max-w-none dark:prose-invert mt-3">
+        <div class="prose prose-sm max-w-none pb-4 dark:prose-invert">
           {@html step.html}
         </div>
       </details>
     {/each}
 
     {#if hasAgentSolution}
-      <details class="rounded-lg border border-border bg-background px-4 py-3">
-        <summary class="cursor-pointer text-sm font-medium">Solution</summary>
-        <div class="prose prose-sm max-w-none dark:prose-invert mt-3 leading-8">
+      <details class="group border-b border-border">
+        <summary
+          class="flex cursor-pointer list-none items-center justify-between gap-3 py-4 text-base font-semibold text-foreground [&::-webkit-details-marker]:hidden [&::marker]:content-['']"
+        >
+          <span>Solution</span>
+          <ChevronDown
+            class="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div class="prose prose-sm max-w-none pb-4 leading-8 dark:prose-invert">
           {@html renderedSolutionHtml}
         </div>
       </details>

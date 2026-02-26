@@ -101,8 +101,8 @@
   }
 </script>
 
-<div class="h-full overflow-y-auto px-4 md:px-6 lg:px-8 py-4">
-  <div class="mx-auto max-w-3xl space-y-6">
+<div class="h-full overflow-y-auto py-6">
+  <div class="mx-auto flex max-w-3xl flex-col gap-6 pb-8">
     <ProblemStatement statement={problem.statement} />
 
     <ProblemSubmission
