@@ -18,18 +18,12 @@
   import { runRemoteAction } from "$lib/utils";
   import ClientOnly from "$lib/components/ClientOnly.svelte";
 
-  type AppUser = {
-    name?: string | null;
-    email?: string | null;
-    image?: string | null;
-  };
-
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const collection = $derived(await getCollectionByPath({ collectionPath }));
   const collectionId = $derived(collection.id);
   const sheets = $derived(await getSheetsByCollectionId(collectionId));
   const viewer = $derived(await getAppViewer());
-  const user = $derived((viewer as AppUser | null) ?? null);
+  const user = $derived(viewer);
 
   const colors = $derived(textBookColors(collection?.colorHue ?? 0));
 
