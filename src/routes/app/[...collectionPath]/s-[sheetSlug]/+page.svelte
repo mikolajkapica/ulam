@@ -157,7 +157,9 @@
 <div class="w-full max-w-4xl mx-auto py-10 space-y-8">
   <header class="flex flex-col md:flex-row md:items-end justify-between gap-6">
     <div class="space-y-1.5 w-full md:w-auto">
-      <SheetNameEditor sheetId={sheet.id} sheetName={sheet.name} {onRename} />
+      <h1 class="text-3xl font-semibold tracking-tight">
+        {sheet.name}
+      </h1>
 
       <div class="flex items-center text-sm text-muted-foreground font-medium">
         {#if sheet.state === SHEET_STATE.READY}
