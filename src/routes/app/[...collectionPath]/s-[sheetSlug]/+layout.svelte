@@ -18,7 +18,6 @@
 
   const { children } = $props();
 
-  // Search params
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived.by(() => {
     const slug = page.params.sheetSlug;
@@ -29,26 +28,22 @@
   });
   const problemId = $derived(page.params.problemId ?? null);
 
-  // Navigation links
   const collectionHref = $derived(
     collectionPath ? `/app/${collectionPath}` : "/app",
   );
   const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
 
-  // Data fetching
   const sheetWithProblemsRequest = $derived(
     getSheetWithProblemsByPath({ collectionPath, sheetSlug }),
   );
   const { sheet, groups } = $derived(await sheetWithProblemsRequest);
 
-  // Polling while processing
   usePollingRefresh({
     shouldPoll: () => sheet.state === SHEET_STATE.PROCESSING,
     refresh: () => sheetWithProblemsRequest.refresh(),
     interval: 1500,
   });
 
-  // UI state
   let collapsedGroups = $state<Record<string, boolean>>({});
   let isDrawerOpen = $state(false);
 
@@ -106,15 +101,13 @@
                 </a>
               {/each}
             {:else if sheet.state === SHEET_STATE.PROCESSING}
-              {#each Array(3) as _, i}
-                {#key i}
-                  <div class="px-4 py-3">
-                    <div
-                      class="h-4 w-full animate-pulse rounded bg-muted"
-                      style="animation-delay: {i * 120}ms"
-                    ></div>
-                  </div>
-                {/key}
+              {#each Array(3) as _, i (i)}
+                <div class="px-4 py-3">
+                  <div
+                    class="h-4 w-full animate-pulse rounded bg-muted"
+                    style="animation-delay: {i * 120}ms"
+                  ></div>
+                </div>
               {/each}
             {/if}
           {/if}
@@ -133,15 +126,7 @@
     >
       <Drawer.Content>
         <div class="h-full overflow-hidden">
-          <ProblemList
-            listGroups={groups}
-            sheetState={sheet.state}
-            {sheetHref}
-            activeProblemId={problemId}
-            {isGroupCollapsed}
-            {toggleGroup}
-            onItemClick={closeDrawer}
-          />
+          {@render problemList()}
         </div>
       </Drawer.Content>
     </Drawer.Root>
@@ -210,15 +195,7 @@
             </a>
           </header>
           <div class="flex-1 overflow-y-auto">
-            <ProblemList
-              listGroups={groups}
-              sheetState={sheet.state}
-              {sheetHref}
-              activeProblemId={problemId}
-              {isGroupCollapsed}
-              {toggleGroup}
-              onItemClick={() => {}}
-            />
+            {@render problemList()}
           </div>
         </aside>
       </Resizable.Pane>

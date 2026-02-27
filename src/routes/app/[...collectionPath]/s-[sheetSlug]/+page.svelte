@@ -4,17 +4,14 @@
   import { page } from "$app/state";
   import { ExternalLink, FileText, Plus } from "@lucide/svelte";
 
-  // Search params
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived(page.params.sheetSlug ?? "");
 
-  // Navigation links
   const collectionHref = $derived(
     collectionPath ? `/app/${collectionPath}` : "/app",
   );
   const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
 
-  // Data fetching
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
   const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
 
