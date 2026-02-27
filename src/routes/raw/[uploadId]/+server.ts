@@ -1,20 +1,17 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb, schema } from "$lib/server/db";
 import {
   getAuthenticatedUserOrThrow,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
 
-export const GET: RequestHandler = async ({ params, url }) => {
+export const GET: RequestHandler = async ({ params }) => {
   const user = getAuthenticatedUserOrThrow();
   const userId = user.id;
-  const uploadId = url.searchParams.get("id");
-  const sheetSlug = params.sheetSlug;
-  const collectionPath = params.collectionPath ?? "";
+  const uploadId = params.uploadId;
   if (!uploadId) throw error(400, "Missing upload id");
-  if (!sheetSlug) throw error(400, "Missing sheet slug");
 
   const upload = await getDb()
     .select({
@@ -30,24 +27,10 @@ export const GET: RequestHandler = async ({ params, url }) => {
         eq(schema.sheets.userId, userId),
       ),
     )
-    .leftJoin(
-      schema.collections,
-      and(
-        eq(schema.sheets.collectionId, schema.collections.id),
-        eq(schema.collections.userId, userId),
-      ),
-    )
     .where(
       and(
         eq(schema.uploads.id, uploadId),
         eq(schema.uploads.userId, userId),
-        eq(schema.sheets.slug, sheetSlug),
-        collectionPath === ""
-          ? or(
-              eq(schema.collections.path, collectionPath),
-              isNull(schema.sheets.collectionId),
-            )
-          : eq(schema.collections.path, collectionPath),
       ),
     )
     .get();

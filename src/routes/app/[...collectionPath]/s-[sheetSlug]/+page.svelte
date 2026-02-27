@@ -7,18 +7,8 @@
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived(page.params.sheetSlug ?? "");
 
-  const collectionHref = $derived(
-    collectionPath ? `/app/${collectionPath}` : "/app",
-  );
-  const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
-
   const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
   const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
-
-  // TODO move uploads to just /raw/uploadId
-  function getRawUrl(uploadId: string, fileName: string) {
-    return `${sheetHref}/raw/${encodeURIComponent(fileName)}?id=${uploadId}`;
-  }
 </script>
 
 <div class="w-full max-w-4xl mx-auto py-10 space-y-8">
@@ -45,9 +35,8 @@
         class="grid grid-cols-1 divide-y border rounded-lg overflow-hidden bg-card/30"
       >
         {#each uploads as upload (upload.id)}
-          {@const rawUrl = getRawUrl(upload.id, upload.fileName)}
           <a
-            href={rawUrl}
+            href={`/raw/${upload.id}`}
             target="_blank"
             rel="noreferrer"
             class="flex items-center justify-between gap-4 p-4 group hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1"
