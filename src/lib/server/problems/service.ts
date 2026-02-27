@@ -96,7 +96,10 @@ export async function getProblemTitlesForSheetByUserId(
     })
     .from(schema.problems)
     .where(
-      and(eq(schema.problems.sheetId, sheetId), eq(schema.problems.userId, userId)),
+      and(
+        eq(schema.problems.sheetId, sheetId),
+        eq(schema.problems.userId, userId),
+      ),
     )
     .orderBy(asc(schema.problems.createdAt));
 
@@ -183,7 +186,12 @@ export async function updateProblemUserSolutionForUser(input: {
   await db
     .update(schema.problems)
     .set({ userSolution: input.userSolution })
-    .where(and(eq(schema.problems.id, input.id), eq(schema.problems.userId, input.userId)));
+    .where(
+      and(
+        eq(schema.problems.id, input.id),
+        eq(schema.problems.userId, input.userId),
+      ),
+    );
 }
 
 export async function updateProblemUserDrawingForUser(input: {
@@ -195,7 +203,12 @@ export async function updateProblemUserDrawingForUser(input: {
   await db
     .update(schema.problems)
     .set({ userDrawing: input.userDrawing })
-    .where(and(eq(schema.problems.id, input.id), eq(schema.problems.userId, input.userId)));
+    .where(
+      and(
+        eq(schema.problems.id, input.id),
+        eq(schema.problems.userId, input.userId),
+      ),
+    );
 }
 
 export async function updateProblemInputModeForUser(input: {
@@ -207,7 +220,12 @@ export async function updateProblemInputModeForUser(input: {
   await db
     .update(schema.problems)
     .set({ lastInputMode: input.inputMode })
-    .where(and(eq(schema.problems.id, input.id), eq(schema.problems.userId, input.userId)));
+    .where(
+      and(
+        eq(schema.problems.id, input.id),
+        eq(schema.problems.userId, input.userId),
+      ),
+    );
 }
 
 export async function updateProblemDrawingBoardHeightForUser(input: {
@@ -224,7 +242,12 @@ export async function updateProblemDrawingBoardHeightForUser(input: {
   await db
     .update(schema.problems)
     .set({ drawingBoardHeight: normalizedHeight })
-    .where(and(eq(schema.problems.id, input.id), eq(schema.problems.userId, input.userId)));
+    .where(
+      and(
+        eq(schema.problems.id, input.id),
+        eq(schema.problems.userId, input.userId),
+      ),
+    );
 }
 
 export async function extractProblemsForUser(input: {
@@ -232,7 +255,7 @@ export async function extractProblemsForUser(input: {
   sheetId: string;
   fileData: string;
   mimeType: string;
-  fileName?: string;
+  fileName: string;
   processAfterUpload?: boolean;
   processCurrentUploadOnly?: boolean;
   uploads: R2Bucket;
@@ -243,7 +266,10 @@ export async function extractProblemsForUser(input: {
     .select({ id: schema.sheets.id })
     .from(schema.sheets)
     .where(
-      and(eq(schema.sheets.id, input.sheetId), eq(schema.sheets.userId, input.userId)),
+      and(
+        eq(schema.sheets.id, input.sheetId),
+        eq(schema.sheets.userId, input.userId),
+      ),
     )
     .get();
 
@@ -258,7 +284,10 @@ export async function extractProblemsForUser(input: {
     .update(schema.sheets)
     .set({ state: SHEET_STATE.PROCESSING, errorMessage: null })
     .where(
-      and(eq(schema.sheets.id, input.sheetId), eq(schema.sheets.userId, input.userId)),
+      and(
+        eq(schema.sheets.id, input.sheetId),
+        eq(schema.sheets.userId, input.userId),
+      ),
     );
 
   await input.uploads.put(r2Key, base64ToBytes(input.fileData), {
@@ -271,7 +300,7 @@ export async function extractProblemsForUser(input: {
     userId: input.userId,
     sheetId: input.sheetId,
     mimeType: input.mimeType,
-    fileName: input.fileName || null,
+    fileName: input.fileName,
     r2Key,
     retryCount: 0,
     createdAt: Date.now(),
@@ -279,7 +308,9 @@ export async function extractProblemsForUser(input: {
 
   const shouldProcessNow = input.processAfterUpload ?? true;
   if (shouldProcessNow) {
-    const targetUploadId = input.processCurrentUploadOnly ? uploadId : undefined;
+    const targetUploadId = input.processCurrentUploadOnly
+      ? uploadId
+      : undefined;
     await input.runInBackground(
       processSheetExtraction(
         input.sheetId,
@@ -308,10 +339,7 @@ export async function checkAnswerForUser(input: {
       : undefined;
 
   if (input.submissionMode === SUBMISSION_MODE.DRAW && !imageForEvaluation) {
-    throw error(
-      400,
-      "Draw mode submission requires an attached image.",
-    );
+    throw error(400, "Draw mode submission requires an attached image.");
   }
 
   const validated = await structuredLLMCall({
@@ -338,8 +366,8 @@ export async function checkAnswerForUser(input: {
   });
 
   const normalizedUserSolution = input.userSolution.trim();
-  const normalizedStudentEvidence = validated.evidence.studentEvidence.map((item) =>
-    item.trim(),
+  const normalizedStudentEvidence = validated.evidence.studentEvidence.map(
+    (item) => item.trim(),
   );
   const statementLooksComplex =
     input.statement.length >= 180 ||
@@ -397,7 +425,10 @@ export async function retryProblemSolvingForUser(input: {
     .select({ statement: schema.problems.statement })
     .from(schema.problems)
     .where(
-      and(eq(schema.problems.id, input.problemId), eq(schema.problems.userId, input.userId)),
+      and(
+        eq(schema.problems.id, input.problemId),
+        eq(schema.problems.userId, input.userId),
+      ),
     )
     .get();
 
@@ -409,7 +440,10 @@ export async function retryProblemSolvingForUser(input: {
     .update(schema.problems)
     .set({ state: PROBLEM_STATE.PENDING, errorMessage: null })
     .where(
-      and(eq(schema.problems.id, input.problemId), eq(schema.problems.userId, input.userId)),
+      and(
+        eq(schema.problems.id, input.problemId),
+        eq(schema.problems.userId, input.userId),
+      ),
     );
 
   await input.runInBackground(
@@ -418,5 +452,3 @@ export async function retryProblemSolvingForUser(input: {
 
   return { success: true };
 }
-
-

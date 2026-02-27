@@ -2,10 +2,7 @@
   import SheetHeader from "./components/sheet-header.svelte";
   import SheetUploadsSection from "./components/sheet-uploads-section.svelte";
   import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
-  import {
-    extractProblems,
-    getProblemTitlesForSheet,
-  } from "$lib/features/problems/api.remote";
+  import { extractProblems } from "$lib/features/problems/api.remote";
   import { fileToBase64, runRemoteAction, slugify } from "$lib/utils";
   import { getSheetByPath } from "$lib/features/collections/api.remote";
   import {
@@ -17,46 +14,58 @@
   import { page } from "$app/state";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
 
+  // Route params and paths
   const collectionPath = $derived(page.params.collectionPath ?? "");
-  const sheetSlug = $derived.by(() => {
-    const slug = page.params.sheetSlug;
-    if (!slug) {
-      throw new Error("Missing sheet slug in URL parameters");
-    }
-    return slug;
-  });
+  const sheetSlug = $derived(page.params.sheetSlug ?? "");
 
+  function buildSheetPath(slug: string) {
+    return collectionPath
+      ? `/app/${collectionPath}/s-${slug}`
+      : `/app/s-${slug}`;
+  }
+
+  const sheetPath = $derived(buildSheetPath(sheetSlug));
+  const rawBaseUrl = $derived(`${sheetPath}/raw`);
+
+  // Data requests
   const sheetRequest = $derived(getSheetByPath({ collectionPath, sheetSlug }));
   const sheet = $derived(await sheetRequest);
-
-  const problemTitlesRequest = $derived(getProblemTitlesForSheet(sheet.id));
-  const problemTitles = $derived(await problemTitlesRequest);
 
   const uploadsRequest = $derived(getSheetUploads({ sheetId: sheet.id }));
   const uploads = $derived(await uploadsRequest);
 
-  const rawBaseUrl = $derived(
-    collectionPath
-      ? `/app/${collectionPath}/s-${sheetSlug}/raw`
-      : `/app/s-${sheetSlug}/raw`,
-  );
-  const getRawUrl = (uploadId: string, fileName: string | null) =>
-    `${rawBaseUrl}/${encodeURIComponent(fileName ?? `upload-${uploadId}`)}?id=${uploadId}`;
+  // Derived view-model helpers
+  const sheetHeaderData = $derived({
+    id: sheet.id,
+    name: sheet.name,
+    errorMessage: sheet.errorMessage,
+    state: sheet.state,
+    problemCount: sheet.problemCount,
+  });
+
+  function getRawUrl(uploadId: string, fileName: string | null) {
+    const safeFileName = encodeURIComponent(fileName ?? `upload-${uploadId}`);
+    return `${rawBaseUrl}/${safeFileName}?id=${uploadId}`;
+  }
 
   usePollingRefresh({
-    shouldPoll: () => problemTitles.sheetState === SHEET_STATE.PROCESSING,
-    refresh: () => uploadsRequest.refresh(),
+    shouldPoll: () => sheet.state === SHEET_STATE.PROCESSING,
+    refresh: refreshSheet,
     interval: 1500,
   });
 
-  function refreshSheetData() {
-    uploadsRequest.refresh();
-    problemTitlesRequest.refresh();
+  function refreshSheet() {
     sheetRequest.refresh();
   }
 
-  async function onAddFiles(files: FileList | null) {
-    if (!sheet || !files || files.length === 0) {
+  function refreshSheetAndUploads() {
+    sheetRequest.refresh();
+    uploadsRequest.refresh();
+  }
+
+  // UI actions
+  async function onAddFiles(files: FileList) {
+    if (files.length === 0) {
       return;
     }
 
@@ -81,26 +90,18 @@
         selectedFiles.length === 1
           ? "File added to sheet."
           : `${selectedFiles.length} files added to sheet.`,
-      refresh: refreshSheetData,
+      refresh: refreshSheetAndUploads,
     });
   }
 
   async function handleRenameSheet(newName: string): Promise<boolean> {
-    if (!sheet) {
-      return false;
-    }
-
     const trimmedName = newName.trim();
     if (!trimmedName || trimmedName === sheet.name) {
       return true;
     }
 
     const result = await runRemoteAction({
-      action: () =>
-        updateSheet({
-          id: sheet.id,
-          newName: trimmedName,
-        }),
+      action: () => updateSheet({ id: sheet.id, newName: trimmedName }),
       errorMessage: "Failed to rename sheet.",
       successMessage: "Sheet renamed successfully.",
     });
@@ -109,39 +110,22 @@
       return false;
     }
 
-    const newSlug = slugify(trimmedName);
-    const newPath = collectionPath
-      ? `/app/${collectionPath}/s-${newSlug}`
-      : `/app/s-${newSlug}`;
-    await goto(newPath, { invalidateAll: true });
+    await goto(buildSheetPath(slugify(trimmedName)), { invalidateAll: true });
     return true;
   }
 
   async function handleRetryExtraction() {
-    if (!sheet) {
-      return;
-    }
-
     await runRemoteAction({
-      action: () =>
-        retryExtraction({
-          sheetId: sheet.id,
-        }),
+      action: () => retryExtraction({ sheetId: sheet.id }),
       errorMessage: "Failed to retry extraction.",
-      refresh: refreshSheetData,
+      refresh: refreshSheet,
     });
   }
 </script>
 
 <div class="w-full max-w-4xl mx-auto py-10 space-y-8">
   <SheetHeader
-    sheet={{
-      id: sheet.id,
-      name: sheet.name,
-      errorMessage: sheet.errorMessage,
-      state: problemTitles.sheetState,
-      problemCount: sheet.problemCount,
-    }}
+    sheet={sheetHeaderData}
     onRename={handleRenameSheet}
     onRetryExtraction={handleRetryExtraction}
   />

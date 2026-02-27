@@ -154,7 +154,7 @@ export const extractProblems = command(
     sheetId: v.string(),
     fileData: v.string(),
     mimeType: v.string(),
-    fileName: v.optional(v.string()),
+    fileName: v.string(),
     processAfterUpload: v.optional(v.boolean()),
     processCurrentUploadOnly: v.optional(v.boolean()),
   }),
@@ -236,4 +236,3 @@ export const retryProblemSolving = command(
     });
   },
 );
-

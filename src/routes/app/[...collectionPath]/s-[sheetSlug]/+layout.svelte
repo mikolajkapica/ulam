@@ -9,19 +9,81 @@
   import { page } from "$app/state";
   import { ChevronLeft, FileText, ListTree } from "@lucide/svelte";
   import {
-    useProblemListGroups,
-    type ProblemListItem,
-    type ProblemListUpload,
-  } from "./runes/use-problem-list-groups.svelte";
-  import {
     SHEET_STATE,
     type SheetState,
   } from "$lib/features/sheets/sheet-state";
-  import { useProblemListPolling } from "./runes/use-problem-list-polling.svelte";
-  import { useProblemListUi } from "./runes/use-problem-list-ui.svelte";
+  import { usePollingRefresh } from "$lib/utils/polling.svelte";
 
   const { children } = $props();
   const GROUP_SKELETON_ROWS = [0, 1, 2];
+
+  type ProblemListItem = {
+    id: string;
+    sourceFileName: string | null;
+    title: string;
+  };
+
+  type ProblemListUpload = {
+    fileName: string | null;
+  };
+
+  type ProblemListGroup = {
+    key: string;
+    label: string;
+    items: ProblemListItem[];
+    pendingCount: number;
+  };
+
+  function groupProblemsBySource(
+    problemItems: ProblemListItem[],
+  ): ProblemListGroup[] {
+    const grouped: Record<string, ProblemListGroup> = {};
+
+    for (const problem of problemItems) {
+      const key = problem.sourceFileName ?? "__unknown__";
+      const label = problem.sourceFileName ?? "Unknown source file";
+      const existing = grouped[key];
+
+      if (existing) {
+        existing.items.push(problem);
+        continue;
+      }
+
+      grouped[key] = {
+        key,
+        label,
+        items: [problem],
+        pendingCount: 0,
+      };
+    }
+
+    return Object.values(grouped);
+  }
+
+  function groupPendingUploads(
+    uploadItems: ProblemListUpload[],
+  ): ProblemListGroup[] {
+    const grouped: Record<string, ProblemListGroup> = {};
+
+    for (const upload of uploadItems) {
+      const key = upload.fileName ?? "Unknown source file";
+      const existing = grouped[key];
+
+      if (existing) {
+        existing.pendingCount += 1;
+        continue;
+      }
+
+      grouped[key] = {
+        key,
+        label: key,
+        items: [],
+        pendingCount: 1,
+      };
+    }
+
+    return Object.values(grouped);
+  }
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived.by(() => {
@@ -35,15 +97,13 @@
 
   const sheetRequest = $derived(getSheetByPath({ collectionPath, sheetSlug }));
   const sheet = $derived(await sheetRequest);
-  const problemTitlesRequest = $derived(
-    sheet ? getProblemTitlesForSheet(sheet.id) : null,
-  );
+  const problemTitlesRequest = $derived(getProblemTitlesForSheet(sheet.id));
   const uploadsRequest = $derived(
-    sheet && !problemId ? getSheetUploads({ sheetId: sheet.id }) : [],
+    !problemId ? getSheetUploads({ sheetId: sheet.id }) : [],
   );
   const listDataRequest = $derived.by(async () => {
     const [titlesData, uploadsData] = await Promise.all([
-      problemTitlesRequest ?? null,
+      problemTitlesRequest,
       uploadsRequest,
     ]);
 
@@ -64,8 +124,7 @@
     );
   }
   const sheetState = $derived.by(() => {
-    const rawState = problemTitlesData?.sheetState ?? sheet?.state ?? null;
-    return isSheetState(rawState) ? rawState : null;
+    return isSheetState(sheet.state) ? sheet.state : null;
   });
   const sheetHref = $derived(
     collectionPath
@@ -82,18 +141,48 @@
   );
   const uploads = $derived((listData?.uploads ?? []) as ProblemListUpload[]);
 
-  const { listGroups } = useProblemListGroups({
-    problems: () => problems ?? [],
-    uploads: () => uploads ?? [],
-    sheetState: () => sheetState,
-  });
-  const { ui, isGroupCollapsed, toggleGroup, closeDrawer } = useProblemListUi();
+  const listGroups = $derived.by(() => {
+    if (problems.length > 0) {
+      return groupProblemsBySource(problems);
+    }
 
-  useProblemListPolling({
-    sheetState: () => sheetState,
-    problemCount: () => problems?.length ?? 0,
-    uploadCount: () => uploads?.length ?? 0,
-    problemTitlesPromise: () => problemTitlesRequest,
+    if (sheetState !== SHEET_STATE.PROCESSING) {
+      return [];
+    }
+
+    return groupPendingUploads(uploads);
+  });
+
+  const ui = $state({
+    isDrawerOpen: false,
+    collapsedGroups: {} as Record<string, boolean>,
+  });
+
+  function isGroupCollapsed(groupKey: string) {
+    return ui.collapsedGroups[groupKey] === true;
+  }
+
+  function toggleGroup(groupKey: string) {
+    ui.collapsedGroups = {
+      ...ui.collapsedGroups,
+      [groupKey]: !isGroupCollapsed(groupKey),
+    };
+  }
+
+  function closeDrawer() {
+    ui.isDrawerOpen = false;
+  }
+
+  usePollingRefresh({
+    shouldPoll: () =>
+      sheetState === SHEET_STATE.PROCESSING ||
+      (sheetState === SHEET_STATE.READY &&
+        (problems?.length ?? 0) < (sheet.problemCount ?? 0)),
+    refresh: () => {
+      sheetRequest.refresh();
+      problemTitlesRequest.refresh();
+    },
+    interval: 1500,
   });
 
   const problemListProps = $derived({
