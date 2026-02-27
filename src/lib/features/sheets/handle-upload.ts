@@ -2,7 +2,7 @@ import { toast } from "svelte-sonner";
 import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
 import { createSheet, updateSheetState } from "$lib/features/sheets/api.remote";
 import { extractProblems } from "$lib/features/problems/api.remote";
-import { fileToBase64, getErrorMessage } from "$lib/utils";
+import { fileToBase64 } from "$lib/utils";
 
 export async function handleUpload({
   files,
@@ -49,7 +49,8 @@ export async function handleUpload({
     }
   } catch (error) {
     console.error("Error extracting problems:", error);
-    const errorMessage = getErrorMessage(error);
+    const errorMessage =
+      error instanceof Error ? error.message : "Unknown error";
     await updateSheetState({
       id: sheetId,
       state: SHEET_STATE.FAILED,

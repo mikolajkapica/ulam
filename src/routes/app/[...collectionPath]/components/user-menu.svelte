@@ -8,7 +8,6 @@
     createStripePortalSession,
   } from "$lib/features/billing/api.remote";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-  import { getErrorMessage } from "$lib/utils";
   import { toast } from "svelte-sonner";
   import {
     CircleQuestionMark,
@@ -80,7 +79,7 @@
 
       window.location.href = payload.url;
     } catch (error) {
-      toast.error(getErrorMessage(error) || fallbackError);
+      toast.error(error instanceof Error ? error.message : fallbackError);
     } finally {
       isBillingRedirectPending = false;
     }
