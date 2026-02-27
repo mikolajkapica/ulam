@@ -10,74 +10,13 @@
     updateProblemUserDrawing,
     updateProblemUserSolution,
   } from "$lib/features/problems/api.remote";
-  import type { SubmissionMode } from "$lib/features/problems/submission-mode";
   import { runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
+  import type { ComponentProps } from "svelte";
   import ProblemHints from "./components/problem-hints.svelte";
   import ProblemStatement from "./components/problem-statement.svelte";
   import ProblemStatus from "./components/problem-status.svelte";
   import ProblemSubmission from "./components/problem-submission/index.svelte";
-
-  type Point = { x: number; y: number; pressure: number };
-
-  type Stroke = {
-    id: string;
-    points: Point[];
-    color: string;
-    size: number;
-    pathData?: string;
-    maxY?: number;
-  };
-
-  type PersistedPoint = {
-    x: number;
-    y: number;
-    pressure: number;
-  };
-
-  type PersistedStroke = {
-    id: string;
-    points: PersistedPoint[];
-    color: string;
-    size: number;
-  };
-
-  type SaveUserSolutionInput = {
-    id: string;
-    userSolution: string;
-  };
-
-  type SaveUserDrawingInput = {
-    id: string;
-    drawingStrokes: Stroke[];
-  };
-
-  type SaveInputModeInput = {
-    id: string;
-    inputMode: SubmissionMode;
-  };
-
-  type FeedbackVerdict = "correct" | "incorrect" | "partially_correct";
-
-  type Feedback = {
-    isCorrect: boolean;
-    verdict: FeedbackVerdict;
-    details: string;
-    confidence?: "high" | "medium" | "low";
-  };
-
-  function toPersistedStrokes(strokes: Stroke[]): PersistedStroke[] {
-    return strokes.map((stroke) => ({
-      id: stroke.id,
-      points: stroke.points.map((point) => ({
-        x: point.x,
-        y: point.y,
-        pressure: point.pressure,
-      })),
-      color: stroke.color,
-      size: stroke.size,
-    }));
-  }
 
   // Route params
   const collectionPath = $derived(page.params.collectionPath ?? "");
@@ -112,42 +51,46 @@
     refresh: () => problemRequest.refresh(),
   });
 
-  function handleSaveUserSolution({ id, userSolution }: SaveUserSolutionInput) {
-    void updateProblemUserSolution({ id, userSolution });
-  }
+  const submissionHandlers = {
+    onSaveUserSolution: (payload) => {
+      void updateProblemUserSolution(payload);
+    },
+    onSaveUserDrawing: ({ id, drawingStrokes }) => {
+      void updateProblemUserDrawing({
+        id,
+        userDrawing: drawingStrokes.map((stroke) => ({
+          id: stroke.id,
+          points: stroke.points.map((point) => ({
+            x: point.x,
+            y: point.y,
+            pressure: point.pressure,
+          })),
+          color: stroke.color,
+          size: stroke.size,
+        })),
+      });
+    },
+    onSaveInputMode: (payload) => {
+      void updateProblemInputMode(payload);
+    },
+    onSaveDrawingBoardHeight: (payload) => {
+      void updateProblemDrawingBoardHeight(payload);
+    },
+    onCheckAnswer: async (payload) =>
+      runRemoteAction({
+        action: () => checkAnswer(payload),
+        errorMessage: "Failed to check answer.",
+      }),
+  } satisfies Pick<
+    ComponentProps<typeof ProblemSubmission>,
+    | "onSaveUserSolution"
+    | "onSaveUserDrawing"
+    | "onSaveInputMode"
+    | "onSaveDrawingBoardHeight"
+    | "onCheckAnswer"
+  >;
 
-  function handleSaveUserDrawing({ id, drawingStrokes }: SaveUserDrawingInput) {
-    void updateProblemUserDrawing({
-      id,
-      userDrawing: toPersistedStrokes(drawingStrokes),
-    });
-  }
-
-  function handleSaveInputMode({ id, inputMode }: SaveInputModeInput) {
-    void updateProblemInputMode({ id, inputMode });
-  }
-
-  function handleSaveDrawingBoardHeight(payload: {
-    id: string;
-    drawingBoardHeight: number;
-  }) {
-    void updateProblemDrawingBoardHeight(payload);
-  }
-
-  async function handleCheckAnswer(payload: {
-    statement: string;
-    agentSolution: string;
-    userSolution: string;
-    submissionMode: SubmissionMode;
-    drawingImageData?: string;
-  }): Promise<Feedback | null> {
-    return runRemoteAction<Feedback>({
-      action: () => checkAnswer(payload),
-      errorMessage: "Failed to check answer.",
-    });
-  }
-
-  async function handleRetry(): Promise<boolean> {
+  async function handleRetry() {
     const result = await runRemoteAction({
       action: () =>
         retryProblemSolving({
@@ -177,11 +120,11 @@
       persistedUserDrawing={problem.userDrawing}
       persistedInputMode={problem.lastInputMode}
       persistedDrawingBoardHeight={problem.drawingBoardHeight}
-      onSaveUserSolution={handleSaveUserSolution}
-      onSaveUserDrawing={handleSaveUserDrawing}
-      onSaveInputMode={handleSaveInputMode}
-      onSaveDrawingBoardHeight={handleSaveDrawingBoardHeight}
-      onCheckAnswer={handleCheckAnswer}
+      onSaveUserSolution={submissionHandlers.onSaveUserSolution}
+      onSaveUserDrawing={submissionHandlers.onSaveUserDrawing}
+      onSaveInputMode={submissionHandlers.onSaveInputMode}
+      onSaveDrawingBoardHeight={submissionHandlers.onSaveDrawingBoardHeight}
+      onCheckAnswer={submissionHandlers.onCheckAnswer}
     />
 
     <ProblemStatus
