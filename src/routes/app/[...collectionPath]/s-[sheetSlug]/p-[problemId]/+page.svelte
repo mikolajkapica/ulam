@@ -10,19 +10,74 @@
     updateProblemUserDrawing,
     updateProblemUserSolution,
   } from "$lib/features/problems/api.remote";
-  import { toPersistedStrokes } from "./components/drawing";
-  import type {
-    SaveInputModeInput,
-    SaveUserDrawingInput,
-    SaveUserSolutionInput,
-  } from "./components/use-problem-draft.svelte";
+  import type { SubmissionMode } from "$lib/features/problems/submission-mode";
   import { runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import ProblemHints from "./components/problem-hints.svelte";
   import ProblemStatement from "./components/problem-statement.svelte";
   import ProblemStatus from "./components/problem-status.svelte";
-  import ProblemSubmission, { type Feedback } from "./components/problem-submission.svelte";
-    import type { SubmissionMode } from "$lib/features/problems/submission-mode";
+  import ProblemSubmission from "./components/problem-submission/index.svelte";
+
+  type Point = { x: number; y: number; pressure: number };
+
+  type Stroke = {
+    id: string;
+    points: Point[];
+    color: string;
+    size: number;
+    pathData?: string;
+    maxY?: number;
+  };
+
+  type PersistedPoint = {
+    x: number;
+    y: number;
+    pressure: number;
+  };
+
+  type PersistedStroke = {
+    id: string;
+    points: PersistedPoint[];
+    color: string;
+    size: number;
+  };
+
+  type SaveUserSolutionInput = {
+    id: string;
+    userSolution: string;
+  };
+
+  type SaveUserDrawingInput = {
+    id: string;
+    drawingStrokes: Stroke[];
+  };
+
+  type SaveInputModeInput = {
+    id: string;
+    inputMode: SubmissionMode;
+  };
+
+  type FeedbackVerdict = "correct" | "incorrect" | "partially_correct";
+
+  type Feedback = {
+    isCorrect: boolean;
+    verdict: FeedbackVerdict;
+    details: string;
+    confidence?: "high" | "medium" | "low";
+  };
+
+  function toPersistedStrokes(strokes: Stroke[]): PersistedStroke[] {
+    return strokes.map((stroke) => ({
+      id: stroke.id,
+      points: stroke.points.map((point) => ({
+        x: point.x,
+        y: point.y,
+        pressure: point.pressure,
+      })),
+      color: stroke.color,
+      size: stroke.size,
+    }));
+  }
 
   // Route params
   const collectionPath = $derived(page.params.collectionPath ?? "");

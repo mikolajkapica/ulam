@@ -17,8 +17,6 @@
     PopoverTrigger,
   } from "$lib/components/ui/popover";
 
-  let { value = $bindable("#000000"), onchange } = $props();
-
   const grayscale = [
     "#ffffff",
     "#e5e7eb",
@@ -62,12 +60,12 @@
 
   function updateValue(newHex: string) {
     if (/^#[0-9a-fA-F]{6}$/.test(newHex)) {
-      value = newHex.toLowerCase();
-      onchange?.(value);
+      penColor = newHex.toLowerCase();
+      userPickedColor = true;
     }
   }
 
-  import { computeStrokePath, strokeHitsPoint } from "./stroke-utils";
+  import { getStroke } from "perfect-freehand";
 
   export type Point = { x: number; y: number; pressure: number };
 
@@ -93,9 +91,6 @@
     size: number;
   };
 
-  import { getStroke } from "perfect-freehand";
-
-  // Convert an array of outline points [x,y][] into an SVG path string
   function getSvgPathFromStroke(stroke: number[][]): string {
     if (!stroke.length) return "";
 
@@ -112,8 +107,7 @@
     return d.join(" ");
   }
 
-  // Compute the full SVG path string for a stroke with perfect-freehand
-  export function computeStrokePath(stroke: Stroke): string {
+  function computeStrokePath(stroke: Stroke): string {
     const points = stroke.points.map((p) => [p.x, p.y, p.pressure]);
     const outlinePoints = getStroke(points, {
       size: stroke.size,
@@ -124,7 +118,6 @@
     return getSvgPathFromStroke(outlinePoints);
   }
 
-  // Check distance squared from point p to line segment v-w
   function distToSegmentSquared(
     p: { x: number; y: number },
     v: Point,
@@ -140,8 +133,7 @@
     );
   }
 
-  // Determine if a point hits any segment of a stroke within a given radius
-  export function strokeHitsPoint(
+  function strokeHitsPoint(
     stroke: Stroke,
     p: { x: number; y: number },
     radius: number,
@@ -584,7 +576,7 @@
           <PopoverTrigger>
             <div
               class="h-5.5 w-5.5 border border-white/20 shadow-[0_0_0_1px_rgba(0,0,0,0.3)] ring-offset-background transition-transform hover:scale-110 active:scale-95 cursor-pointer"
-              style="background-color: {value}"
+              style="background-color: {penColor}"
             ></div>
           </PopoverTrigger>
           <PopoverContent
@@ -598,7 +590,7 @@
                   {#each row as color (color)}
                     <button
                       class="h-5.5 w-full transition-all hover:scale-125 hover:z-10 hover:shadow-xl active:scale-95"
-                      style="background-color: {color}; {value === color
+                      style="background-color: {color}; {penColor === color
                         ? 'outline: 1.5px solid white; outline-offset: -1.5px; z-10; border-radius: 1px;'
                         : ''}"
                       onclick={() => updateValue(color)}
