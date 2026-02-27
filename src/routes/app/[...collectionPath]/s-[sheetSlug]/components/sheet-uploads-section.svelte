@@ -2,36 +2,46 @@
   import { ExternalLink, FileText, Plus } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
 
-  type UploadItem = {
-    id: string;
-    mimeType: string;
-    fileName: string | null;
-  };
-
-  let {
-    uploads,
-    getRawUrl,
-    onAddFiles,
-  }: {
-    uploads: UploadItem[];
+  type Props = {
+    uploads: { id: string; mimeType: string; fileName: string | null }[];
     getRawUrl: (uploadId: string, fileName: string | null) => string;
     onAddFiles: (files: FileList | null) => void | Promise<void>;
-  } = $props();
+  };
+
+  let { uploads, getRawUrl, onAddFiles }: Props = $props();
 
   let fileInput = $state<HTMLInputElement | null>(null);
   let isAddingFiles = $state(false);
+  const uploadViews = $derived(
+    uploads.map((upload) => {
+      const isImage = upload.mimeType.startsWith("image/");
+      return {
+        ...upload,
+        rawUrl: getRawUrl(upload.id, upload.fileName),
+        displayName: upload.fileName ?? `Upload ${upload.id}`,
+        isImage,
+        fileTypeLabel:
+          upload.mimeType === "application/pdf"
+            ? "PDF Document"
+            : isImage
+              ? "Image Resource"
+              : "System File",
+      };
+    }),
+  );
 
   async function handleFileChange(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
+    const selectedFiles = input.files;
 
-    if (!input.files || input.files.length === 0 || isAddingFiles) {
+    if (!selectedFiles || selectedFiles.length === 0 || isAddingFiles) {
       return;
     }
 
     isAddingFiles = true;
 
     try {
-      await onAddFiles(input.files);
+      await onAddFiles(selectedFiles);
     } finally {
       isAddingFiles = false;
       input.value = "";
@@ -40,6 +50,7 @@
 </script>
 
 <section class="space-y-4">
+  <!-- Header -->
   <div class="flex items-center justify-between">
     <h2
       class="text-sm font-bold uppercase tracking-widest text-muted-foreground/80"
@@ -48,20 +59,20 @@
     </h2>
   </div>
 
-  {#if uploads.length > 0}
+  {#if uploadViews.length > 0}
     <div
       class="grid grid-cols-1 divide-y border rounded-lg overflow-hidden bg-card/30"
     >
-      {#each uploads as upload (upload.id)}
+      {#each uploadViews as upload (upload.id)}
         <div class="flex items-center justify-between gap-4 p-4 group">
           <div class="flex items-center gap-4 min-w-0">
             <div
               class="h-10 w-10 shrink-0 flex items-center justify-center bg-muted rounded-md border shadow-sm overflow-hidden"
             >
-              {#if upload.mimeType.startsWith("image/")}
+              {#if upload.isImage}
                 <img
-                  src={getRawUrl(upload.id, upload.fileName)}
-                  alt={upload.fileName}
+                  src={upload.rawUrl}
+                  alt={upload.displayName}
                   class="h-full w-full object-cover"
                 />
               {:else}
@@ -74,23 +85,17 @@
 
             <div class="flex-col min-w-0 flex">
               <a
-                href={getRawUrl(upload.id, upload.fileName)}
+                href={upload.rawUrl}
                 target="_blank"
                 rel="noreferrer"
                 class="text-sm font-semibold text-foreground/90 truncate hover:text-foreground hover:underline underline-offset-4 decoration-2 decoration-primary/30"
               >
-                {upload.fileName ?? `Upload ${upload.id}`}
+                {upload.displayName}
               </a>
               <span
                 class="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider"
               >
-                {#if upload.mimeType === "application/pdf"}
-                  PDF Document
-                {:else if upload.mimeType.startsWith("image/")}
-                  Image Resource
-                {:else}
-                  System File
-                {/if}
+                {upload.fileTypeLabel}
               </span>
             </div>
           </div>
@@ -100,7 +105,7 @@
               variant="ghost"
               size="sm"
               class="rounded-md h-8 text-xs font-medium text-muted-foreground hover:text-foreground"
-              href={getRawUrl(upload.id, upload.fileName)}
+              href={upload.rawUrl}
               target="_blank"
               rel="noreferrer"
             >
@@ -128,6 +133,7 @@
     </div>
   {/if}
 
+  <!-- Actions -->
   <div class="flex justify-start pt-2">
     <Button
       variant="outline"
