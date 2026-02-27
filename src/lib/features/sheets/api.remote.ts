@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
 import { error } from "@sveltejs/kit";
-import { SHEET_STATE, type SheetState } from "$lib/features/sheets/sheet-state";
 import { getUser } from "$lib/server/context";
 import {
   createSheetForUser,
@@ -11,6 +10,7 @@ import {
   updateSheetForUser,
   updateSheetStateForUser,
 } from "$lib/server/sheets/service";
+import { SHEET_STATE, type SheetState } from "$lib/server/db/schema";
 
 const sheetStateValues = Object.values(SHEET_STATE) as [
   SheetState,

@@ -1,8 +1,8 @@
 import { toast } from "svelte-sonner";
-import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
 import { createSheet, updateSheetState } from "$lib/features/sheets/api.remote";
 import { extractProblems } from "$lib/features/problems/api.remote";
 import { fileToBase64 } from "$lib/utils";
+import { SHEET_STATE } from "$lib/server/db/schema";
 
 export async function handleUpload({
   files,

@@ -1,12 +1,12 @@
 import * as v from "valibot";
 import { error } from "@sveltejs/kit";
 import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
-import { PROBLEM_STATE } from "$lib/features/problems/problem-state";
 import {
+  PROBLEM_STATE,
+  SHEET_STATE,
   SUBMISSION_MODE,
   type SubmissionMode,
-} from "$lib/features/problems/submission-mode";
-import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
+} from "$lib/server/db/schema";
 import { getDb, schema } from "$lib/server/db";
 import { structuredLLMCall } from "$lib/server/llm";
 import {

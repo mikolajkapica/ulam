@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { PROBLEM_STATE } from "$lib/features/problems/problem-state";
+  import { PROBLEM_STATE } from "$lib/server/db/schema";
   import {
     checkAnswer,
     getProblemByPath,

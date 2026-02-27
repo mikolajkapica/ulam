@@ -1,8 +1,7 @@
 import * as v from "valibot";
 import { getDb, schema } from "$lib/server/db";
 import { and, asc, eq } from "drizzle-orm";
-import { PROBLEM_STATE } from "$lib/features/problems/problem-state";
-import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
+import { PROBLEM_STATE, SHEET_STATE } from "$lib/server/db/schema";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 import { bytesToBase64 } from "$lib/utils";
@@ -365,5 +364,3 @@ async function handleSolvingFailure(
 async function delayWithBackoff(retryCount: number) {
   await new Promise((resolve) => setTimeout(resolve, 1000 * (retryCount + 1)));
 }
-
-

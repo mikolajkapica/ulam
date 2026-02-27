@@ -13,7 +13,7 @@
   import type { Collection, Sheet } from "$lib/server/db/schema";
   import { handleUpload } from "$lib/features/sheets/handle-upload";
   import { page } from "$app/state";
-  import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
+  import { SHEET_STATE } from "$lib/server/db/schema";
   import { hslToHex, runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import {
