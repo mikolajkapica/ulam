@@ -1,9 +1,8 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
-import { SHEET_STATE, type SheetState } from "$lib/features/sheets/sheet-state";
+import { type SheetState } from "$lib/features/sheets/sheet-state";
 import { getDb, schema } from "$lib/server/db";
 import { matchSheetCollectionId } from "$lib/server/db/predicates";
-import { processSheetExtraction } from "$lib/server/processing";
 import { slugify } from "$lib/utils";
 
 function getSheetScopeLabel(collectionId: string | null) {
@@ -111,7 +110,12 @@ export async function updateSheetForUser(input: {
   const existingSheet = await db
     .select({ collectionId: schema.sheets.collectionId })
     .from(schema.sheets)
-    .where(and(eq(schema.sheets.id, input.id), eq(schema.sheets.userId, input.userId)))
+    .where(
+      and(
+        eq(schema.sheets.id, input.id),
+        eq(schema.sheets.userId, input.userId),
+      ),
+    )
     .get();
 
   if (!existingSheet) {
@@ -167,7 +171,12 @@ export async function updateSheetForUser(input: {
     await db
       .update(schema.sheets)
       .set(patch)
-      .where(and(eq(schema.sheets.id, input.id), eq(schema.sheets.userId, input.userId)));
+      .where(
+        and(
+          eq(schema.sheets.id, input.id),
+          eq(schema.sheets.userId, input.userId),
+        ),
+      );
   }
 }
 
@@ -176,10 +185,14 @@ export async function deleteSheetForUser(userId: string, id: string) {
 
   await db
     .delete(schema.problems)
-    .where(and(eq(schema.problems.sheetId, id), eq(schema.problems.userId, userId)));
+    .where(
+      and(eq(schema.problems.sheetId, id), eq(schema.problems.userId, userId)),
+    );
   await db
     .delete(schema.uploads)
-    .where(and(eq(schema.uploads.sheetId, id), eq(schema.uploads.userId, userId)));
+    .where(
+      and(eq(schema.uploads.sheetId, id), eq(schema.uploads.userId, userId)),
+    );
 
   await db
     .delete(schema.sheets)
@@ -196,59 +209,12 @@ export async function updateSheetStateForUser(input: {
   await db
     .update(schema.sheets)
     .set({ state: input.state, errorMessage: input.errorMessage })
-    .where(and(eq(schema.sheets.id, input.id), eq(schema.sheets.userId, input.userId)));
-}
-
-export async function retryExtractionForUser(input: {
-  userId: string;
-  sheetId: string;
-  uploads: R2Bucket;
-  runInBackground: (task: Promise<void>) => Promise<void>;
-}) {
-  const db = getDb();
-  const sheet = await db
-    .select({ id: schema.sheets.id })
-    .from(schema.sheets)
     .where(
-      and(eq(schema.sheets.id, input.sheetId), eq(schema.sheets.userId, input.userId)),
-    )
-    .get();
-
-  if (!sheet) {
-    throw error(404, "Sheet not found");
-  }
-
-  await db
-    .update(schema.sheets)
-    .set({ state: SHEET_STATE.PROCESSING, errorMessage: null })
-    .where(
-      and(eq(schema.sheets.id, input.sheetId), eq(schema.sheets.userId, input.userId)),
+      and(
+        eq(schema.sheets.id, input.id),
+        eq(schema.sheets.userId, input.userId),
+      ),
     );
-
-  await db
-    .delete(schema.problems)
-    .where(
-      and(eq(schema.problems.sheetId, input.sheetId), eq(schema.problems.userId, input.userId)),
-    );
-
-  await db
-    .update(schema.uploads)
-    .set({ retryCount: 0 })
-    .where(
-      and(eq(schema.uploads.sheetId, input.sheetId), eq(schema.uploads.userId, input.userId)),
-    );
-
-  await input.runInBackground(
-    processSheetExtraction(
-      input.sheetId,
-      input.uploads,
-      input.userId,
-      undefined,
-      input.runInBackground,
-    ),
-  );
-
-  return { success: true };
 }
 
 export function getSheetUploadsForUser(userId: string, sheetId: string) {
@@ -262,9 +228,10 @@ export function getSheetUploadsForUser(userId: string, sheetId: string) {
     })
     .from(schema.uploads)
     .where(
-      and(eq(schema.uploads.sheetId, sheetId), eq(schema.uploads.userId, userId)),
+      and(
+        eq(schema.uploads.sheetId, sheetId),
+        eq(schema.uploads.userId, userId),
+      ),
     )
     .orderBy(desc(schema.uploads.createdAt));
 }
-
-

@@ -44,15 +44,6 @@ const submissionModeValues = Object.values(SUBMISSION_MODE) as [
 ];
 const submissionModeSchema = v.picklist(submissionModeValues);
 
-export const getProblemTitlesForSheet = query(v.string(), async (sheetId) => {
-  const user = getUser();
-  if (!user) {
-    throw error(401, "Authentication required");
-  }
-
-  return getProblemTitlesForSheetByUserId(user.id, sheetId);
-});
-
 export const getSheetWithProblemsByPath = query(
   v.object({
     collectionPath: v.string(),

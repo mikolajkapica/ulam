@@ -2,17 +2,12 @@ import * as v from "valibot";
 import { command, query } from "$app/server";
 import { error } from "@sveltejs/kit";
 import { SHEET_STATE, type SheetState } from "$lib/features/sheets/sheet-state";
-import {
-  createBackgroundRunner,
-  getUser,
-  getUploadsBucketOrThrow,
-} from "$lib/server/context";
+import { getUser } from "$lib/server/context";
 import {
   createSheetForUser,
   deleteSheetForUser,
   getSheetUploadsForUser,
   getSheetsByCollectionIdForUser,
-  retryExtractionForUser,
   updateSheetForUser,
   updateSheetStateForUser,
 } from "$lib/server/sheets/service";
@@ -114,26 +109,6 @@ export const updateSheetState = command(
   },
 );
 
-export const retryExtraction = command(
-  v.object({ sheetId: v.string() }),
-  async ({ sheetId }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
-
-    const runInBackground = createBackgroundRunner();
-    const uploads = getUploadsBucketOrThrow();
-
-    return retryExtractionForUser({
-      userId: user.id,
-      sheetId,
-      uploads,
-      runInBackground,
-    });
-  },
-);
-
 export const getSheetUploads = query(
   v.object({ sheetId: v.string() }),
   async ({ sheetId }) => {
@@ -145,4 +120,3 @@ export const getSheetUploads = query(
     return getSheetUploadsForUser(user.id, sheetId);
   },
 );
-
