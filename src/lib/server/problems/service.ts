@@ -1,6 +1,12 @@
 import * as v from "valibot";
 import { error } from "@sveltejs/kit";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { PROBLEM_STATE } from "$lib/features/problems/problem-state";
+import {
+  SUBMISSION_MODE,
+  type SubmissionMode,
+} from "$lib/features/problems/submission-mode";
+import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
 import { getDb, schema } from "$lib/server/db";
 import { structuredLLMCall } from "$lib/server/llm";
 import {
@@ -10,8 +16,6 @@ import {
 import { base64ToBytes } from "$lib/utils";
 
 const PROBLEM_TITLE_LENGTH = 120;
-
-type SubmissionMode = "text" | "draw";
 
 const checkAnswerResponseSchema = v.object({
   verdict: v.picklist(["correct", "incorrect", "partially_correct"]),
@@ -197,7 +201,7 @@ export async function updateProblemUserDrawingForUser(input: {
 export async function updateProblemInputModeForUser(input: {
   userId: string;
   id: string;
-  inputMode: "text" | "draw";
+  inputMode: SubmissionMode;
 }) {
   const db = getDb();
   await db
@@ -252,7 +256,7 @@ export async function extractProblemsForUser(input: {
 
   await db
     .update(schema.sheets)
-    .set({ state: "processing", errorMessage: null })
+    .set({ state: SHEET_STATE.PROCESSING, errorMessage: null })
     .where(
       and(eq(schema.sheets.id, input.sheetId), eq(schema.sheets.userId, input.userId)),
     );
@@ -295,13 +299,15 @@ export async function checkAnswerForUser(input: {
   statement: string;
   agentSolution: string;
   userSolution: string;
-  submissionMode: "text" | "draw";
+  submissionMode: SubmissionMode;
   drawingImageData?: string;
 }) {
   const imageForEvaluation =
-    input.submissionMode === "draw" ? input.drawingImageData : undefined;
+    input.submissionMode === SUBMISSION_MODE.DRAW
+      ? input.drawingImageData
+      : undefined;
 
-  if (input.submissionMode === "draw" && !imageForEvaluation) {
+  if (input.submissionMode === SUBMISSION_MODE.DRAW && !imageForEvaluation) {
     throw error(
       400,
       "Draw mode submission requires an attached image.",
@@ -342,14 +348,14 @@ export async function checkAnswerForUser(input: {
       input.statement,
     );
   const sparseTextSubmission =
-    input.submissionMode === "text" &&
+    input.submissionMode === SUBMISSION_MODE.TEXT &&
     normalizedUserSolution.length <= 3 &&
     statementLooksComplex;
   const hasEvidenceForCorrect = normalizedStudentEvidence.some(
     (item) => item.length >= 4,
   );
   const hasQuotedTextEvidence =
-    input.submissionMode !== "text"
+    input.submissionMode !== SUBMISSION_MODE.TEXT
       ? true
       : normalizedStudentEvidence.some((item) => {
           const cleaned = item.replace(/[`"'*]/g, "").toLowerCase();
@@ -401,7 +407,7 @@ export async function retryProblemSolvingForUser(input: {
 
   await db
     .update(schema.problems)
-    .set({ state: "pending", errorMessage: null })
+    .set({ state: PROBLEM_STATE.PENDING, errorMessage: null })
     .where(
       and(eq(schema.problems.id, input.problemId), eq(schema.problems.userId, input.userId)),
     );
@@ -412,3 +418,5 @@ export async function retryProblemSolvingForUser(input: {
 
   return { success: true };
 }
+
+

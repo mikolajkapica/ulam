@@ -1,3 +1,7 @@
+import {
+  SHEET_STATE,
+  type SheetState,
+} from "$lib/features/sheets/sheet-state";
 import { usePollingRefresh } from "$lib/utils/polling.svelte";
 
 type RefreshableRequest = { refresh: () => void } | null;
@@ -10,7 +14,7 @@ export function useProblemListPolling({
   maxReadyWithoutProblemsPollAttempts = 10,
   interval = 1500,
 }: {
-  sheetState: () => string | null;
+  sheetState: () => SheetState | null;
   problemCount: () => number;
   uploadCount: () => number;
   problemTitlesRequest: () => RefreshableRequest;
@@ -21,14 +25,16 @@ export function useProblemListPolling({
 
   usePollingRefresh({
     shouldPoll: () =>
-      sheetState() === "processing" ||
-      (sheetState() === "ready" &&
+      sheetState() === SHEET_STATE.PROCESSING ||
+      (sheetState() === SHEET_STATE.READY &&
         problemCount() === 0 &&
         uploadCount() > 0 &&
         readyWithoutProblemsPollAttempts < maxReadyWithoutProblemsPollAttempts),
     refresh: () => {
       const isReadyWithoutProblems =
-        sheetState() === "ready" && problemCount() === 0 && uploadCount() > 0;
+        sheetState() === SHEET_STATE.READY &&
+        problemCount() === 0 &&
+        uploadCount() > 0;
 
       readyWithoutProblemsPollAttempts = isReadyWithoutProblems
         ? readyWithoutProblemsPollAttempts + 1
@@ -39,3 +45,5 @@ export function useProblemListPolling({
     interval,
   });
 }
+
+

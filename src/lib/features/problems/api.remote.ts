@@ -1,8 +1,13 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
+import { error } from "@sveltejs/kit";
+import {
+  SUBMISSION_MODE,
+  type SubmissionMode,
+} from "$lib/features/problems/submission-mode";
 import {
   createBackgroundRunner,
-  getAuthenticatedUserOrThrow,
+  getUser,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
 import {
@@ -32,11 +37,19 @@ const strokeSchema = v.object({
   maxY: v.optional(v.number()),
 });
 
-const submissionModeSchema = v.picklist(["text", "draw"]);
+const submissionModeValues = Object.values(SUBMISSION_MODE) as [
+  SubmissionMode,
+  ...SubmissionMode[],
+];
+const submissionModeSchema = v.picklist(submissionModeValues);
 
 export const getProblemTitlesForSheet = query(v.string(), async (sheetId) => {
-  const { id: userId } = getAuthenticatedUserOrThrow();
-  return getProblemTitlesForSheetByUserId(userId, sheetId);
+  const user = getUser();
+  if (!user) {
+    throw error(401, "Authentication required");
+  }
+
+  return getProblemTitlesForSheetByUserId(user.id, sheetId);
 });
 
 export const getProblemByPath = query(
@@ -46,9 +59,13 @@ export const getProblemByPath = query(
     problemId: v.string(),
   }),
   async ({ collectionPath, sheetSlug, problemId }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
     return getProblemByPathForUser({
-      userId,
+      userId: user.id,
       collectionPath,
       sheetSlug,
       problemId,
@@ -62,8 +79,16 @@ export const updateProblemUserSolution = command(
     userSolution: v.string(),
   }),
   async ({ id, userSolution }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    await updateProblemUserSolutionForUser({ userId, id, userSolution });
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    await updateProblemUserSolutionForUser({
+      userId: user.id,
+      id,
+      userSolution,
+    });
   },
 );
 
@@ -73,8 +98,16 @@ export const updateProblemUserDrawing = command(
     userDrawing: v.array(strokeSchema),
   }),
   async ({ id, userDrawing }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    await updateProblemUserDrawingForUser({ userId, id, userDrawing });
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    await updateProblemUserDrawingForUser({
+      userId: user.id,
+      id,
+      userDrawing,
+    });
   },
 );
 
@@ -84,8 +117,16 @@ export const updateProblemInputMode = command(
     inputMode: submissionModeSchema,
   }),
   async ({ id, inputMode }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    await updateProblemInputModeForUser({ userId, id, inputMode });
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    await updateProblemInputModeForUser({
+      userId: user.id,
+      id,
+      inputMode,
+    });
   },
 );
 
@@ -95,9 +136,13 @@ export const updateProblemDrawingBoardHeight = command(
     drawingBoardHeight: v.number(),
   }),
   async ({ id, drawingBoardHeight }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
     await updateProblemDrawingBoardHeightForUser({
-      userId,
+      userId: user.id,
       id,
       drawingBoardHeight,
     });
@@ -121,12 +166,16 @@ export const extractProblems = command(
     processAfterUpload,
     processCurrentUploadOnly,
   }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
     const runInBackground = createBackgroundRunner();
     const uploads = getUploadsBucketOrThrow();
 
     return extractProblemsForUser({
-      userId,
+      userId: user.id,
       sheetId,
       fileData,
       mimeType,
@@ -154,9 +203,13 @@ export const checkAnswer = command(
     submissionMode,
     drawingImageData,
   }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
     return checkAnswerForUser({
-      userId,
+      userId: user.id,
       statement,
       agentSolution,
       userSolution,
@@ -167,18 +220,20 @@ export const checkAnswer = command(
 );
 
 export const retryProblemSolving = command(
-  v.object({
-    problemId: v.string(),
-    statement: v.string(),
-  }),
+  v.object({ problemId: v.string() }),
   async ({ problemId }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
     const runInBackground = createBackgroundRunner();
 
     return retryProblemSolvingForUser({
-      userId,
+      userId: user.id,
       problemId,
       runInBackground,
     });
   },
 );
+

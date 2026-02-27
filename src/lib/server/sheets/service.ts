@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
+import { SHEET_STATE, type SheetState } from "$lib/features/sheets/sheet-state";
 import { getDb, schema } from "$lib/server/db";
 import { matchSheetCollectionId } from "$lib/server/db/predicates";
 import { processSheetExtraction } from "$lib/server/processing";
@@ -37,7 +38,7 @@ export async function createSheetForUser(input: {
   id: string;
   name: string;
   collectionId: string;
-  state: string;
+  state: SheetState;
   createdAt: number;
 }) {
   const db = getDb();
@@ -188,7 +189,7 @@ export async function deleteSheetForUser(userId: string, id: string) {
 export async function updateSheetStateForUser(input: {
   userId: string;
   id: string;
-  state: string;
+  state: SheetState;
   errorMessage?: string | null;
 }) {
   const db = getDb();
@@ -219,7 +220,7 @@ export async function retryExtractionForUser(input: {
 
   await db
     .update(schema.sheets)
-    .set({ state: "processing", errorMessage: null })
+    .set({ state: SHEET_STATE.PROCESSING, errorMessage: null })
     .where(
       and(eq(schema.sheets.id, input.sheetId), eq(schema.sheets.userId, input.userId)),
     );
@@ -265,3 +266,5 @@ export function getSheetUploadsForUser(userId: string, sheetId: string) {
     )
     .orderBy(desc(schema.uploads.createdAt));
 }
+
+

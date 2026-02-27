@@ -1,24 +1,29 @@
 <script lang="ts">
   import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
+  import {
+    PROBLEM_STATE,
+    type ProblemState,
+  } from "$lib/features/problems/problem-state";
 
   let {
     problemState,
     errorMessage,
     onRetry,
   }: {
-    problemState: string;
+    problemState: ProblemState;
     errorMessage: string | null;
     onRetry: () => Promise<boolean>;
   } = $props();
 
   let isRetrying = $state(false);
 
-  const isProblemPending = $derived(problemState === "pending");
+  const isProblemPending = $derived(problemState === PROBLEM_STATE.PENDING);
   const isProblemGenerating = $derived(
-    problemState === "solving" || problemState === "processing",
+    problemState === PROBLEM_STATE.SOLVING ||
+      problemState === PROBLEM_STATE.PROCESSING,
   );
-  const isProblemFailed = $derived(problemState === "failed");
+  const isProblemFailed = $derived(problemState === PROBLEM_STATE.FAILED);
 
   async function handleRetry() {
     if (isRetrying) {
@@ -59,3 +64,5 @@
     </Button>
   </div>
 {/if}
+
+

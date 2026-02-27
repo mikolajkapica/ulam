@@ -1,6 +1,8 @@
 import * as v from "valibot";
 import { getDb, schema } from "$lib/server/db";
 import { and, asc, eq } from "drizzle-orm";
+import { PROBLEM_STATE } from "$lib/features/problems/problem-state";
+import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 import { bytesToBase64 } from "$lib/utils";
@@ -135,7 +137,7 @@ export async function processSheetExtraction(
               sourceUploadId: uploadRecord.id,
               sourceFileName: uploadRecord.fileName,
               statement: p.statement,
-              state: "pending" as const,
+              state: PROBLEM_STATE.PENDING,
               userSolution: null,
               agentSolution: null,
               hintSteps: null,
@@ -157,7 +159,7 @@ export async function processSheetExtraction(
 
     await db
       .update(schema.sheets)
-      .set({ state: "ready" })
+      .set({ state: SHEET_STATE.READY })
       .where(
         and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
       );
@@ -227,7 +229,7 @@ async function handleExtractionFailure(
     // Max retries reached, mark as failed
     await db
       .update(schema.sheets)
-      .set({ state: "failed", errorMessage })
+      .set({ state: SHEET_STATE.FAILED, errorMessage })
       .where(
         and(eq(schema.sheets.id, sheetId), eq(schema.sheets.userId, userId)),
       );
@@ -246,7 +248,7 @@ export async function processProblemSolving(
   try {
     await db
       .update(schema.problems)
-      .set({ state: "solving" })
+      .set({ state: PROBLEM_STATE.SOLVING })
       .where(
         and(
           eq(schema.problems.id, problemId),
@@ -287,7 +289,7 @@ export async function processProblemSolving(
       .set({
         agentSolution: solution,
         hintSteps,
-        state: "solved",
+        state: PROBLEM_STATE.SOLVED,
       })
       .where(
         and(
@@ -340,7 +342,7 @@ async function handleSolvingFailure(
     await delayWithBackoff(currentRetryCount);
     await db
       .update(schema.problems)
-      .set({ state: "failed", errorMessage })
+      .set({ state: PROBLEM_STATE.FAILED, errorMessage })
       .where(
         and(
           eq(schema.problems.id, problemId),
@@ -350,7 +352,7 @@ async function handleSolvingFailure(
   } else {
     await db
       .update(schema.problems)
-      .set({ state: "failed", errorMessage })
+      .set({ state: PROBLEM_STATE.FAILED, errorMessage })
       .where(
         and(
           eq(schema.problems.id, problemId),
@@ -363,3 +365,5 @@ async function handleSolvingFailure(
 async function delayWithBackoff(retryCount: number) {
   await new Promise((resolve) => setTimeout(resolve, 1000 * (retryCount + 1)));
 }
+
+

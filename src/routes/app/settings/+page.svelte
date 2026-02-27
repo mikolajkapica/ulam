@@ -8,13 +8,27 @@
     getUserSettings,
     updateUserSettings,
   } from "$lib/features/settings/api.remote";
+  import {
+    DEFAULT_HIGHLIGHTING_MODE,
+    DEFAULT_INPUT_MODE,
+    type DefaultHighlightingMode,
+    type DefaultInputMode,
+  } from "$lib/features/settings/settings-modes";
   import * as v from "valibot";
   import { toast } from "svelte-sonner";
 
   const settings = await getUserSettings();
 
-  const defaultInputModeSchema = v.picklist(["text", "handwriting"]);
-  const defaultHighlightingSchema = v.picklist(["text", "tex", "typst"]);
+  const defaultInputModeValues = Object.values(DEFAULT_INPUT_MODE) as [
+    DefaultInputMode,
+    ...DefaultInputMode[],
+  ];
+  const defaultHighlightingModeValues = Object.values(DEFAULT_HIGHLIGHTING_MODE) as [
+    DefaultHighlightingMode,
+    ...DefaultHighlightingMode[],
+  ];
+  const defaultInputModeSchema = v.picklist(defaultInputModeValues);
+  const defaultHighlightingSchema = v.picklist(defaultHighlightingModeValues);
 
   async function updateDefaultInputMode(value: string) {
     const parsed = v.safeParse(defaultInputModeSchema, value);
@@ -73,11 +87,11 @@
       onValueChange={updateDefaultInputMode}
     >
       <div class="flex items-center gap-2">
-        <RadioGroup.Item value="text" />
+        <RadioGroup.Item value={DEFAULT_INPUT_MODE.TEXT} />
         <Label>Type</Label>
       </div>
       <div class="flex items-center gap-2">
-        <RadioGroup.Item value="handwriting" />
+        <RadioGroup.Item value={DEFAULT_INPUT_MODE.HANDWRITING} />
         <Label>Draw</Label>
       </div>
     </RadioGroup.Root>
@@ -96,17 +110,19 @@
       onValueChange={updateDefaultHighlighting}
     >
       <div class="flex items-center gap-2">
-        <RadioGroup.Item value="text" />
+        <RadioGroup.Item value={DEFAULT_HIGHLIGHTING_MODE.TEXT} />
         <Label>Plain text</Label>
       </div>
       <div class="flex items-center gap-2">
-        <RadioGroup.Item value="tex" />
+        <RadioGroup.Item value={DEFAULT_HIGHLIGHTING_MODE.TEX} />
         <Label>TeX</Label>
       </div>
       <div class="flex items-center gap-2">
-        <RadioGroup.Item value="typst" />
+        <RadioGroup.Item value={DEFAULT_HIGHLIGHTING_MODE.TYPST} />
         <Label>Typst</Label>
       </div>
     </RadioGroup.Root>
   </section>
 </div>
+
+

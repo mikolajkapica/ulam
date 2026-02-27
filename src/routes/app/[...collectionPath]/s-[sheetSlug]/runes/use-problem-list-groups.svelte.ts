@@ -1,3 +1,8 @@
+import {
+  SHEET_STATE,
+  type SheetState,
+} from "$lib/features/sheets/sheet-state";
+
 export type ProblemListItem = {
   id: string;
   sourceFileName: string | null;
@@ -73,7 +78,7 @@ export function useProblemListGroups({
 }: {
   problems: () => ProblemListItem[];
   uploads: () => ProblemListUpload[];
-  sheetState: () => string | null;
+  sheetState: () => SheetState | null;
 }) {
   const listGroups = $derived.by(() => {
     const currentProblems = problems();
@@ -82,7 +87,7 @@ export function useProblemListGroups({
       return groupProblemsBySource(currentProblems);
     }
 
-    if (sheetState() !== "processing") {
+    if (sheetState() !== SHEET_STATE.PROCESSING) {
       return [];
     }
 
@@ -93,3 +98,5 @@ export function useProblemListGroups({
     listGroups,
   };
 }
+
+

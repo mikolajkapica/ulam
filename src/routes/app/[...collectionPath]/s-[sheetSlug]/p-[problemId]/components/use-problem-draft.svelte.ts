@@ -1,3 +1,6 @@
+import {
+  SUBMISSION_MODE,
+} from "$lib/features/problems/submission-mode";
 import type { Stroke } from "./stroke";
 import { drawingFingerprint, parseStoredStrokes } from "./drawing";
 import { normalizeSubmissionMode } from "./submission";
@@ -81,15 +84,15 @@ export function useProblemDraft({
   const isActiveProblem = $derived(activeProblemId === source().id);
 
   const submissionFingerprint = $derived.by(() => {
-    if (draft.inputMode === "draw") {
-      return `draw:${drawingFingerprint(draft.drawingStrokes)}`;
+    if (draft.inputMode === SUBMISSION_MODE.DRAW) {
+      return `${SUBMISSION_MODE.DRAW}:${drawingFingerprint(draft.drawingStrokes)}`;
     }
 
-    return `text:${draft.userSolution.trim()}`;
+    return `${SUBMISSION_MODE.TEXT}:${draft.userSolution.trim()}`;
   });
 
   const hasSubmissionContent = $derived.by(() => {
-    if (draft.inputMode === "draw") {
+    if (draft.inputMode === SUBMISSION_MODE.DRAW) {
       return draft.drawingStrokes.length > 0;
     }
 
@@ -173,3 +176,5 @@ export function useProblemDraft({
     },
   };
 }
+
+

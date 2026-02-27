@@ -5,6 +5,9 @@
   import type { Stroke } from "./handwriting/types";
   import TextareaWithLineNumbers from "./textarea-with-line-numbers.svelte";
   import {
+    SUBMISSION_MODE,
+  } from "$lib/features/problems/submission-mode";
+  import {
     Tabs,
     TabsContent,
     TabsList,
@@ -13,7 +16,7 @@
   import type { SubmissionMode } from "./types";
 
   let {
-    inputMode = $bindable<SubmissionMode>("text"),
+    inputMode = $bindable<SubmissionMode>(SUBMISSION_MODE.TEXT),
     userSolution = $bindable(""),
     drawingStrokes = $bindable<Stroke[]>([]),
     inputHeight = $bindable(500),
@@ -86,12 +89,12 @@
   <Tabs bind:value={inputMode} class="gap-0 flex-1 flex flex-col h-full">
     <div class="w-full bg-muted shrink-0 flex items-center justify-between">
       <TabsList>
-        <TabsTrigger value="text">Text</TabsTrigger>
-        <TabsTrigger value="draw">Canvas</TabsTrigger>
+        <TabsTrigger value={SUBMISSION_MODE.TEXT}>Text</TabsTrigger>
+        <TabsTrigger value={SUBMISSION_MODE.DRAW}>Canvas</TabsTrigger>
       </TabsList>
     </div>
 
-    <TabsContent value="text" class="m-0 p-0 flex-1 relative h-full">
+    <TabsContent value={SUBMISSION_MODE.TEXT} class="m-0 p-0 flex-1 relative h-full">
       <TextareaWithLineNumbers
         bind:value={userSolution}
         bind:language
@@ -121,7 +124,7 @@
     </TabsContent>
 
     <TabsContent
-      value="draw"
+      value={SUBMISSION_MODE.DRAW}
       class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
     >
       <div class="h-full w-full">
@@ -140,3 +143,5 @@
     <GripHorizontal class="w-4 h-4 text-muted-foreground" />
   </div>
 </div>
+
+

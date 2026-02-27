@@ -1,5 +1,6 @@
 <script lang="ts">
   import Loader2 from "@lucide/svelte/icons/loader-2";
+  import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
   import type { Sheet } from "$lib/server/db/schema";
 
   let { sheet } = $props<{
@@ -29,7 +30,7 @@
       <span class="text-xs text-muted-foreground">
         {new Date(sheet.createdAt).toLocaleDateString()}
       </span>
-      {#if sheet.state === "processing"}
+      {#if sheet.state === SHEET_STATE.PROCESSING}
         <Loader2 class="w-4 h-4 animate-spin text-primary" />
       {/if}
     </div>
@@ -47,3 +48,5 @@
     background-position: 0 -10px;
   }
 </style>
+
+

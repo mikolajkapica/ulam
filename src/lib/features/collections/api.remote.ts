@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
+import { error } from "@sveltejs/kit";
 import {
   createCollectionForUser,
   deleteCollectionForUser,
@@ -9,7 +10,7 @@ import {
   getSheetByPathForUser,
   updateCollectionForUser,
 } from "$lib/server/collections/service";
-import { getAuthenticatedUserOrThrow } from "$lib/server/context";
+import { getUser } from "$lib/server/context";
 
 export const createCollection = command(
   v.object({
@@ -19,14 +20,22 @@ export const createCollection = command(
     createdAt: v.number(),
   }),
   async (input) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    await createCollectionForUser({ userId, ...input });
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    await createCollectionForUser({ userId: user.id, ...input });
   },
 );
 
 export const getCollections = query(async () => {
-  const { id: userId } = getAuthenticatedUserOrThrow();
-  return getCollectionsForUser(userId);
+  const user = getUser();
+  if (!user) {
+    throw error(401, "Authentication required");
+  }
+
+  return getCollectionsForUser(user.id);
 });
 
 export const getCollectionByPath = query(
@@ -34,8 +43,12 @@ export const getCollectionByPath = query(
     collectionPath: v.string(),
   }),
   async ({ collectionPath }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    return getCollectionByPathForUser(userId, collectionPath);
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    return getCollectionByPathForUser(user.id, collectionPath);
   },
 );
 
@@ -44,8 +57,12 @@ export const getDirectDescendantsOfCollection = query(
     collectionPath: v.string(),
   }),
   ({ collectionPath }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    return getDirectDescendantsOfCollectionForUser(userId, collectionPath);
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    return getDirectDescendantsOfCollectionForUser(user.id, collectionPath);
   },
 );
 
@@ -55,8 +72,16 @@ export const getSheetByPath = query(
     sheetSlug: v.string(),
   }),
   async ({ collectionPath, sheetSlug }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    return getSheetByPathForUser({ userId, collectionPath, sheetSlug });
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    return getSheetByPathForUser({
+      userId: user.id,
+      collectionPath,
+      sheetSlug,
+    });
   },
 );
 
@@ -67,15 +92,28 @@ export const updateCollection = command(
     newColorHue: v.optional(v.number()),
   }),
   async ({ id, newName, newColorHue }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    await updateCollectionForUser({ userId, id, newName, newColorHue });
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    await updateCollectionForUser({
+      userId: user.id,
+      id,
+      newName,
+      newColorHue,
+    });
   },
 );
 
 export const deleteCollection = command(
   v.object({ id: v.string() }),
   async ({ id }) => {
-    const { id: userId } = getAuthenticatedUserOrThrow();
-    await deleteCollectionForUser(userId, id);
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    await deleteCollectionForUser(user.id, id);
   },
 );

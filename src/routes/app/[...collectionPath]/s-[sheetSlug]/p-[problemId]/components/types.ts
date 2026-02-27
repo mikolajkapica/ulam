@@ -1,4 +1,4 @@
-export type SubmissionMode = "text" | "draw";
+export type { SubmissionMode } from "$lib/features/problems/submission-mode";
 
 export type FeedbackVerdict = "correct" | "incorrect" | "partially_correct";
 
@@ -8,3 +8,4 @@ export type Feedback = {
   details: string;
   confidence?: "high" | "medium" | "low";
 };
+

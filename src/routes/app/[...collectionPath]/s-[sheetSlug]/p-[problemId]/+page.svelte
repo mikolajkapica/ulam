@@ -1,6 +1,9 @@
 <script lang="ts">
   import { page } from "$app/state";
   import {
+    PROBLEM_STATE,
+  } from "$lib/features/problems/problem-state";
+  import {
     checkAnswer,
     getProblemByPath,
     retryProblemSolving,
@@ -45,9 +48,10 @@
     getProblemByPath({ collectionPath, sheetSlug, problemId }),
   );
   const problem = $derived(await problemRequest);
-  const isProblemPending = $derived(problem.state === "pending");
+  const isProblemPending = $derived(problem.state === PROBLEM_STATE.PENDING);
   const isProblemGenerating = $derived(
-    problem.state === "solving" || problem.state === "processing",
+    problem.state === PROBLEM_STATE.SOLVING ||
+      problem.state === PROBLEM_STATE.PROCESSING,
   );
 
   usePollingRefresh({
@@ -95,7 +99,6 @@
       action: () =>
         retryProblemSolving({
           problemId: problem.id,
-          statement: problem.statement,
         }),
       errorMessage: "Failed to retry problem solving.",
     });
@@ -140,3 +143,5 @@
     />
   </div>
 </div>
+
+

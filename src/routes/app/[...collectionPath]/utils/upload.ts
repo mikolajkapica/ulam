@@ -1,4 +1,5 @@
 import { toast } from "svelte-sonner";
+import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
 import { createSheet, updateSheetState } from "../../../../lib/features/sheets/api.remote";
 import { extractProblems } from "$lib/features/problems/api.remote";
 import { fileToBase64, getErrorMessage } from "$lib/utils";
@@ -25,7 +26,7 @@ export async function handleUpload({
       id: sheetId,
       name: sheetName,
       collectionId,
-      state: "processing",
+      state: SHEET_STATE.PROCESSING,
       createdAt: Date.now(),
     });
   } catch (error) {
@@ -51,7 +52,7 @@ export async function handleUpload({
     const errorMessage = getErrorMessage(error);
     await updateSheetState({
       id: sheetId,
-      state: "failed",
+      state: SHEET_STATE.FAILED,
       errorMessage,
     });
     toast.error(
@@ -59,3 +60,5 @@ export async function handleUpload({
     );
   }
 }
+
+

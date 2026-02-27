@@ -13,6 +13,10 @@
     type ProblemListItem,
     type ProblemListUpload,
   } from "./runes/use-problem-list-groups.svelte";
+  import {
+    SHEET_STATE,
+    type SheetState,
+  } from "$lib/features/sheets/sheet-state";
   import { useProblemListPolling } from "./runes/use-problem-list-polling.svelte";
   import { useProblemListUi } from "./runes/use-problem-list-ui.svelte";
 
@@ -53,9 +57,16 @@
   const listData = $derived(await listDataPromise);
   const problemTitlesData = $derived(listData?.problemTitlesData ?? null);
   const sheetName = $derived(sheet?.name ?? "Sheet");
-  const sheetState = $derived(
-    problemTitlesData?.sheetState ?? sheet?.state ?? null,
-  );
+  function isSheetState(value: unknown): value is SheetState {
+    return (
+      typeof value === "string" &&
+      (Object.values(SHEET_STATE) as readonly string[]).includes(value)
+    );
+  }
+  const sheetState = $derived.by(() => {
+    const rawState = problemTitlesData?.sheetState ?? sheet?.state ?? null;
+    return isSheetState(rawState) ? rawState : null;
+  });
   const sheetHref = $derived(
     collectionPath
       ? `/app/${collectionPath}/s-${sheetSlug}`

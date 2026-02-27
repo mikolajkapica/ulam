@@ -13,6 +13,7 @@
   import type { Collection, Sheet } from "$lib/server/db/schema";
   import { handleUpload } from "./utils/upload";
   import { page } from "$app/state";
+  import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
   import { runRemoteAction } from "$lib/utils";
   import { textBookColors } from "./utils/colors";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
@@ -62,7 +63,7 @@
   const sheets = $derived(await sheetsRequest);
 
   usePollingRefresh({
-    shouldPoll: () => sheets.some((sheet) => sheet.state === "processing"),
+    shouldPoll: () => sheets.some((sheet) => sheet.state === SHEET_STATE.PROCESSING),
     refresh: () => sheetsRequest.refresh(),
   });
 
@@ -136,7 +137,6 @@
       action: () =>
         updateSheet({
           id: sheet.id,
-          oldCollectionId: sheet.collectionId,
           newName,
         }).updates(getSheetsByCollectionId(collection.id)),
     });
@@ -150,10 +150,7 @@
     await runRemoteAction({
       errorMessage: "Error deleting sheet",
       action: () =>
-        deleteSheet({
-          id: sheet.id,
-          collectionId: sheet.collectionId,
-        }).updates(getSheetsByCollectionId(collection.id)),
+        deleteSheet({ id: sheet.id }).updates(getSheetsByCollectionId(collection.id)),
     });
   }
 
@@ -163,7 +160,6 @@
       action: () =>
         updateSheet({
           id: sheet.id,
-          oldCollectionId: sheet.collectionId,
           newCollectionId,
         }).updates(getSheetsByCollectionId(collection.id)),
     });
@@ -278,3 +274,5 @@
     />
   {/await}
 {/if}
+
+

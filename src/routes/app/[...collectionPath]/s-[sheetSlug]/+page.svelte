@@ -11,6 +11,10 @@
     retryExtraction,
     updateSheet,
   } from "$lib/features/sheets/api.remote";
+  import {
+    SHEET_STATE,
+    type SheetState,
+  } from "$lib/features/sheets/sheet-state";
   import { fileToBase64, slugify } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import { toast } from "svelte-sonner";
@@ -25,7 +29,7 @@
     id: string;
     name: string;
     slug: string;
-    state: string;
+    state: SheetState;
     collectionId: string | null;
     errorMessage: string | null;
     problemCount: number;
@@ -72,7 +76,9 @@
   );
   const showUploads = $derived(!problemId);
   const shouldPollUploads = $derived(
-    showUploads && effectiveSheetState === "processing" && uploads.length === 0,
+    showUploads &&
+      effectiveSheetState === SHEET_STATE.PROCESSING &&
+      uploads.length === 0,
   );
 
   const getRawUrl = (uploadId: string, fileName: string | null) =>
@@ -135,7 +141,6 @@
     try {
       await updateSheet({
         id: sheet.id,
-        oldCollectionId: sheet.collectionId,
         newName: trimmedName,
       });
       toast.success("Sheet renamed successfully.");
@@ -178,3 +183,5 @@
     {/if}
   </div>
 {/if}
+
+

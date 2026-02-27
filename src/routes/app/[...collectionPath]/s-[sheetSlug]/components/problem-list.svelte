@@ -1,5 +1,9 @@
 <script lang="ts">
   import { ScrollArea } from "$lib/components/ui/scroll-area";
+  import {
+    SHEET_STATE,
+    type SheetState,
+  } from "$lib/features/sheets/sheet-state";
   import { ChevronDown, ChevronRight } from "@lucide/svelte";
   import ProblemListItem from "./problem-list-item.svelte";
 
@@ -26,7 +30,7 @@
     onItemClick,
   } = $props<{
     listGroups: ListGroup[];
-    sheetState: string | null;
+    sheetState: SheetState | null;
     groupSkeletonRows: number[];
     sheetHref: string;
     problemId: string;
@@ -66,7 +70,7 @@
                 onClick={onItemClick}
               />
             {/each}
-          {:else if sheetState === "processing"}
+          {:else if sheetState === SHEET_STATE.PROCESSING}
             {#each groupSkeletonRows as i (i)}
               <div class="px-4 py-3">
                 <div
@@ -81,3 +85,5 @@
     </div>
   </ScrollArea>
 </div>
+
+

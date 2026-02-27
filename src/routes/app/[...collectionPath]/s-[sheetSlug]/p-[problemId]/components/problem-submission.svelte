@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button";
+  import { SUBMISSION_MODE } from "$lib/features/problems/submission-mode";
   import {
     FEEDBACK_HEADING_BY_VERDICT,
     FEEDBACK_TONE_BY_VERDICT,
@@ -93,18 +94,7 @@
   const normalizedPersistedDrawingBoardHeight = $derived(
     normalizeDrawingBoardHeight(persistedDrawingBoardHeight),
   );
-
-  function getInitialDrawingBoardHeight() {
-    return normalizeDrawingBoardHeight(persistedDrawingBoardHeight);
-  }
-
-  let drawingBoardHeight = $state(getInitialDrawingBoardHeight());
-
-  $effect(() => {
-    drawingBoardHeight = normalizeDrawingBoardHeight(
-      persistedDrawingBoardHeight,
-    );
-  });
+  let drawingBoardHeight = $derived(normalizedPersistedDrawingBoardHeight);
 
   $effect(() => {
     if (drawingBoardHeight === normalizedPersistedDrawingBoardHeight) {
@@ -145,7 +135,7 @@
 
     isChecking = true;
     let drawingImageData: string | undefined;
-    if (draftModel.draft.inputMode === "draw") {
+    if (draftModel.draft.inputMode === SUBMISSION_MODE.DRAW) {
       drawingImageData = getDrawingImageBase64(draftModel.draft.drawingStrokes);
       if (!drawingImageData) {
         isChecking = false;
@@ -208,3 +198,5 @@
     </div>
   </section>
 {/if}
+
+

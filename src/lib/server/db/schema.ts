@@ -5,6 +5,18 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+import {
+  DEFAULT_HIGHLIGHTING_MODE,
+  DEFAULT_INPUT_MODE,
+  type DefaultHighlightingMode,
+  type DefaultInputMode,
+} from "$lib/features/settings/settings-modes";
+import { type ProblemState } from "$lib/features/problems/problem-state";
+import {
+  SUBMISSION_MODE,
+  type SubmissionMode,
+} from "$lib/features/problems/submission-mode";
+import { type SheetState } from "$lib/features/sheets/sheet-state";
 
 export const collections = sqliteTable(
   "collections",
@@ -18,13 +30,10 @@ export const collections = sqliteTable(
     colorHue: integer("colorHue").notNull(),
     createdAt: integer("createdAt").notNull(),
   },
-  (table) => ({
-    userIdIdx: index("collections_userId_idx").on(table.userId),
-    userPathUnique: uniqueIndex("collections_userId_path_unique").on(
-      table.userId,
-      table.path,
-    ),
-  }),
+  (table) => [
+    index("collections_userId_idx").on(table.userId),
+    uniqueIndex("collections_userId_path_unique").on(table.userId, table.path),
+  ],
 );
 export type Collection = typeof collections.$inferSelect;
 export type NewCollection = typeof collections.$inferInsert;
@@ -39,17 +48,17 @@ export const sheets = sqliteTable(
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     collectionId: text("collectionId").references(() => collections.id),
-    state: text("state").notNull(),
+    state: text("state").$type<SheetState>().notNull(),
     errorMessage: text("errorMessage"),
     createdAt: integer("createdAt").notNull(),
   },
-  (table) => ({
-    userIdIdx: index("sheets_userId_idx").on(table.userId),
-    userCollectionIdx: index("sheets_userId_collectionId_idx").on(
+  (table) => [
+    index("sheets_userId_idx").on(table.userId),
+    index("sheets_userId_collectionId_idx").on(
       table.userId,
       table.collectionId,
     ),
-  }),
+  ],
 );
 export type Sheet = typeof sheets.$inferSelect;
 export type NewSheet = typeof sheets.$inferInsert;
@@ -67,11 +76,14 @@ export const problems = sqliteTable(
     sourceUploadId: text("sourceUploadId").references(() => uploads.id),
     sourceFileName: text("sourceFileName"),
     statement: text("statement").notNull(),
-    state: text("state").notNull(),
+    state: text("state").$type<ProblemState>().notNull(),
     errorMessage: text("errorMessage"),
     userSolution: text("userSolution"),
     userDrawing: text("userDrawing", { mode: "json" }),
-    lastInputMode: text("lastInputMode").notNull().default("text"),
+    lastInputMode: text("lastInputMode")
+      .$type<SubmissionMode>()
+      .notNull()
+      .default(SUBMISSION_MODE.TEXT),
     drawingBoardHeight: integer("drawingBoardHeight"),
     agentSolution: text("agentSolution"),
     hintSteps: text("hintSteps", { mode: "json" }).$type<string[]>(),
@@ -101,13 +113,10 @@ export const uploads = sqliteTable(
     retryCount: integer("retryCount").notNull().default(0),
     createdAt: integer("createdAt").notNull(),
   },
-  (table) => ({
-    userIdIdx: index("uploads_userId_idx").on(table.userId),
-    userSheetIdx: index("uploads_userId_sheetId_idx").on(
-      table.userId,
-      table.sheetId,
-    ),
-  }),
+  (table) => [
+    index("uploads_userId_idx").on(table.userId),
+    index("uploads_userId_sheetId_idx").on(table.userId, table.sheetId),
+  ],
 );
 export type Upload = typeof uploads.$inferSelect;
 export type NewUpload = typeof uploads.$inferInsert;
@@ -116,8 +125,14 @@ export const userSettings = sqliteTable("user_settings", {
   userId: text("userId")
     .primaryKey()
     .references(() => user.id),
-  defaultInputMode: text("defaultInputMode").notNull().default("text"),
-  defaultHighlighting: text("defaultHighlighting").notNull().default("text"),
+  defaultInputMode: text("defaultInputMode")
+    .$type<DefaultInputMode>()
+    .notNull()
+    .default(DEFAULT_INPUT_MODE.TEXT),
+  defaultHighlighting: text("defaultHighlighting")
+    .$type<DefaultHighlightingMode>()
+    .notNull()
+    .default(DEFAULT_HIGHLIGHTING_MODE.TEXT),
 });
 export type UserSettings = typeof userSettings.$inferSelect;
 export type NewUserSettings = typeof userSettings.$inferInsert;
@@ -203,3 +218,4 @@ export const verification = sqliteTable("verification", {
 });
 export type Verification = typeof verification.$inferSelect;
 export type NewVerification = typeof verification.$inferInsert;
+

@@ -1,9 +1,15 @@
 import { eq } from "drizzle-orm";
+import {
+  DEFAULT_HIGHLIGHTING_MODE,
+  DEFAULT_INPUT_MODE,
+  type DefaultHighlightingMode,
+  type DefaultInputMode,
+} from "$lib/features/settings/settings-modes";
 import { getDb, schema } from "$lib/server/db";
 
 const DEFAULT_SETTINGS = {
-  defaultInputMode: "text",
-  defaultHighlighting: "text",
+  defaultInputMode: DEFAULT_INPUT_MODE.TEXT,
+  defaultHighlighting: DEFAULT_HIGHLIGHTING_MODE.TEXT,
 } as const;
 
 export async function getUserSettingsByUserId(userId: string) {
@@ -24,8 +30,8 @@ export async function getUserSettingsByUserId(userId: string) {
 export async function updateUserSettingsByUserId(
   userId: string,
   input: {
-    defaultInputMode?: "text" | "handwriting";
-    defaultHighlighting?: "text" | "tex" | "typst";
+    defaultInputMode?: DefaultInputMode;
+    defaultHighlighting?: DefaultHighlightingMode;
   },
 ) {
   const db = getDb();
@@ -37,3 +43,4 @@ export async function updateUserSettingsByUserId(
       set: input,
     });
 }
+

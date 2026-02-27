@@ -29,13 +29,12 @@ export function createBackgroundRunner() {
   };
 }
 
-
-export function getAuthenticatedUserOrThrow() {
+export function getUser() {
   const event = getRequestEvent();
   const user = event.locals.user;
 
   if (!user || typeof user.id !== "string" || typeof user.email !== "string") {
-    throw error(401, "Authentication required");
+    return null;
   }
 
   return {
@@ -44,4 +43,13 @@ export function getAuthenticatedUserOrThrow() {
     name: typeof user.name === "string" ? user.name : null,
     origin: event.url.origin,
   };
+}
+
+export function getAuthenticatedUserOrThrow() {
+  const user = getUser();
+  if (!user) {
+    throw error(401, "Authentication required");
+  }
+
+  return user;
 }
