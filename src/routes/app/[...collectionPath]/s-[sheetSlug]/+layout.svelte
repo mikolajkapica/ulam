@@ -6,7 +6,15 @@
   import * as Resizable from "$lib/components/ui/resizable";
   import { Button } from "$lib/components/ui/button";
   import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
-  import { ChevronLeft, FileText, ListTree } from "@lucide/svelte";
+  import {
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    FileText,
+    ListTree,
+  } from "@lucide/svelte";
+  import { ScrollArea } from "$lib/components/ui/scroll-area";
+  import { cn } from "tailwind-variants";
 
   const { children } = $props();
 
@@ -21,6 +29,12 @@
   });
   const problemId = $derived(page.params.problemId ?? null);
 
+  // Navigation links
+  const collectionHref = $derived(
+    collectionPath ? `/app/${collectionPath}` : "/app",
+  );
+  const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
+
   // Data fetching
   const sheetWithProblemsRequest = $derived(
     getSheetWithProblemsByPath({ collectionPath, sheetSlug }),
@@ -33,12 +47,6 @@
     refresh: () => sheetWithProblemsRequest.refresh(),
     interval: 1500,
   });
-
-  // Navigation links
-  const collectionHref = $derived(
-    collectionPath ? `/app/${collectionPath}` : "/app",
-  );
-  const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
 
   // UI state
   let collapsedGroups = $state<Record<string, boolean>>({});
@@ -64,7 +72,7 @@
   <div class="flex h-full flex-col">
     <ScrollArea class="flex-1">
       <div class="divide-y border-b">
-        {#each listGroups as group (group.key)}
+        {#each groups as group (group.key)}
           <button
             type="button"
             onclick={() => toggleGroup(group.key)}
@@ -86,10 +94,10 @@
               {#each group.items as problem (problem.id)}
                 <a
                   href={`${sheetHref}/p-${problem.id}`}
-                  onclick={onItemClick}
+                  onclick={closeDrawer}
                   class={cn(
                     "block w-full text-left p-4 pr-0 hover:bg-accent/50",
-                    activeProblemId === problem.id && "bg-accent",
+                    problemId === problem.id && "bg-accent",
                   )}
                 >
                   <p class="text-sm overflow-hidden whitespace-nowrap">
@@ -97,14 +105,16 @@
                   </p>
                 </a>
               {/each}
-            {:else if sheetState === SHEET_STATE.PROCESSING}
-              {#each groupSkeletonRows as i (i)}
-                <div class="px-4 py-3">
-                  <div
-                    class="h-4 w-full animate-pulse rounded bg-muted"
-                    style="animation-delay: {i * 120}ms"
-                  ></div>
-                </div>
+            {:else if sheet.state === SHEET_STATE.PROCESSING}
+              {#each Array(3) as _, i}
+                {#key i}
+                  <div class="px-4 py-3">
+                    <div
+                      class="h-4 w-full animate-pulse rounded bg-muted"
+                      style="animation-delay: {i * 120}ms"
+                    ></div>
+                  </div>
+                {/key}
               {/each}
             {/if}
           {/if}

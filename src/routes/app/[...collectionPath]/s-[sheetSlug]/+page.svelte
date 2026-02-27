@@ -1,156 +1,26 @@
 <script lang="ts">
-  import SheetOverviewSections from "./components/sheet-overview-sections.svelte";
-  import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
-  import { extractProblems } from "$lib/features/problems/api.remote";
   import { getSheetByPath } from "$lib/features/collections/api.remote";
-  import {
-    getSheetUploads,
-    retryExtraction,
-    updateSheet,
-  } from "$lib/features/sheets/api.remote";
-  import { fileToBase64, runRemoteAction, slugify } from "$lib/utils";
-  import { goto } from "$app/navigation";
+  import { getSheetUploads } from "$lib/features/sheets/api.remote";
   import { page } from "$app/state";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
-  import SheetHeader from "./components/sheet-header.svelte";
+  import { ExternalLink, FileText, Plus } from "@lucide/svelte";
 
+  // Search params
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived(page.params.sheetSlug ?? "");
 
-  function buildSheetPath(slug: string) {
-    return collectionPath
-      ? `/app/${collectionPath}/s-${slug}`
-      : `/app/s-${slug}`;
-  }
+  // Navigation links
+  const collectionHref = $derived(
+    collectionPath ? `/app/${collectionPath}` : "/app",
+  );
+  const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
 
-  const sheetPath = $derived(buildSheetPath(sheetSlug));
-  const rawBaseUrl = $derived(`${sheetPath}/raw`);
+  // Data fetching
+  const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
+  const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
 
-  const sheetRequest = $derived(getSheetByPath({ collectionPath, sheetSlug }));
-  const sheet = $derived(await sheetRequest);
-
-  const uploadsRequest = $derived(getSheetUploads({ sheetId: sheet.id }));
-  const uploads = $derived(await uploadsRequest);
-
-  const sheetHeaderData = $derived({
-    id: sheet.id,
-    name: sheet.name,
-    errorMessage: sheet.errorMessage,
-    state: sheet.state,
-    problemCount: sheet.problemCount,
-  });
-
-  function getRawUrl(uploadId: string, fileName: string | null) {
-    const safeFileName = encodeURIComponent(fileName ?? `upload-${uploadId}`);
-    return `${rawBaseUrl}/${safeFileName}?id=${uploadId}`;
-  }
-
-  function refreshSheet() {
-    sheetRequest.refresh();
-  }
-
-  function refreshSheetAndUploads() {
-    sheetRequest.refresh();
-    uploadsRequest.refresh();
-  }
-
-  usePollingRefresh({
-    shouldPoll: () => sheet.state === SHEET_STATE.PROCESSING,
-    refresh: refreshSheet,
-    interval: 1500,
-  });
-
-  async function onAddFiles(files: FileList) {
-    if (files.length === 0) {
-      return;
-    }
-
-    const selectedFiles = Array.from(files);
-
-    await runRemoteAction({
-      action: async () => {
-        for (const file of selectedFiles) {
-          const base64 = await fileToBase64(file);
-          await extractProblems({
-            sheetId: sheet.id,
-            fileData: base64,
-            mimeType: file.type,
-            fileName: file.name,
-            processAfterUpload: true,
-            processCurrentUploadOnly: true,
-          });
-        }
-      },
-      errorMessage: "Failed to add files to sheet. Please try again.",
-      successMessage:
-        selectedFiles.length === 1
-          ? "File added to sheet."
-          : `${selectedFiles.length} files added to sheet.`,
-      refresh: refreshSheetAndUploads,
-    });
-  }
-
-  async function handleRenameSheet(newName: string): Promise<boolean> {
-    const trimmedName = newName.trim();
-    if (!trimmedName || trimmedName === sheet.name) {
-      return true;
-    }
-
-    const result = await runRemoteAction({
-      action: () => updateSheet({ id: sheet.id, newName: trimmedName }),
-      errorMessage: "Failed to rename sheet.",
-      successMessage: "Sheet renamed successfully.",
-    });
-
-    if (result === null) {
-      return false;
-    }
-
-    await goto(buildSheetPath(slugify(trimmedName)), { invalidateAll: true });
-    return true;
-  }
-
-  async function handleRetryExtraction() {
-    await runRemoteAction({
-      action: () => retryExtraction({ sheetId: sheet.id }),
-      errorMessage: "Failed to retry extraction.",
-      refresh: refreshSheet,
-    });
-  }
-
-  let fileInput = $state<HTMLInputElement | null>(null);
-  let isAddingFiles = $state(false);
-
-  async function handleFileChange(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const selectedFiles = input.files;
-
-    if (!selectedFiles || selectedFiles.length === 0 || isAddingFiles) {
-      return;
-    }
-
-    isAddingFiles = true;
-
-    try {
-      await onAddFiles(selectedFiles);
-    } finally {
-      isAddingFiles = false;
-      input.value = "";
-    }
-  }
-
-  function fileTypeLabel(mimeType: string) {
-    switch (mimeType) {
-      case "application/pdf":
-        return "PDF Document";
-      case "image/jpeg":
-      case "image/png":
-      case "image/gif":
-      case "image/webp":
-        return "Image Resource";
-      default:
-        return "System File";
-    }
+  // TODO move uploads to just /raw/uploadId
+  function getRawUrl(uploadId: string, fileName: string) {
+    return `${sheetHref}/raw/${encodeURIComponent(fileName)}?id=${uploadId}`;
   }
 </script>
 
@@ -160,39 +30,6 @@
       <h1 class="text-3xl font-semibold tracking-tight">
         {sheet.name}
       </h1>
-
-      <div class="flex items-center text-sm text-muted-foreground font-medium">
-        {#if sheet.state === SHEET_STATE.READY}
-          <span
-            class="bg-secondary/50 px-2 py-0.5 rounded text-secondary-foreground text-xs uppercase tracking-wide"
-          >
-            {sheet.problemCount}
-            {sheet.problemCount === 1 ? "problem" : "problems"}
-          </span>
-        {:else if sheet.state === SHEET_STATE.PROCESSING}
-          <span
-            class="flex items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs uppercase tracking-wide"
-          >
-            Extracting
-            <Spinner class="size-3.5" />
-          </span>
-        {:else if sheet.state === SHEET_STATE.FAILED}
-          <div class="flex items-center gap-3 text-destructive">
-            <span class="text-xs uppercase tracking-wide font-bold">
-              {sheet.errorMessage || "Extraction failed"}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              class="h-7 px-2 text-xs rounded-md"
-              onclick={onRetryExtraction}
-            >
-              <RotateCcw class="h-3 w-3 mr-1.5" />
-              Retry
-            </Button>
-          </div>
-        {/if}
-      </div>
     </div>
   </header>
   <section class="space-y-4">
@@ -234,11 +71,6 @@
                 >
                   {upload.fileName}
                 </span>
-                <span
-                  class="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider"
-                >
-                  {fileTypeLabel(upload.mimeType)}
-                </span>
               </div>
             </div>
 
@@ -269,28 +101,5 @@
         </p>
       </div>
     {/if}
-
-    <!-- Actions -->
-    <div class="flex justify-start pt-2">
-      <Button
-        variant="outline"
-        size="sm"
-        class="rounded-md shadow-sm h-9"
-        disabled={isAddingFiles}
-        onclick={() => fileInput?.click()}
-      >
-        <Plus class="h-4 w-4 mr-2" />
-        {isAddingFiles ? "Uploading..." : "Add Files"}
-      </Button>
-    </div>
   </section>
-
-  <input
-    bind:this={fileInput}
-    type="file"
-    multiple
-    accept=".pdf,image/*"
-    class="hidden"
-    onchange={handleFileChange}
-  />
 </div>
