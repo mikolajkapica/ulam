@@ -10,14 +10,14 @@ export function useProblemListPolling({
   sheetState,
   problemCount,
   uploadCount,
-  problemTitlesRequest,
+  problemTitlesPromise,
   maxReadyWithoutProblemsPollAttempts = 10,
   interval = 1500,
 }: {
   sheetState: () => SheetState | null;
   problemCount: () => number;
   uploadCount: () => number;
-  problemTitlesRequest: () => RefreshableRequest;
+  problemTitlesPromise: () => RefreshableRequest;
   maxReadyWithoutProblemsPollAttempts?: number;
   interval?: number;
 }) {
@@ -40,10 +40,8 @@ export function useProblemListPolling({
         ? readyWithoutProblemsPollAttempts + 1
         : 0;
 
-      problemTitlesRequest()?.refresh();
+      problemTitlesPromise()?.refresh();
     },
     interval,
   });
 }
-
-

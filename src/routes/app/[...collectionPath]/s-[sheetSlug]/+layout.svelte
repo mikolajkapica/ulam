@@ -41,7 +41,7 @@
   const uploadsRequest = $derived(
     sheet && !problemId ? getSheetUploads({ sheetId: sheet.id }) : [],
   );
-  const listDataPromise = $derived.by(async () => {
+  const listDataRequest = $derived.by(async () => {
     const [titlesData, uploadsData] = await Promise.all([
       problemTitlesRequest ?? null,
       uploadsRequest,
@@ -54,7 +54,7 @@
         : []) as ProblemListUpload[],
     };
   });
-  const listData = $derived(await listDataPromise);
+  const listData = $derived(await listDataRequest);
   const problemTitlesData = $derived(listData?.problemTitlesData ?? null);
   const sheetName = $derived(sheet?.name ?? "Sheet");
   function isSheetState(value: unknown): value is SheetState {
@@ -93,7 +93,7 @@
     sheetState: () => sheetState,
     problemCount: () => problems?.length ?? 0,
     uploadCount: () => uploads?.length ?? 0,
-    problemTitlesRequest: () => problemTitlesRequest,
+    problemTitlesPromise: () => problemTitlesRequest,
   });
 
   const problemListProps = $derived({
