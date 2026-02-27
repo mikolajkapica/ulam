@@ -1,8 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import {
-    PROBLEM_STATE,
-  } from "$lib/features/problems/problem-state";
+  import { PROBLEM_STATE } from "$lib/features/problems/problem-state";
   import {
     checkAnswer,
     getProblemByPath,
@@ -13,7 +11,6 @@
     updateProblemUserSolution,
   } from "$lib/features/problems/api.remote";
   import { toPersistedStrokes } from "./components/drawing";
-  import type { Feedback, SubmissionMode } from "./components/types";
   import type {
     SaveInputModeInput,
     SaveUserDrawingInput,
@@ -24,7 +21,8 @@
   import ProblemHints from "./components/problem-hints.svelte";
   import ProblemStatement from "./components/problem-statement.svelte";
   import ProblemStatus from "./components/problem-status.svelte";
-  import ProblemSubmission from "./components/problem-submission.svelte";
+  import ProblemSubmission, { type Feedback } from "./components/problem-submission.svelte";
+    import type { SubmissionMode } from "$lib/features/problems/submission-mode";
 
   // Route params
   const collectionPath = $derived(page.params.collectionPath ?? "");
@@ -143,5 +141,3 @@
     />
   </div>
 </div>
-
-

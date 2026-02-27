@@ -2,18 +2,16 @@
   import { GripHorizontal } from "@lucide/svelte";
   import * as Select from "$lib/components/ui/select";
   import HandwritingInput from "./handwriting/handwriting-input.svelte";
-  import type { Stroke } from "./handwriting/types";
+  import type { Stroke } from "./drawing";
   import TextareaWithLineNumbers from "./textarea-with-line-numbers.svelte";
-  import {
-    SUBMISSION_MODE,
-  } from "$lib/features/problems/submission-mode";
+  import { SUBMISSION_MODE } from "$lib/features/problems/submission-mode";
   import {
     Tabs,
     TabsContent,
     TabsList,
     TabsTrigger,
   } from "$lib/components/ui/tabs";
-  import type { SubmissionMode } from "./types";
+  import type { SubmissionMode } from "./submission";
 
   let {
     inputMode = $bindable<SubmissionMode>(SUBMISSION_MODE.TEXT),
@@ -94,7 +92,10 @@
       </TabsList>
     </div>
 
-    <TabsContent value={SUBMISSION_MODE.TEXT} class="m-0 p-0 flex-1 relative h-full">
+    <TabsContent
+      value={SUBMISSION_MODE.TEXT}
+      class="m-0 p-0 flex-1 relative h-full"
+    >
       <TextareaWithLineNumbers
         bind:value={userSolution}
         bind:language
@@ -143,5 +144,3 @@
     <GripHorizontal class="w-4 h-4 text-muted-foreground" />
   </div>
 </div>
-
-

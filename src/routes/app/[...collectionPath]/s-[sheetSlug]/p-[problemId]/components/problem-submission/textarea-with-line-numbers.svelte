@@ -2,8 +2,7 @@
   import { Textarea } from "$lib/components/ui/textarea";
   import { cn } from "$lib/utils";
   import { mode } from "mode-watcher";
-  import { getHighlighter } from "./highlighter";
-  import type { Highlighter } from "shiki";
+  import { createHighlighter, type Highlighter } from "shiki";
 
   let {
     value = $bindable(""),
@@ -16,11 +15,24 @@
   let highlightRef: HTMLDivElement | null = $state(null);
   let highlighter = $state<Highlighter | null>(null);
   let highlightedHtml = $state("");
+  let highlighterPromise: Promise<Highlighter> | null = null;
 
   let lines = $derived(value.split("\n").length);
   let lineNumbers = $derived(
     Array.from({ length: Math.max(1, lines) }, (_, i) => i + 1),
   );
+
+  function getHighlighter() {
+    if (highlighterPromise) {
+      return highlighterPromise;
+    }
+
+    highlighterPromise = createHighlighter({
+      themes: ["github-dark", "github-light"],
+      langs: ["latex", "typst"],
+    });
+    return highlighterPromise;
+  }
 
   $effect(() => {
     getHighlighter().then((h) => (highlighter = h));
