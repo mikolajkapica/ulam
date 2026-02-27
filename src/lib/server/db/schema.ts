@@ -74,7 +74,7 @@ export const problems = sqliteTable(
       .notNull()
       .references(() => sheets.id),
     sourceUploadId: text("sourceUploadId").references(() => uploads.id),
-    sourceFileName: text("sourceFileName"),
+    sourceFileName: text("sourceFileName").notNull(),
     statement: text("statement").notNull(),
     state: text("state").$type<ProblemState>().notNull(),
     errorMessage: text("errorMessage"),

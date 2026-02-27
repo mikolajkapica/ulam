@@ -1,20 +1,18 @@
 <script lang="ts">
-  import SheetHeader from "./components/sheet-header.svelte";
-  import SheetUploadsSection from "./components/sheet-uploads-section.svelte";
+  import SheetOverviewSections from "./components/sheet-overview-sections.svelte";
   import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
   import { extractProblems } from "$lib/features/problems/api.remote";
-  import { fileToBase64, runRemoteAction, slugify } from "$lib/utils";
   import { getSheetByPath } from "$lib/features/collections/api.remote";
   import {
     getSheetUploads,
     retryExtraction,
     updateSheet,
   } from "$lib/features/sheets/api.remote";
+  import { fileToBase64, runRemoteAction, slugify } from "$lib/utils";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
 
-  // Route params and paths
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived(page.params.sheetSlug ?? "");
 
@@ -27,14 +25,12 @@
   const sheetPath = $derived(buildSheetPath(sheetSlug));
   const rawBaseUrl = $derived(`${sheetPath}/raw`);
 
-  // Data requests
   const sheetRequest = $derived(getSheetByPath({ collectionPath, sheetSlug }));
   const sheet = $derived(await sheetRequest);
 
   const uploadsRequest = $derived(getSheetUploads({ sheetId: sheet.id }));
   const uploads = $derived(await uploadsRequest);
 
-  // Derived view-model helpers
   const sheetHeaderData = $derived({
     id: sheet.id,
     name: sheet.name,
@@ -48,12 +44,6 @@
     return `${rawBaseUrl}/${safeFileName}?id=${uploadId}`;
   }
 
-  usePollingRefresh({
-    shouldPoll: () => sheet.state === SHEET_STATE.PROCESSING,
-    refresh: refreshSheet,
-    interval: 1500,
-  });
-
   function refreshSheet() {
     sheetRequest.refresh();
   }
@@ -63,7 +53,12 @@
     uploadsRequest.refresh();
   }
 
-  // UI actions
+  usePollingRefresh({
+    shouldPoll: () => sheet.state === SHEET_STATE.PROCESSING,
+    refresh: refreshSheet,
+    interval: 1500,
+  });
+
   async function onAddFiles(files: FileList) {
     if (files.length === 0) {
       return;
@@ -123,12 +118,11 @@
   }
 </script>
 
-<div class="w-full max-w-4xl mx-auto py-10 space-y-8">
-  <SheetHeader
-    sheet={sheetHeaderData}
-    onRename={handleRenameSheet}
-    onRetryExtraction={handleRetryExtraction}
-  />
-
-  <SheetUploadsSection {uploads} {getRawUrl} {onAddFiles} />
-</div>
+<SheetOverviewSections
+  sheet={sheetHeaderData}
+  {uploads}
+  {getRawUrl}
+  {onAddFiles}
+  onRename={handleRenameSheet}
+  onRetryExtraction={handleRetryExtraction}
+/>

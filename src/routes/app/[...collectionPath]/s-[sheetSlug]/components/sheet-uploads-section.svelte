@@ -3,8 +3,8 @@
   import { Button } from "$lib/components/ui/button";
 
   type Props = {
-    uploads: { id: string; mimeType: string; fileName: string }[];
-    getRawUrl: (uploadId: string, fileName: string) => string;
+    uploads: { id: string; mimeType: string; fileName: string | null }[];
+    getRawUrl: (uploadId: string, fileName: string | null) => string;
     onAddFiles: (files: FileList) => void | Promise<void>;
   };
 

@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
 import { error } from "@sveltejs/kit";
+import { getSheetByPathForUser } from "$lib/server/collections/service";
 import {
   SUBMISSION_MODE,
   type SubmissionMode,
@@ -51,6 +52,32 @@ export const getProblemTitlesForSheet = query(v.string(), async (sheetId) => {
 
   return getProblemTitlesForSheetByUserId(user.id, sheetId);
 });
+
+export const getProblemTitlesByPath = query(
+  v.object({
+    collectionPath: v.string(),
+    sheetSlug: v.string(),
+  }),
+  async ({ collectionPath, sheetSlug }) => {
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    const sheet = await getSheetByPathForUser({
+      userId: user.id,
+      collectionPath,
+      sheetSlug,
+    });
+    const titlesData = await getProblemTitlesForSheetByUserId(user.id, sheet.id);
+
+    return {
+      ...titlesData,
+      sheetName: sheet.name,
+      problemCount: sheet.problemCount,
+    };
+  },
+);
 
 export const getProblemByPath = query(
   v.object({

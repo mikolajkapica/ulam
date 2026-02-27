@@ -16,24 +16,22 @@
     key: string;
     label: string;
     items: Problem[];
-    pendingCount: number;
+    pending: boolean;
   };
 
   let {
     listGroups,
     sheetState,
-    groupSkeletonRows,
     sheetHref,
-    problemId,
+    activeProblemId,
     isGroupCollapsed,
     toggleGroup,
     onItemClick,
   } = $props<{
     listGroups: ListGroup[];
     sheetState: SheetState | null;
-    groupSkeletonRows: number[];
     sheetHref: string;
-    problemId: string;
+    activeProblemId: string | null;
     isGroupCollapsed: (groupKey: string) => boolean;
     toggleGroup: (groupKey: string) => void;
     onItemClick: () => void;
@@ -56,7 +54,7 @@
           {/if}
           <span class="truncate text-left">{group.label}</span>
           <span class="ml-auto shrink-0 text-[10px]">
-            {group.items.length > 0 ? group.items.length : group.pendingCount}
+            {group.pending ? "Pending" : ""}
           </span>
         </button>
 
@@ -66,7 +64,7 @@
               <ProblemListItem
                 href={`${sheetHref}/p-${problem.id}`}
                 title={problem.title}
-                active={problemId === problem.id}
+                active={activeProblemId === problem.id}
                 onClick={onItemClick}
               />
             {/each}
@@ -85,5 +83,3 @@
     </div>
   </ScrollArea>
 </div>
-
-
