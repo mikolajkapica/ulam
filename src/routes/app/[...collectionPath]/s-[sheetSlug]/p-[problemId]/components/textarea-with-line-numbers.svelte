@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Textarea } from "$lib/components/ui/textarea";
-  import { cn, getHighlighter } from "$lib/utils";
+  import { cn } from "$lib/utils";
   import { mode } from "mode-watcher";
+  import { getHighlighter } from "./highlighter";
   import type { Highlighter } from "shiki";
 
   let {
