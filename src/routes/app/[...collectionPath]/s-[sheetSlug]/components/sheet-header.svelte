@@ -8,23 +8,19 @@
   } from "$lib/features/sheets/sheet-state";
   import SheetNameEditor from "./sheet-name-editor.svelte";
 
-  type SheetHeaderModel = {
-    id: string;
-    name: string;
-    state: SheetState;
-    errorMessage: string | null;
-    problemCount: number;
-  };
-
-  let {
-    sheet,
-    onRename,
-    onRetryExtraction,
-  }: {
-    sheet: SheetHeaderModel;
+  type Props = {
+    sheet: {
+      id: string;
+      name: string;
+      state: SheetState;
+      errorMessage: string | null;
+      problemCount: number;
+    };
     onRename: (newName: string) => boolean | Promise<boolean>;
     onRetryExtraction: () => void | Promise<void>;
-  } = $props();
+  };
+
+  let { sheet, onRename, onRetryExtraction }: Props = $props();
 </script>
 
 <header class="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -65,5 +61,3 @@
     </div>
   </div>
 </header>
-
-

@@ -108,7 +108,7 @@ export const uploads = sqliteTable(
       .notNull()
       .references(() => sheets.id),
     mimeType: text("mimeType").notNull(),
-    fileName: text("fileName"),
+    fileName: text("fileName").notNull(),
     r2Key: text("r2Key").notNull(),
     retryCount: integer("retryCount").notNull().default(0),
     createdAt: integer("createdAt").notNull(),
@@ -218,4 +218,3 @@ export const verification = sqliteTable("verification", {
 });
 export type Verification = typeof verification.$inferSelect;
 export type NewVerification = typeof verification.$inferInsert;
-

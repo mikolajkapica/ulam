@@ -3,32 +3,15 @@
   import { Button } from "$lib/components/ui/button";
 
   type Props = {
-    uploads: { id: string; mimeType: string; fileName: string | null }[];
-    getRawUrl: (uploadId: string, fileName: string | null) => string;
-    onAddFiles: (files: FileList | null) => void | Promise<void>;
+    uploads: { id: string; mimeType: string; fileName: string }[];
+    getRawUrl: (uploadId: string, fileName: string) => string;
+    onAddFiles: (files: FileList) => void | Promise<void>;
   };
 
   let { uploads, getRawUrl, onAddFiles }: Props = $props();
 
   let fileInput = $state<HTMLInputElement | null>(null);
   let isAddingFiles = $state(false);
-  const uploadViews = $derived(
-    uploads.map((upload) => {
-      const isImage = upload.mimeType.startsWith("image/");
-      return {
-        ...upload,
-        rawUrl: getRawUrl(upload.id, upload.fileName),
-        displayName: upload.fileName ?? `Upload ${upload.id}`,
-        isImage,
-        fileTypeLabel:
-          upload.mimeType === "application/pdf"
-            ? "PDF Document"
-            : isImage
-              ? "Image Resource"
-              : "System File",
-      };
-    }),
-  );
 
   async function handleFileChange(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -47,6 +30,20 @@
       input.value = "";
     }
   }
+
+  function fileTypeLabel(mimeType: string) {
+    switch (mimeType) {
+      case "application/pdf":
+        return "PDF Document";
+      case "image/jpeg":
+      case "image/png":
+      case "image/gif":
+      case "image/webp":
+        return "Image Resource";
+      default:
+        return "System File";
+    }
+  }
 </script>
 
 <section class="space-y-4">
@@ -59,60 +56,51 @@
     </h2>
   </div>
 
-  {#if uploadViews.length > 0}
+  <!-- Upload List -->
+  {#if uploads.length > 0}
     <div
       class="grid grid-cols-1 divide-y border rounded-lg overflow-hidden bg-card/30"
     >
-      {#each uploadViews as upload (upload.id)}
-        <div class="flex items-center justify-between gap-4 p-4 group">
+      {#each uploads as upload (upload.id)}
+        {@const rawUrl = getRawUrl(upload.id, upload.fileName)}
+        <a
+          href={rawUrl}
+          target="_blank"
+          rel="noreferrer"
+          class="flex items-center justify-between gap-4 p-4 group hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1"
+        >
           <div class="flex items-center gap-4 min-w-0">
             <div
               class="h-10 w-10 shrink-0 flex items-center justify-center bg-muted rounded-md border shadow-sm overflow-hidden"
             >
-              {#if upload.isImage}
-                <img
-                  src={upload.rawUrl}
-                  alt={upload.displayName}
-                  class="h-full w-full object-cover"
-                />
-              {:else}
-                <FileText
-                  class="h-5 w-5 text-muted-foreground/70"
-                  strokeWidth={1.5}
-                />
-              {/if}
+              <FileText
+                class="h-5 w-5 text-muted-foreground/70"
+                strokeWidth={1.5}
+              />
             </div>
 
             <div class="flex-col min-w-0 flex">
-              <a
-                href={upload.rawUrl}
-                target="_blank"
-                rel="noreferrer"
-                class="text-sm font-semibold text-foreground/90 truncate hover:text-foreground hover:underline underline-offset-4 decoration-2 decoration-primary/30"
+              <span
+                class="text-sm font-semibold text-foreground/90 truncate group-hover:text-foreground group-hover:underline underline-offset-4 decoration-2 decoration-primary/30"
               >
-                {upload.displayName}
-              </a>
+                {upload.fileName}
+              </span>
               <span
                 class="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider"
               >
-                {upload.fileTypeLabel}
+                {fileTypeLabel(upload.mimeType)}
               </span>
             </div>
           </div>
 
-          <div class="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              class="rounded-md h-8 text-xs font-medium text-muted-foreground hover:text-foreground"
-              href={upload.rawUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
+          <div
+            class="flex items-center gap-2 rounded-md h-8 text-xs font-medium text-muted-foreground group-hover:text-foreground"
+          >
+            <span>
               View <ExternalLink class="h-3 w-3 ml-1.5" />
-            </Button>
+            </span>
           </div>
-        </div>
+        </a>
       {/each}
     </div>
   {:else}
