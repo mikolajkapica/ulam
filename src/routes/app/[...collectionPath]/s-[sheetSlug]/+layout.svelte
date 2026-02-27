@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getProblemTitlesByPath } from "$lib/features/problems/api.remote";
+  import { getSheetWithProblemsByPath } from "$lib/features/problems/api.remote";
   import { page } from "$app/state";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import * as Drawer from "$lib/components/ui/drawer";
@@ -7,12 +7,10 @@
   import { Button } from "$lib/components/ui/button";
   import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
   import { ChevronLeft, FileText, ListTree } from "@lucide/svelte";
-  import ProblemList from "./components/problem-list.svelte";
-  import { getSheetUploads } from "$lib/features/sheets/api.remote";
-  import { getSheetByPath } from "$lib/features/collections/api.remote";
 
   const { children } = $props();
 
+  // Search params
   const collectionPath = $derived(page.params.collectionPath ?? "");
   const sheetSlug = $derived.by(() => {
     const slug = page.params.sheetSlug;
@@ -23,54 +21,20 @@
   });
   const problemId = $derived(page.params.problemId ?? null);
 
-  // TODO Create a merged request for titles (grouped) and sheet info
-  const problemTitles = $derived(
-    await getProblemTitlesByPath({ collectionPath, sheetSlug }),
+  // Data fetching
+  const sheetWithProblemsRequest = $derived(
+    getSheetWithProblemsByPath({ collectionPath, sheetSlug }),
   );
-  const sheetRequest = $derived(getSheetByPath({ collectionPath, sheetSlug }));
-  const sheet = $derived(await sheetRequest);
-  // TODO - we won't need this once we have this grouped server-side
-  const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
+  const { sheet, groups } = $derived(await sheetWithProblemsRequest);
 
+  // Polling while processing
   usePollingRefresh({
     shouldPoll: () => sheet.state === SHEET_STATE.PROCESSING,
-    refresh: () => sheetRequest.refresh(),
+    refresh: () => sheetWithProblemsRequest.refresh(),
     interval: 1500,
   });
 
-  // TODO - move this server-side
-  const groupedProblems = $derived.by(() => {
-    const grouped: Record<
-      string,
-      {
-        key: string;
-        label: string;
-        items: { id: string; title: string }[];
-        pending: boolean;
-      }
-    > = {};
-
-    for (const problem of problemTitles.problems) {
-      const key = problem.sourceFileName;
-      const existing = grouped[key];
-      if (existing) {
-        existing.items.push(problem);
-      } else {
-        grouped[key] = { key, label: key, pending: false, items: [problem] };
-      }
-    }
-
-    for (const upload of uploads) {
-      const key = upload.fileName;
-      if (!grouped[key]) {
-        grouped[key] = { key, label: key, pending: true, items: [] };
-      }
-    }
-
-    return Object.values(grouped);
-  });
-
-  // Navigation URLs
+  // Navigation links
   const collectionHref = $derived(
     collectionPath ? `/app/${collectionPath}` : "/app",
   );
@@ -90,7 +54,65 @@
       [groupKey]: !isGroupCollapsed(groupKey),
     };
   }
+
+  function closeDrawer() {
+    isDrawerOpen = false;
+  }
 </script>
+
+{#snippet problemList()}
+  <div class="flex h-full flex-col">
+    <ScrollArea class="flex-1">
+      <div class="divide-y border-b">
+        {#each listGroups as group (group.key)}
+          <button
+            type="button"
+            onclick={() => toggleGroup(group.key)}
+            class="flex w-full items-center gap-2 border-t bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground hover:bg-muted/60"
+          >
+            {#if isGroupCollapsed(group.key)}
+              <ChevronRight class="h-3 w-3 shrink-0" />
+            {:else}
+              <ChevronDown class="h-3 w-3 shrink-0" />
+            {/if}
+            <span class="truncate text-left">{group.label}</span>
+            <span class="ml-auto shrink-0 text-[10px]">
+              {group.pending ? "Pending" : ""}
+            </span>
+          </button>
+
+          {#if !isGroupCollapsed(group.key)}
+            {#if group.items.length > 0}
+              {#each group.items as problem (problem.id)}
+                <a
+                  href={`${sheetHref}/p-${problem.id}`}
+                  onclick={onItemClick}
+                  class={cn(
+                    "block w-full text-left p-4 pr-0 hover:bg-accent/50",
+                    activeProblemId === problem.id && "bg-accent",
+                  )}
+                >
+                  <p class="text-sm overflow-hidden whitespace-nowrap">
+                    {problem.title}
+                  </p>
+                </a>
+              {/each}
+            {:else if sheetState === SHEET_STATE.PROCESSING}
+              {#each groupSkeletonRows as i (i)}
+                <div class="px-4 py-3">
+                  <div
+                    class="h-4 w-full animate-pulse rounded bg-muted"
+                    style="animation-delay: {i * 120}ms"
+                  ></div>
+                </div>
+              {/each}
+            {/if}
+          {/if}
+        {/each}
+      </div>
+    </ScrollArea>
+  </div>
+{/snippet}
 
 <div class="flex min-h-screen flex-col">
   <div class="md:hidden">
@@ -102,13 +124,13 @@
       <Drawer.Content>
         <div class="h-full overflow-hidden">
           <ProblemList
-            listGroups={groupedProblems}
+            listGroups={groups}
             sheetState={sheet.state}
             {sheetHref}
             activeProblemId={problemId}
             {isGroupCollapsed}
             {toggleGroup}
-            onItemClick={() => (isDrawerOpen = false)}
+            onItemClick={closeDrawer}
           />
         </div>
       </Drawer.Content>
@@ -179,7 +201,7 @@
           </header>
           <div class="flex-1 overflow-y-auto">
             <ProblemList
-              listGroups={groupedProblems}
+              listGroups={groups}
               sheetState={sheet.state}
               {sheetHref}
               activeProblemId={problemId}

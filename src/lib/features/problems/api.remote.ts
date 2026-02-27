@@ -53,7 +53,7 @@ export const getProblemTitlesForSheet = query(v.string(), async (sheetId) => {
   return getProblemTitlesForSheetByUserId(user.id, sheetId);
 });
 
-export const getProblemTitlesByPath = query(
+export const getSheetWithProblemsByPath = query(
   v.object({
     collectionPath: v.string(),
     sheetSlug: v.string(),
@@ -69,12 +69,14 @@ export const getProblemTitlesByPath = query(
       collectionPath,
       sheetSlug,
     });
-    const titlesData = await getProblemTitlesForSheetByUserId(user.id, sheet.id);
+    const titlesData = await getProblemTitlesForSheetByUserId(
+      user.id,
+      sheet.id,
+    );
 
     return {
-      ...titlesData,
-      sheetName: sheet.name,
-      problemCount: sheet.problemCount,
+      sheet,
+      groups: titlesData.groups,
     };
   },
 );

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { error } from "@sveltejs/kit";
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { PROBLEM_STATE } from "$lib/features/problems/problem-state";
 import {
   SUBMISSION_MODE,
@@ -16,6 +16,69 @@ import {
 import { base64ToBytes } from "$lib/utils";
 
 const PROBLEM_TITLE_LENGTH = 120;
+
+type ProblemTitle = {
+  id: string;
+  sourceFileName: string;
+  title: string;
+};
+
+type ProblemTitleGroup = {
+  key: string;
+  label: string;
+  items: { id: string; title: string }[];
+  pending: boolean;
+};
+
+function normalizeProblemTitles(
+  problemRows: {
+    id: string;
+    sourceFileName: string;
+    title: string;
+  }[],
+): ProblemTitle[] {
+  return problemRows.map((problem) => ({
+    id: problem.id,
+    sourceFileName: problem.sourceFileName,
+    title: problem.title.replace(/\s+/g, " ").trim(),
+  }));
+}
+
+function groupProblemTitlesBySource(
+  problems: ProblemTitle[],
+  uploadFileNames: string[],
+): ProblemTitleGroup[] {
+  const groups = new Map<string, ProblemTitleGroup>();
+
+  for (const problem of problems) {
+    const key = problem.sourceFileName;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.items.push({ id: problem.id, title: problem.title });
+      continue;
+    }
+
+    groups.set(key, {
+      key,
+      label: key,
+      pending: false,
+      items: [{ id: problem.id, title: problem.title }],
+    });
+  }
+
+  for (const fileName of uploadFileNames) {
+    if (!groups.has(fileName)) {
+      groups.set(fileName, {
+        key: fileName,
+        label: fileName,
+        pending: true,
+        items: [],
+      });
+    }
+  }
+
+  return Array.from(groups.values());
+}
 
 const checkAnswerResponseSchema = v.object({
   verdict: v.picklist(["correct", "incorrect", "partially_correct"]),
@@ -103,13 +166,28 @@ export async function getProblemTitlesForSheetByUserId(
     )
     .orderBy(asc(schema.problems.createdAt));
 
+  const uploadRows = await db
+    .select({
+      fileName: schema.uploads.fileName,
+    })
+    .from(schema.uploads)
+    .where(
+      and(
+        eq(schema.uploads.sheetId, sheetId),
+        eq(schema.uploads.userId, userId),
+      ),
+    )
+    .orderBy(desc(schema.uploads.createdAt));
+
+  const problems = normalizeProblemTitles(problemRows);
+
   return {
     sheetState: sheet.state,
-    problems: problemRows.map((problem) => ({
-      id: problem.id,
-      sourceFileName: problem.sourceFileName,
-      title: problem.title.replace(/\s+/g, " ").trim(),
-    })),
+    problems,
+    groups: groupProblemTitlesBySource(
+      problems,
+      uploadRows.map((upload) => upload.fileName),
+    ),
   };
 }
 
