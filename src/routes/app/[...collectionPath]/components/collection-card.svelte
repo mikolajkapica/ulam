@@ -1,12 +1,19 @@
 <script lang="ts">
   import type { Collection } from "$lib/server/db/schema";
-  import { textBookColors } from "../utils/colors";
+  import { hslToHex } from "$lib/utils";
 
   const { collection } = $props<{
     collection: Collection;
   }>();
 
-  const colors = $derived(textBookColors(collection.colorHue));
+  const colors = $derived.by(() => {
+    const hue = collection.colorHue;
+    return {
+      bgFrom: hslToHex(hue, 75, 20),
+      bgTo: hslToHex(hue, 80, 15),
+      accent: hslToHex(hue, 60, 75),
+    };
+  });
 </script>
 
 <div

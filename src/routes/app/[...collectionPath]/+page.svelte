@@ -11,11 +11,10 @@
   import SheetsSection from "./components/sheets-section.svelte";
   import WorkspaceHeader from "./components/workspace-header.svelte";
   import type { Collection, Sheet } from "$lib/server/db/schema";
-  import { handleUpload } from "./utils/upload";
+  import { handleUpload } from "$lib/features/sheets/handle-upload";
   import { page } from "$app/state";
   import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
-  import { runRemoteAction } from "$lib/utils";
-  import { textBookColors } from "./utils/colors";
+  import { hslToHex, runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import {
     createCollection,
@@ -63,7 +62,8 @@
   const sheets = $derived(await sheetsRequest);
 
   usePollingRefresh({
-    shouldPoll: () => sheets.some((sheet) => sheet.state === SHEET_STATE.PROCESSING),
+    shouldPoll: () =>
+      sheets.some((sheet) => sheet.state === SHEET_STATE.PROCESSING),
     refresh: () => sheetsRequest.refresh(),
   });
 
@@ -150,7 +150,9 @@
     await runRemoteAction({
       errorMessage: "Error deleting sheet",
       action: () =>
-        deleteSheet({ id: sheet.id }).updates(getSheetsByCollectionId(collection.id)),
+        deleteSheet({ id: sheet.id }).updates(
+          getSheetsByCollectionId(collection.id),
+        ),
     });
   }
 
@@ -170,7 +172,7 @@
   {#if collectionPath !== ""}
     <div
       class="h-1 w-screen mb-8"
-      style="background-color: {textBookColors(collection.colorHue).line}"
+      style="background-color: {hslToHex(collection.colorHue, 70, 50)}"
     ></div>
   {/if}
 
@@ -274,5 +276,3 @@
     />
   {/await}
 {/if}
-
-
