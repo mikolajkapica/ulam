@@ -4,13 +4,8 @@ import {
   DEFAULT_INPUT_MODE,
   type DefaultHighlightingMode,
   type DefaultInputMode,
-} from "$lib/features/settings/settings-modes";
+} from "$lib/domain";
 import { getDb, schema } from "$lib/server/db";
-
-const DEFAULT_SETTINGS = {
-  defaultInputMode: DEFAULT_INPUT_MODE.TEXT,
-  defaultHighlighting: DEFAULT_HIGHLIGHTING_MODE.TEXT,
-} as const;
 
 export async function getUserSettingsByUserId(userId: string) {
   const db = getDb();
@@ -21,7 +16,11 @@ export async function getUserSettingsByUserId(userId: string) {
     .get();
 
   if (!row) {
-    return { userId, ...DEFAULT_SETTINGS };
+    return {
+      userId,
+      defaultInputMode: DEFAULT_INPUT_MODE.TEXT,
+      defaultHighlighting: DEFAULT_HIGHLIGHTING_MODE.TEXT,
+    };
   }
 
   return row;
@@ -43,4 +42,3 @@ export async function updateUserSettingsByUserId(
       set: input,
     });
 }
-

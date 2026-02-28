@@ -6,7 +6,7 @@ import {
   SHEET_STATE,
   SUBMISSION_MODE,
   type SubmissionMode,
-} from "$lib/server/db/schema";
+} from "$lib/domain";
 import { getDb, schema } from "$lib/server/db";
 import { structuredLLMCall } from "$lib/server/llm";
 import {

@@ -3,10 +3,7 @@
   import * as Select from "$lib/components/ui/select";
   import HandwritingInput from "../handwriting-input.svelte";
   import TextareaWithLineNumbers from "./textarea-with-line-numbers.svelte";
-  import {
-    SUBMISSION_MODE,
-    type SubmissionMode,
-  } from "$lib/features/problems/submission-mode";
+  import { SUBMISSION_MODE, type SubmissionMode } from "$lib/domain";
   import {
     Tabs,
     TabsContent,

@@ -10,7 +10,7 @@ import {
   updateSheetForUser,
   updateSheetStateForUser,
 } from "$lib/server/sheets/service";
-import { SHEET_STATE, type SheetState } from "$lib/server/db/schema";
+import { SHEET_STATE, type SheetState } from "$lib/domain";
 
 const sheetStateValues = Object.values(SHEET_STATE) as [
   SheetState,

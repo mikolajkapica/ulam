@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Spinner } from "$lib/components/ui/spinner";
   import { Button } from "$lib/components/ui/button";
-  import { PROBLEM_STATE, type ProblemState } from "$lib/server/db/schema";
+  import { PROBLEM_STATE, type ProblemState } from "$lib/domain";
 
   let {
     problemState,

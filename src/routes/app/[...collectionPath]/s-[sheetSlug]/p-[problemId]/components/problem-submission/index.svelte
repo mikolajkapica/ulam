@@ -1,9 +1,6 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button";
-  import {
-    SUBMISSION_MODE,
-    type SubmissionMode,
-  } from "$lib/features/problems/submission-mode";
+  import { SUBMISSION_MODE, type SubmissionMode } from "$lib/domain";
   import { renderMarkdown } from "$lib/utils";
   import ProblemInput from "./problem-input.svelte";
 
@@ -343,7 +340,9 @@
         return;
       }
 
-      const currentDrawingFingerprint = drawingFingerprint(draft.drawingStrokes);
+      const currentDrawingFingerprint = drawingFingerprint(
+        draft.drawingStrokes,
+      );
       if (currentDrawingFingerprint === persistedDrawingFingerprint) {
         return;
       }

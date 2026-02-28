@@ -2,10 +2,7 @@ import * as v from "valibot";
 import { command, query } from "$app/server";
 import { error } from "@sveltejs/kit";
 import { getSheetByPathForUser } from "$lib/server/collections/service";
-import {
-  SUBMISSION_MODE,
-  type SubmissionMode,
-} from "$lib/features/problems/submission-mode";
+import { SUBMISSION_MODE, type SubmissionMode } from "$lib/domain";
 import {
   createBackgroundRunner,
   getUser,

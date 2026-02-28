@@ -5,7 +5,7 @@
   import * as Drawer from "$lib/components/ui/drawer";
   import * as Resizable from "$lib/components/ui/resizable";
   import { Button } from "$lib/components/ui/button";
-  import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
+  import { SHEET_STATE } from "$lib/domain";
   import {
     ChevronDown,
     ChevronLeft,

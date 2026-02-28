@@ -1,6 +1,6 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
-import { type SheetState } from "$lib/features/sheets/sheet-state";
+import { type SheetState } from "$lib/domain";
 import { getDb, schema } from "$lib/server/db";
 import { matchSheetCollectionId } from "$lib/server/db/predicates";
 import { slugify } from "$lib/utils";

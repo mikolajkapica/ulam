@@ -1,26 +1,12 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
 import { error } from "@sveltejs/kit";
-import {
-  DEFAULT_HIGHLIGHTING_MODE,
-  DEFAULT_INPUT_MODE,
-  type DefaultHighlightingMode,
-  type DefaultInputMode,
-} from "$lib/features/settings/settings-modes";
+import { DEFAULT_HIGHLIGHTING_MODE, DEFAULT_INPUT_MODE } from "$lib/domain";
 import { getUser } from "$lib/server/context";
 import {
   getUserSettingsByUserId,
   updateUserSettingsByUserId,
 } from "$lib/server/settings/service";
-
-const defaultInputModeValues = Object.values(DEFAULT_INPUT_MODE) as [
-  DefaultInputMode,
-  ...DefaultInputMode[],
-];
-const defaultHighlightingModeValues = Object.values(DEFAULT_HIGHLIGHTING_MODE) as [
-  DefaultHighlightingMode,
-  ...DefaultHighlightingMode[],
-];
 
 export const getUserSettings = query(async () => {
   const user = getUser();
@@ -33,8 +19,10 @@ export const getUserSettings = query(async () => {
 
 export const updateUserSettings = command(
   v.object({
-    defaultInputMode: v.optional(v.picklist(defaultInputModeValues)),
-    defaultHighlighting: v.optional(v.picklist(defaultHighlightingModeValues)),
+    defaultInputMode: v.optional(v.picklist(Object.values(DEFAULT_INPUT_MODE))),
+    defaultHighlighting: v.optional(
+      v.picklist(Object.values(DEFAULT_HIGHLIGHTING_MODE)),
+    ),
   }),
   async (input) => {
     const user = getUser();
@@ -45,4 +33,3 @@ export const updateUserSettings = command(
     await updateUserSettingsByUserId(user.id, input);
   },
 );
-

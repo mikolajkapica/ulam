@@ -1,6 +1,6 @@
 <script lang="ts">
   import Loader2 from "@lucide/svelte/icons/loader-2";
-  import { SHEET_STATE } from "$lib/features/sheets/sheet-state";
+  import { SHEET_STATE } from "$lib/domain";
   import type { Sheet } from "$lib/server/db/schema";
 
   let { sheet } = $props<{
