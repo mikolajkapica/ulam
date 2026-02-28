@@ -19,7 +19,6 @@
   import {
     createCollection,
     deleteCollection,
-    getCollectionByPath,
     getCollections,
     getDirectDescendantsOfCollection,
     updateCollection,
@@ -45,22 +44,21 @@
 
   const collectionPath = $derived(page.params.collectionPath ?? "");
 
-  let { data } = $props();
+  const { data } = $props();
+  const {
+    collection,
+    directCollections,
+    sheets: initialSheets,
+  } = $derived(data);
 
-  const [collection, directCollections] = $derived(
-    await Promise.all([
-      getCollectionByPath({ collectionPath }),
-      getDirectDescendantsOfCollection({ collectionPath }),
-    ]),
-  );
-
-  const sheetsRequest = $derived(getSheetsByCollectionId(collection.id));
-  const sheets = $derived(await sheetsRequest);
+  let sheets = $derived(initialSheets);
 
   usePollingRefresh({
     shouldPoll: () =>
       sheets.some((sheet) => sheet.state === SHEET_STATE.PROCESSING),
-    refresh: () => sheetsRequest.refresh(),
+    refresh: async () => {
+      sheets = await getSheetsByCollectionId(collection.id);
+    },
   });
 
   async function handleSheetUpload(files: File[]) {

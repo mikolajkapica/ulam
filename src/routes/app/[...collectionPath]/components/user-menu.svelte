@@ -2,10 +2,10 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { authClient } from "$lib/features/auth/client";
-  import { getBillingSummary } from "$lib/features/billing/api.remote";
   import {
     createStripeCheckoutSession,
     createStripePortalSession,
+    getBillingSummary,
   } from "$lib/features/billing/api.remote";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { toast } from "svelte-sonner";
@@ -21,6 +21,7 @@
     email?: string | null;
     image?: string | null;
   };
+  type BillingSummary = Awaited<ReturnType<typeof getBillingSummary>>;
 
   let {
     user = null,
@@ -40,33 +41,86 @@
       .join("") || "U",
   );
 
-  const billing = $derived(await getBillingSummary());
+  let billing = $state<BillingSummary | null>(null);
+  let isBillingLoading = $state(false);
+  let billingSummaryPromise: Promise<BillingSummary> | null = null;
+
   const hasActiveSubscription = $derived(
     billing?.isActiveSubscription ?? false,
   );
   const subscriptionActionLabel = $derived(
-    hasActiveSubscription ? "Manage subscription" : "Subscribe - $5/mo",
+    isBillingLoading && !billing
+      ? "Checking subscription..."
+      : hasActiveSubscription
+        ? "Manage subscription"
+        : "Subscribe - $5/mo",
   );
   const subscriptionStatusLabel = $derived(
-    (billing?.status ?? "free").replaceAll("_", " "),
+    (
+      isBillingLoading && !billing
+        ? "loading"
+        : billing?.status ?? "free"
+    ).replaceAll("_", " "),
   );
-  const triggerAriaLabel = $derived(
-    `Open account menu. Plan: ${subscriptionStatusLabel}`,
-  );
-  const triggerTitle = $derived(`Plan: ${subscriptionStatusLabel}`);
+  const triggerAriaLabel = "Open account menu";
+  const triggerTitle = "Open account menu";
 
   let isBillingRedirectPending = $state(false);
+
+  function showBillingLoadError(error: unknown) {
+    const fallbackError = "Unable to load billing status";
+    toast.error(error instanceof Error ? error.message : fallbackError);
+  }
+
+  async function loadBillingSummary() {
+    if (billing) {
+      return billing;
+    }
+
+    if (!billingSummaryPromise) {
+      isBillingLoading = true;
+      billingSummaryPromise = getBillingSummary()
+        .then((summary) => {
+          billing = summary;
+          return summary;
+        })
+        .finally(() => {
+          isBillingLoading = false;
+          billingSummaryPromise = null;
+        });
+    }
+
+    return billingSummaryPromise;
+  }
+
+  function handleMenuOpenChange(open: boolean) {
+    if (!open) {
+      return;
+    }
+
+    void loadBillingSummary().catch(showBillingLoadError);
+  }
 
   async function handleSubscription() {
     if (isBillingRedirectPending) {
       return;
     }
 
+    let billingSummary: BillingSummary;
+    try {
+      billingSummary = await loadBillingSummary();
+    } catch (error) {
+      showBillingLoadError(error);
+      return;
+    }
+
+    const isActiveSubscription = billingSummary?.isActiveSubscription ?? false;
+
     isBillingRedirectPending = true;
-    const action = hasActiveSubscription
+    const action = isActiveSubscription
       ? createStripePortalSession
       : createStripeCheckoutSession;
-    const fallbackError = hasActiveSubscription
+    const fallbackError = isActiveSubscription
       ? "Unable to open subscription portal"
       : "Unable to start subscription checkout";
 
@@ -116,7 +170,7 @@
   });
 </script>
 
-<DropdownMenu.Root>
+<DropdownMenu.Root onOpenChange={handleMenuOpenChange}>
   <DropdownMenu.Trigger
     class="h-10 w-10 rounded-full border border-border/70 bg-muted/40 text-sm font-semibold shadow-xs transition-colors hover:bg-muted/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden flex items-center justify-center overflow-hidden"
     aria-label={triggerAriaLabel}
@@ -148,7 +202,7 @@
       Settings
     </DropdownMenu.Item>
     <DropdownMenu.Item
-      disabled={isBillingRedirectPending}
+      disabled={isBillingRedirectPending || isBillingLoading}
       onclick={handleSubscription}
     >
       <CreditCard />
