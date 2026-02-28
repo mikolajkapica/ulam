@@ -1,7 +1,7 @@
 import type { Handle } from "@sveltejs/kit";
 import { building } from "$app/environment";
-import { initDb } from "$lib/server/db";
-import { createAuthInitializer as createAuth } from "$lib/server/auth/initializer";
+import { initDb } from "$lib/server";
+import { createAuthInitializer as createAuth } from "$lib/server/initializer";
 import { svelteKitHandler } from "better-auth/svelte-kit";
 
 export const handle: Handle = async ({ event, resolve }) => {

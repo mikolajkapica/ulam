@@ -1,9 +1,16 @@
 import { env } from "$env/dynamic/private";
 import { error } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema } from "$lib/server";
 import { createStripeClient } from "$lib/server/stripe";
-import { isMissingSubscriptionTableError } from "$lib/server/stripe/billing";
+
+export function isMissingSubscriptionTableError(err: unknown) {
+  if (!(err instanceof Error)) {
+    return false;
+  }
+
+  return err.message.includes("no such table: subscription");
+}
 
 const BILLING_NOT_INITIALIZED_MESSAGE =
   "Billing is not initialized. Run the latest migrations.";

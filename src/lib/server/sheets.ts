@@ -1,8 +1,8 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
 import { type SheetState } from "$lib/features/sheets/sheet-state";
-import { getDb, schema } from "$lib/server/db";
-import { matchSheetCollectionId } from "$lib/server/db/predicates";
+import { getDb, schema } from "$lib/server";
+import { matchSheetCollectionId } from "$lib/server/predicates";
 import { slugify } from "$lib/utils";
 
 function getSheetScopeLabel(collectionId: string | null) {

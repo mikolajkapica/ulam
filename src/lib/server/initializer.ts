@@ -3,7 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 import { env } from "$env/dynamic/private";
-import { getDb } from "$lib/server/db";
+import { getDb } from "$lib/server";
 
 export function createAuthInitializer() {
   return betterAuth({

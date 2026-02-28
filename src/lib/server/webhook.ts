@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
-import { getDb, schema } from "$lib/server/db";
-import { isMissingSubscriptionTableError } from "$lib/server/stripe/billing";
+import { getDb, schema } from "$lib/server";
+import { isMissingSubscriptionTableError } from "./stripe/billing";
 
 type SubscriptionUpsert = {
   userId: string | null;

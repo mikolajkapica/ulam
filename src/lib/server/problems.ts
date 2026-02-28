@@ -6,8 +6,8 @@ import {
   SHEET_STATE,
   SUBMISSION_MODE,
   type SubmissionMode,
-} from "$lib/server/db/schema";
-import { getDb, schema } from "$lib/server/db";
+} from "$lib/server/schema";
+import { getDb, schema } from "$lib/server";
 import { structuredLLMCall } from "$lib/server/llm";
 import {
   processProblemSolving,

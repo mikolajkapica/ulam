@@ -8,7 +8,7 @@ import {
   getSignatureDebugInfo,
   processWebhookEvent,
   redactSecret,
-} from "$lib/server/stripe/webhook";
+} from "$lib/server/webhook";
 
 export const POST: RequestHandler = async ({ request }) => {
   const debugEnabled = true;

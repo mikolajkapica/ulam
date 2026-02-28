@@ -5,7 +5,7 @@ import {
   type DefaultHighlightingMode,
   type DefaultInputMode,
 } from "$lib/features/settings/settings-modes";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema } from "$lib/server";
 
 const DEFAULT_SETTINGS = {
   defaultInputMode: DEFAULT_INPUT_MODE.TEXT,

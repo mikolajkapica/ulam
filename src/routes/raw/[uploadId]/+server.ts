@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { and, eq } from "drizzle-orm";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema } from "$lib/server";
 import {
   getAuthenticatedUserOrThrow,
   getUploadsBucketOrThrow,

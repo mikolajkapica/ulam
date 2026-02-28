@@ -1,7 +1,7 @@
 import * as v from "valibot";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema } from "$lib/server";
 import { and, asc, eq } from "drizzle-orm";
-import { PROBLEM_STATE, SHEET_STATE } from "$lib/server/db/schema";
+import { PROBLEM_STATE, SHEET_STATE } from "$lib/server/schema";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
 import { bytesToBase64 } from "$lib/utils";

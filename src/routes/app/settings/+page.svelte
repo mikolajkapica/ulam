@@ -4,34 +4,18 @@
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import { Label } from "$lib/components/ui/label";
   import { Separator } from "$lib/components/ui/separator";
-  import {
-    getUserSettings,
-    updateUserSettings,
-  } from "$lib/features/settings/api.remote";
-  import {
-    DEFAULT_HIGHLIGHTING_MODE,
-    DEFAULT_INPUT_MODE,
-    type DefaultHighlightingMode,
-    type DefaultInputMode,
-  } from "$lib/features/settings/settings-modes";
+  import { getUserSettings, updateUserSettings } from "$lib/api.remote";
+  import { DEFAULT_HIGHLIGHTING_MODE, DEFAULT_INPUT_MODE } from "$lib/domain";
   import * as v from "valibot";
   import { toast } from "svelte-sonner";
 
   const settings = await getUserSettings();
 
-  const defaultInputModeValues = Object.values(DEFAULT_INPUT_MODE) as [
-    DefaultInputMode,
-    ...DefaultInputMode[],
-  ];
-  const defaultHighlightingModeValues = Object.values(DEFAULT_HIGHLIGHTING_MODE) as [
-    DefaultHighlightingMode,
-    ...DefaultHighlightingMode[],
-  ];
-  const defaultInputModeSchema = v.picklist(defaultInputModeValues);
-  const defaultHighlightingSchema = v.picklist(defaultHighlightingModeValues);
-
   async function updateDefaultInputMode(value: string) {
-    const parsed = v.safeParse(defaultInputModeSchema, value);
+    const parsed = v.safeParse(
+      v.picklist(Object.values(DEFAULT_INPUT_MODE)),
+      value,
+    );
     if (!parsed.success) {
       toast("Invalid input mode.");
       return;
@@ -48,7 +32,10 @@
   }
 
   async function updateDefaultHighlighting(value: string) {
-    const parsed = v.safeParse(defaultHighlightingSchema, value);
+    const parsed = v.safeParse(
+      v.picklist(Object.values(DEFAULT_HIGHLIGHTING_MODE)),
+      value,
+    );
     if (!parsed.success) {
       toast("Invalid highlighting mode.");
       return;
@@ -124,5 +111,3 @@
     </RadioGroup.Root>
   </section>
 </div>
-
-

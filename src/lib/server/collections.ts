@@ -1,8 +1,8 @@
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
-import { getDb, schema } from "$lib/server/db";
-import { ensureRootCollectionForUser } from "$lib/server/db/bootstrap";
-import { directDescendantsWhere } from "$lib/server/db/predicates";
+import { getDb, schema } from "$lib/server";
+import { ensureRootCollectionForUser } from "$lib/server/bootstrap";
+import { directDescendantsWhere } from "$lib/server/predicates";
 import { slugify } from "$lib/utils";
 
 export async function createCollectionForUser(input: {
