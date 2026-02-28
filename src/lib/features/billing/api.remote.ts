@@ -5,7 +5,7 @@ import {
   createStripeCheckoutSessionForUser,
   createStripePortalSessionForUser,
   getBillingSummaryForUser,
-} from "$lib/server/billing/service";
+} from "$lib/features/billing/server/service";
 import { getUser } from "$lib/server/context";
 
 export const getBillingSummary = query(async () => {

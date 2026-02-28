@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
 import { error } from "@sveltejs/kit";
-import { getSheetByPathForUser } from "$lib/server/collections/service";
+import { getSheetByPathForUser } from "$lib/features/collections/server/service";
 import { SUBMISSION_MODE, type SubmissionMode } from "$lib/domain";
 import {
   createBackgroundRunner,
@@ -18,7 +18,7 @@ import {
   updateProblemInputModeForUser,
   updateProblemUserDrawingForUser,
   updateProblemUserSolutionForUser,
-} from "$lib/server/problems/service";
+} from "$lib/features/problems/server/service";
 
 const strokePointSchema = v.object({
   x: v.number(),

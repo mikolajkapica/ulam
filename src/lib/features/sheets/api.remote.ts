@@ -9,7 +9,7 @@ import {
   getSheetsByCollectionIdForUser,
   updateSheetForUser,
   updateSheetStateForUser,
-} from "$lib/server/sheets/service";
+} from "$lib/features/sheets/server/service";
 import { SHEET_STATE, type SheetState } from "$lib/domain";
 
 const sheetStateValues = Object.values(SHEET_STATE) as [

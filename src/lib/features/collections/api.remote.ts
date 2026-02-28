@@ -9,7 +9,7 @@ import {
   getDirectDescendantsOfCollectionForUser,
   getSheetByPathForUser,
   updateCollectionForUser,
-} from "$lib/server/collections/service";
+} from "$lib/features/collections/server/service";
 import { getUser } from "$lib/server/context";
 
 export const createCollection = command(

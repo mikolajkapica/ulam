@@ -6,7 +6,7 @@ import { getUser } from "$lib/server/context";
 import {
   getUserSettingsByUserId,
   updateUserSettingsByUserId,
-} from "$lib/server/settings/service";
+} from "$lib/features/settings/server/service";
 
 export const getUserSettings = query(async () => {
   const user = getUser();

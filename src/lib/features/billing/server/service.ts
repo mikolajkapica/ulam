@@ -3,7 +3,7 @@ import { error } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "$lib/server/db";
 import { createStripeClient } from "$lib/server/stripe";
-import { isMissingSubscriptionTableError } from "$lib/server/stripe/billing";
+import { isMissingSubscriptionTableError } from "$lib/features/billing/server/billing";
 
 const BILLING_NOT_INITIALIZED_MESSAGE =
   "Billing is not initialized. Run the latest migrations.";
