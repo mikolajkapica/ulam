@@ -2,7 +2,7 @@ import type { RequestHandler } from "./$types";
 import { json, error } from "@sveltejs/kit";
 import { env } from "$env/dynamic/private";
 import Stripe from "stripe";
-import { createStripeClient } from "$lib/server/stripe";
+import { createStripeClient } from "$lib/features/billing/server/stripe";
 import {
   getPayloadDebugInfo,
   getSignatureDebugInfo,

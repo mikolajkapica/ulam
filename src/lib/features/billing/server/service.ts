@@ -2,7 +2,7 @@ import { env } from "$env/dynamic/private";
 import { error } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "$lib/server/db";
-import { createStripeClient } from "$lib/server/stripe";
+import { createStripeClient } from "$lib/features/billing/server/stripe";
 import { isMissingSubscriptionTableError } from "$lib/features/billing/server/billing";
 
 const BILLING_NOT_INITIALIZED_MESSAGE =
