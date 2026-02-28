@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { getSheetWithProblemsByPath } from "$lib/features/problems/api.remote";
-  import { page } from "$app/state";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import * as Drawer from "$lib/components/ui/drawer";
   import * as Resizable from "$lib/components/ui/resizable";
   import { Button } from "$lib/components/ui/button";
   import { SHEET_STATE } from "$lib/domain";
+  import type { LayoutProps } from "./$types";
   import {
     ChevronDown,
     ChevronLeft,
@@ -15,32 +14,34 @@
   } from "@lucide/svelte";
   import { ScrollArea } from "$lib/components/ui/scroll-area";
   import { cn } from "tailwind-variants";
+  import { getSheetWithProblemsByPath } from "$lib/features/sheets/api.remote";
 
-  const { children } = $props();
+  const { children, data, params }: LayoutProps = $props();
 
-  const collectionPath = $derived(page.params.collectionPath ?? "");
-  const sheetSlug = $derived.by(() => {
-    const slug = page.params.sheetSlug;
-    if (!slug) {
-      throw new Error("Missing sheet slug in URL parameters");
-    }
-    return slug;
-  });
-  const problemId = $derived(page.params.problemId ?? null);
+  const {
+    collectionPath,
+    sheetSlug,
+    sheetWithProblems: sheetWithProblemsInitial,
+  } = $derived(data);
+
+  const problemId = $derived(params.problemId ?? null);
 
   const collectionHref = $derived(
     collectionPath ? `/app/${collectionPath}` : "/app",
   );
   const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
 
-  const sheetWithProblemsRequest = $derived(
-    getSheetWithProblemsByPath({ collectionPath, sheetSlug }),
-  );
-  const { sheet, groups } = $derived(await sheetWithProblemsRequest);
+  let sheetWithProblems = $derived(sheetWithProblemsInitial);
+  const { sheet, groups } = $derived(sheetWithProblems);
 
   usePollingRefresh({
     shouldPoll: () => sheet.state === SHEET_STATE.PROCESSING,
-    refresh: () => sheetWithProblemsRequest.refresh(),
+    refresh: async () => {
+      sheetWithProblems = await getSheetWithProblemsByPath({
+        collectionPath,
+        sheetSlug,
+      });
+    },
     interval: 1500,
   });
 

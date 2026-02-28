@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
 import { error } from "@sveltejs/kit";
-import { getSheetByPathForUser } from "$lib/features/collections/server/service";
 import { SUBMISSION_MODE, type SubmissionMode } from "$lib/domain";
 import {
   createBackgroundRunner,
@@ -12,7 +11,6 @@ import {
   checkAnswerForUser,
   extractProblemsForUser,
   getProblemByPathForUser,
-  getProblemTitlesForSheetByUserId,
   retryProblemSolvingForUser,
   updateProblemDrawingBoardHeightForUser,
   updateProblemInputModeForUser,
@@ -40,34 +38,6 @@ const submissionModeValues = Object.values(SUBMISSION_MODE) as [
   ...SubmissionMode[],
 ];
 const submissionModeSchema = v.picklist(submissionModeValues);
-
-export const getSheetWithProblemsByPath = query(
-  v.object({
-    collectionPath: v.string(),
-    sheetSlug: v.string(),
-  }),
-  async ({ collectionPath, sheetSlug }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
-
-    const sheet = await getSheetByPathForUser({
-      userId: user.id,
-      collectionPath,
-      sheetSlug,
-    });
-    const titlesData = await getProblemTitlesForSheetByUserId(
-      user.id,
-      sheet.id,
-    );
-
-    return {
-      sheet,
-      groups: titlesData.groups,
-    };
-  },
-);
 
 export const getProblemByPath = query(
   v.object({

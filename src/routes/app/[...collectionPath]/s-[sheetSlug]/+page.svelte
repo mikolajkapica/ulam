@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { getSheetByPath } from "$lib/features/collections/api.remote";
   import { getSheetUploads } from "$lib/features/sheets/api.remote";
-  import { page } from "$app/state";
   import { ExternalLink, FileText, Plus } from "@lucide/svelte";
 
-  const collectionPath = $derived(page.params.collectionPath ?? "");
-  const sheetSlug = $derived(page.params.sheetSlug ?? "");
+  const { data } = $props();
+  const {
+    sheetWithProblems: { sheet },
+  } = $derived(data);
 
-  const sheet = $derived(await getSheetByPath({ collectionPath, sheetSlug }));
   const uploads = $derived(await getSheetUploads({ sheetId: sheet.id }));
 </script>
 
@@ -17,6 +16,16 @@
       <h1 class="text-3xl font-semibold tracking-tight">
         {sheet.name}
       </h1>
+    </div>
+    <!-- sheet state -->
+    <div class="rounded-md px-2 py-1 text-xs font-medium w-max">
+      <!-- {#if sheet.state === "ready"}
+        Ready
+      {:else if sheet.state === "processing"} -->
+      <span class="inline-flex items-center gap-1.5 animate-pulse">
+        Processing
+      </span>
+      <!-- {/if} -->
     </div>
   </header>
   <section class="space-y-4">

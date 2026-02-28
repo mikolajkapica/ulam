@@ -11,6 +11,8 @@ import {
   updateSheetStateForUser,
 } from "$lib/features/sheets/server/service";
 import { SHEET_STATE, type SheetState } from "$lib/domain";
+import { getSheetByPathForUser } from "../collections/server/service";
+import { getProblemTitlesForSheetByUserId } from "../problems/server/service";
 
 const sheetStateValues = Object.values(SHEET_STATE) as [
   SheetState,
@@ -118,5 +120,33 @@ export const getSheetUploads = query(
     }
 
     return getSheetUploadsForUser(user.id, sheetId);
+  },
+);
+
+export const getSheetWithProblemsByPath = query(
+  v.object({
+    collectionPath: v.string(),
+    sheetSlug: v.string(),
+  }),
+  async ({ collectionPath, sheetSlug }) => {
+    const user = getUser();
+    if (!user) {
+      throw error(401, "Authentication required");
+    }
+
+    const sheet = await getSheetByPathForUser({
+      userId: user.id,
+      collectionPath,
+      sheetSlug,
+    });
+    const titlesData = await getProblemTitlesForSheetByUserId(
+      user.id,
+      sheet.id,
+    );
+
+    return {
+      sheet,
+      groups: titlesData.groups,
+    };
   },
 );
