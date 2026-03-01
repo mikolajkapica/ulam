@@ -5,6 +5,7 @@
     shouldScaleBackground = true,
     open = $bindable(false),
     activeSnapPoint = $bindable(null),
+    children,
     ...restProps
   }: DrawerPrimitive.RootProps = $props();
 </script>
@@ -14,4 +15,6 @@
   bind:open
   bind:activeSnapPoint
   {...restProps}
-/>
+>
+  {@render children?.()}
+</DrawerPrimitive.Root>
