@@ -20,7 +20,7 @@
 </script>
 
 {#if collectionPath === ""}
-  <div class="flex items-center justify-between gap-4">
+  <div class="mt-6 flex items-center justify-between gap-4">
     <div class="min-w-0">
       <h1 class="text-3xl font-bold tracking-tight">Ulam</h1>
     </div>
