@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
-import { error } from "@sveltejs/kit";
-import { getUser } from "$lib/server/context";
+import { getAuthenticatedUserOrThrow } from "$lib/server/context";
 import { syncMutationEnvelopeSchema } from "$lib/features/sync/types";
 import {
   applySyncMutationsForUser,
@@ -9,10 +8,7 @@ import {
 } from "$lib/features/sync/server/service";
 
 export const getSyncSnapshot = query(async () => {
-  const user = getUser();
-  if (!user) {
-    throw error(401, "Authentication required");
-  }
+  const user = getAuthenticatedUserOrThrow();
 
   return getSyncSnapshotForUser(user.id);
 });
@@ -23,10 +19,7 @@ export const applySyncMutations = command(
     mutations: v.array(syncMutationEnvelopeSchema),
   }),
   async ({ deviceId, mutations }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     return applySyncMutationsForUser({
       userId: user.id,

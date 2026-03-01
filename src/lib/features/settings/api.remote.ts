@@ -1,18 +1,14 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
-import { error } from "@sveltejs/kit";
 import { DEFAULT_HIGHLIGHTING_MODE, DEFAULT_INPUT_MODE } from "$lib/domain";
-import { getUser } from "$lib/server/context";
+import { getAuthenticatedUserOrThrow } from "$lib/server/context";
 import {
   getUserSettingsByUserId,
   updateUserSettingsByUserId,
 } from "$lib/features/settings/server/service";
 
 export const getUserSettings = query(async () => {
-  const user = getUser();
-  if (!user) {
-    throw error(401, "Authentication required");
-  }
+  const user = getAuthenticatedUserOrThrow();
 
   return getUserSettingsByUserId(user.id);
 });
@@ -25,10 +21,7 @@ export const updateUserSettings = command(
     ),
   }),
   async (input) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await updateUserSettingsByUserId(user.id, input);
   },

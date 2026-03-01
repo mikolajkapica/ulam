@@ -1,10 +1,9 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
-import { error } from "@sveltejs/kit";
 import { SUBMISSION_MODE, type SubmissionMode } from "$lib/domain";
 import {
   createBackgroundRunner,
-  getUser,
+  getAuthenticatedUserOrThrow,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
 import {
@@ -46,10 +45,7 @@ export const getProblemByPath = query(
     problemId: v.string(),
   }),
   async ({ collectionPath, sheetSlug, problemId }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     return getProblemByPathForUser({
       userId: user.id,
@@ -66,10 +62,7 @@ export const updateProblemUserSolution = command(
     userSolution: v.string(),
   }),
   async ({ id, userSolution }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await updateProblemUserSolutionForUser({
       userId: user.id,
@@ -85,10 +78,7 @@ export const updateProblemUserDrawing = command(
     userDrawing: v.array(strokeSchema),
   }),
   async ({ id, userDrawing }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await updateProblemUserDrawingForUser({
       userId: user.id,
@@ -104,10 +94,7 @@ export const updateProblemInputMode = command(
     inputMode: submissionModeSchema,
   }),
   async ({ id, inputMode }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await updateProblemInputModeForUser({
       userId: user.id,
@@ -123,10 +110,7 @@ export const updateProblemDrawingBoardHeight = command(
     drawingBoardHeight: v.number(),
   }),
   async ({ id, drawingBoardHeight }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await updateProblemDrawingBoardHeightForUser({
       userId: user.id,
@@ -153,10 +137,7 @@ export const extractProblems = command(
     processAfterUpload,
     processCurrentUploadOnly,
   }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     const runInBackground = createBackgroundRunner();
     const uploads = getUploadsBucketOrThrow();
@@ -190,10 +171,7 @@ export const checkAnswer = command(
     submissionMode,
     drawingImageData,
   }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     return checkAnswerForUser({
       userId: user.id,
@@ -209,10 +187,7 @@ export const checkAnswer = command(
 export const retryProblemSolving = command(
   v.object({ problemId: v.string() }),
   async ({ problemId }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     const runInBackground = createBackgroundRunner();
 

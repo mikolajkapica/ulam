@@ -27,7 +27,7 @@
   // Reset state when dialog opens
   $effect(() => {
     if (isOpen) {
-      selectedCollectionId = sheet.collectionId ?? undefined;
+      selectedCollectionId = sheet.collectionId;
     }
   });
 

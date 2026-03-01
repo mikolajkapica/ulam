@@ -5,7 +5,7 @@
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import * as Drawer from "$lib/components/ui/drawer";
   import * as Resizable from "$lib/components/ui/resizable";
-  import { Button } from "$lib/components/ui/button";
+  import { Button, buttonVariants } from "$lib/components/ui/button";
   import { SHEET_STATE } from "$lib/domain";
   import {
     ChevronDown,
@@ -47,23 +47,22 @@
     collectionPath ? `/app/${collectionPath}` : "/app",
   );
   const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
+  const MOBILE_DRAWER_PEEK_SNAP = 0.18;
+  const MOBILE_DRAWER_OPEN_SNAP = 0.86;
 
-  let sheetWithProblems = $state<
-    | {
-        sheet: {
-          id: string;
-          name: string;
-          state: string;
-        };
-        groups: {
-          key: string;
-          label: string;
-          pending: boolean;
-          items: { id: string; title: string }[];
-        }[];
-      }
-    | null
-  >(null);
+  let sheetWithProblems = $state<{
+    sheet: {
+      id: string;
+      name: string;
+      state: string;
+    };
+    groups: {
+      key: string;
+      label: string;
+      pending: boolean;
+      items: { id: string; title: string }[];
+    }[];
+  } | null>(null);
   let hasLoadedSheet = $state(false);
   let isResolvingMissingSheet = $state(false);
   let showSheetUnavailable = $state(false);
@@ -131,11 +130,7 @@
 
     sheetWithProblems = null;
 
-    if (
-      !isResolvingMissingSheet &&
-      userId &&
-      $syncState.status !== "offline"
-    ) {
+    if (!isResolvingMissingSheet && userId && $syncState.status !== "offline") {
       isResolvingMissingSheet = true;
       try {
         await syncNow(userId);
@@ -177,8 +172,8 @@
     shouldPoll: () =>
       Boolean(
         userId &&
-          sheetWithProblems?.sheet.state === SHEET_STATE.PROCESSING &&
-          $syncState.status !== "offline",
+        sheetWithProblems?.sheet.state === SHEET_STATE.PROCESSING &&
+        $syncState.status !== "offline",
       ),
     refresh: async () => {
       if (userId) {
@@ -190,6 +185,9 @@
 
   let collapsedGroups = $state<Record<string, boolean>>({});
   let isDrawerOpen = $state(false);
+  let mobileActiveSnapPoint = $state<number | string | null>(
+    MOBILE_DRAWER_OPEN_SNAP,
+  );
 
   function isGroupCollapsed(groupKey: string) {
     return collapsedGroups[groupKey] === true;
@@ -205,6 +203,7 @@
   function closeDrawer() {
     isDrawerOpen = false;
   }
+
 </script>
 
 {#if !sheetWithProblems && hasLoadedSheet && showSheetUnavailable}
@@ -272,53 +271,59 @@
   <div class="flex min-h-screen flex-col">
     <div class="md:hidden">
       <Drawer.Root
-        snapPoints={[1, 1.2]}
-        fadeFromIndex={0}
         bind:open={isDrawerOpen}
+        bind:activeSnapPoint={mobileActiveSnapPoint}
+        snapPoints={[MOBILE_DRAWER_PEEK_SNAP, MOBILE_DRAWER_OPEN_SNAP]}
+        fadeFromIndex={0}
+        shouldScaleBackground={false}
       >
-        <Drawer.Content>
+        <Drawer.Content class="z-[60] h-[72dvh] max-h-[85dvh] md:hidden">
           <div class="h-full overflow-hidden">
             {@render problemList()}
           </div>
         </Drawer.Content>
+        <div
+          class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:hidden"
+        >
+          <nav
+            aria-label="Mobile sheet navigation"
+            class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
+          >
+            <Button
+              href={collectionHref}
+              variant="ghost"
+              size="icon"
+              class="size-10 rounded-full"
+              aria-label="Back to collection"
+            >
+              <ChevronLeft class="h-4 w-4" />
+            </Button>
+            <Drawer.Trigger
+              class={cn(
+                buttonVariants({
+                  variant: isDrawerOpen ? "secondary" : "default",
+                  size: "icon",
+                }),
+                "size-11 rounded-full shadow-none ring-1 ring-border/40",
+              )}
+              aria-label={isDrawerOpen
+                ? "Hide problems list"
+                : "Show problems list"}
+            >
+              <ListTree class="h-4 w-4" />
+            </Drawer.Trigger>
+            <Button
+              href={sheetHref}
+              variant="ghost"
+              size="icon"
+              class="size-10 rounded-full"
+              aria-label="Go to sheet"
+            >
+              <FileText class="h-4 w-4" />
+            </Button>
+          </nav>
+        </div>
       </Drawer.Root>
-    </div>
-
-    <div
-      class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:hidden"
-    >
-      <nav
-        aria-label="Mobile sheet navigation"
-        class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
-      >
-        <Button
-          href={collectionHref}
-          variant="ghost"
-          size="icon"
-          class="size-10 rounded-full"
-          aria-label="Back to collection"
-        >
-          <ChevronLeft class="h-4 w-4" />
-        </Button>
-        <Button
-          variant={isDrawerOpen ? "secondary" : "default"}
-          size="icon"
-          class="size-11 rounded-full shadow-none ring-1 ring-border/40"
-          onclick={() => (isDrawerOpen = !isDrawerOpen)}
-          aria-label={isDrawerOpen ? "Hide problems list" : "Show problems list"}
-        >
-          <ListTree class="h-4 w-4" />
-        </Button>
-        <Button
-          href={sheetHref}
-          variant="ghost"
-          size="icon"
-          class="size-10 rounded-full"
-          aria-label="Go to sheet"
-        >
-          <FileText class="h-4 w-4" />
-        </Button>
-      </nav>
     </div>
 
     <div class="flex-1" data-vaul-drawer-wrapper>
@@ -361,5 +366,68 @@
         </Resizable.Pane>
       </Resizable.PaneGroup>
     </div>
+  </div>
+{:else}
+  <div class="flex min-h-screen flex-col">
+    <div class="md:hidden">
+      <Drawer.Root
+        bind:open={isDrawerOpen}
+        bind:activeSnapPoint={mobileActiveSnapPoint}
+        snapPoints={[MOBILE_DRAWER_PEEK_SNAP, MOBILE_DRAWER_OPEN_SNAP]}
+        fadeFromIndex={0}
+        shouldScaleBackground={false}
+      >
+        <Drawer.Content class="z-[60] h-[72dvh] max-h-[85dvh] md:hidden">
+          <div class="p-4 text-sm text-muted-foreground">
+            Loading problems list...
+          </div>
+        </Drawer.Content>
+        <div
+          class="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:hidden"
+        >
+          <nav
+            aria-label="Mobile sheet navigation"
+            class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
+          >
+            <Button
+              href={collectionHref}
+              variant="ghost"
+              size="icon"
+              class="size-10 rounded-full"
+              aria-label="Back to collection"
+            >
+              <ChevronLeft class="h-4 w-4" />
+            </Button>
+            <Drawer.Trigger
+              class={cn(
+                buttonVariants({
+                  variant: isDrawerOpen ? "secondary" : "default",
+                  size: "icon",
+                }),
+                "size-11 rounded-full shadow-none ring-1 ring-border/40",
+              )}
+              aria-label={isDrawerOpen
+                ? "Hide problems list"
+                : "Show problems list"}
+            >
+              <ListTree class="h-4 w-4" />
+            </Drawer.Trigger>
+            <Button
+              href={sheetHref}
+              variant="ghost"
+              size="icon"
+              class="size-10 rounded-full"
+              aria-label="Go to sheet"
+            >
+              <FileText class="h-4 w-4" />
+            </Button>
+          </nav>
+        </div>
+      </Drawer.Root>
+    </div>
+
+    <main class="flex-1">
+      {@render children()}
+    </main>
   </div>
 {/if}

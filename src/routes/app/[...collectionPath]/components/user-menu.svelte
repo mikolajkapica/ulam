@@ -72,10 +72,9 @@
         : "Subscribe - $5/mo",
   );
   const subscriptionStatusLabel = $derived(
-    (
-      isBillingLoading && !billing
-        ? "loading"
-        : billing?.status ?? "free"
+    (isBillingLoading && !billing
+      ? "loading"
+      : (billing?.status ?? "free")
     ).replaceAll("_", " "),
   );
   const triggerAriaLabel = "Open account menu";
@@ -193,7 +192,7 @@
       return;
     }
 
-    const isActiveSubscription = billingSummary?.isActiveSubscription ?? false;
+    const isActiveSubscription = billingSummary.isActiveSubscription;
 
     isBillingRedirectPending = true;
     const action = isActiveSubscription
@@ -260,17 +259,16 @@
         const session = await authClient.getSession();
         const currentUser = session.data?.user;
         if (currentUser) {
-          rememberUserProfile({
-            id: currentUser.id,
-            name: currentUser.name ?? null,
-            email: currentUser.email ?? null,
-            image: currentUser.image ?? null,
-          });
-          sessionUser = {
+          const normalizedUser = {
             name: currentUser.name ?? null,
             email: currentUser.email ?? null,
             image: currentUser.image ?? null,
           };
+          rememberUserProfile({
+            id: currentUser.id,
+            ...normalizedUser,
+          });
+          sessionUser = normalizedUser;
         }
       } catch {
         // Ignore session fetch failures (e.g. offline); fallback UI remains.

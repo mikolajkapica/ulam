@@ -14,20 +14,22 @@
 
     const registerServiceWorker = async () => {
       if (dev) {
-        try {
-          await navigator.serviceWorker.register("/service-worker.js", {
-            type: "module",
-          });
-          return;
-        } catch {
-          // Recover from previously registered non-module SW in local dev.
-          const registrations = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(registrations.map((registration) => registration.unregister()));
-          await navigator.serviceWorker.register("/service-worker.js", {
-            type: "module",
-          });
-          return;
+        // Avoid stale manifest/runtime mismatches in local dev.
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(
+          registrations.map((registration) => registration.unregister()),
+        );
+
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(
+            keys
+              .filter((key) => key.startsWith("ulam-cache-"))
+              .map((key) => caches.delete(key)),
+          );
         }
+
+        return;
       }
 
       await navigator.serviceWorker.register("/service-worker.js");

@@ -35,9 +35,9 @@
         if (sessionUserId) {
           rememberUserProfile({
             id: sessionUserId,
-            name: sessionUser?.name ?? null,
-            email: sessionUser?.email ?? null,
-            image: sessionUser?.image ?? null,
+            name: sessionUser.name ?? null,
+            email: sessionUser.email ?? null,
+            image: sessionUser.image ?? null,
           });
           startSync(sessionUserId);
         }
@@ -55,7 +55,9 @@
 <div class="relative min-h-screen bg-background text-foreground">
   <GridBackground />
 
-  <div class="fixed right-3 top-3 z-50 rounded-md border bg-background/90 px-2 py-1 text-xs">
+  <div
+    class="fixed right-3 top-3 z-50 rounded-md border bg-background/90 px-2 py-1 text-xs"
+  >
     {#if $syncState.status === "offline"}
       Offline
     {:else if $syncState.status === "syncing"}
@@ -63,7 +65,7 @@
     {:else if $syncState.status === "error"}
       Sync error
     {:else if $syncState.pendingCount > 0}
-      Pending { $syncState.pendingCount }
+      Pending {$syncState.pendingCount}
     {:else}
       Synced
     {/if}

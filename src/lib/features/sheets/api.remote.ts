@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { command, query } from "$app/server";
-import { error } from "@sveltejs/kit";
-import { getUser } from "$lib/server/context";
+import { getAuthenticatedUserOrThrow } from "$lib/server/context";
 import {
   createSheetForUser,
   deleteSheetForUser,
@@ -28,10 +27,7 @@ export const createSheet = command(
     createdAt: v.number(),
   }),
   async ({ id, name, collectionId, state, createdAt }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await createSheetForUser({
       userId: user.id,
@@ -48,10 +44,7 @@ export const createSheet = command(
 export const getSheetsByCollectionId = query(
   v.nullable(v.string()),
   async (collectionId) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     return getSheetsByCollectionIdForUser(user.id, collectionId);
   },
@@ -64,10 +57,7 @@ export const updateSheet = command(
     newName: v.optional(v.string()),
   }),
   async ({ id, newName, newCollectionId }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await updateSheetForUser({
       userId: user.id,
@@ -81,10 +71,7 @@ export const updateSheet = command(
 export const deleteSheet = command(
   v.object({ id: v.string() }),
   async ({ id }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await deleteSheetForUser(user.id, id);
   },
@@ -97,10 +84,7 @@ export const updateSheetState = command(
     errorMessage: v.optional(v.nullable(v.string())),
   }),
   async ({ id, state, errorMessage }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     await updateSheetStateForUser({
       userId: user.id,
@@ -114,10 +98,7 @@ export const updateSheetState = command(
 export const getSheetUploads = query(
   v.object({ sheetId: v.string() }),
   async ({ sheetId }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     return getSheetUploadsForUser(user.id, sheetId);
   },
@@ -129,10 +110,7 @@ export const getSheetWithProblemsByPath = query(
     sheetSlug: v.string(),
   }),
   async ({ collectionPath, sheetSlug }) => {
-    const user = getUser();
-    if (!user) {
-      throw error(401, "Authentication required");
-    }
+    const user = getAuthenticatedUserOrThrow();
 
     const sheet = await getSheetByPathForUser({
       userId: user.id,
