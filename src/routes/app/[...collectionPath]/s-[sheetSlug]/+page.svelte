@@ -133,7 +133,7 @@
   {@const sheet = sheetData.sheet}
   {@const uploads = sheetData.uploads}
 
-  <div class="w-full max-w-4xl mx-auto py-10 space-y-8">
+  <div class="mx-auto w-full max-w-4xl space-y-8 px-3 py-10 sm:px-4">
     <header class="flex flex-col md:flex-row md:items-end justify-between gap-6">
       <div class="space-y-1.5 w-full md:w-auto">
         <h1 class="text-3xl font-semibold tracking-tight">

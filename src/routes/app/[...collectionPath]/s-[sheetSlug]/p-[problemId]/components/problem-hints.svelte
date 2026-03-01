@@ -11,8 +11,8 @@
   } = $props();
 
   const renderedHintSteps = $derived(
-    (hintSteps ?? []).map((step) => ({
-      key: step,
+    (hintSteps ?? []).map((step, index) => ({
+      key: `${index}:${step}`,
       html: renderMarkdown(step),
     })),
   );

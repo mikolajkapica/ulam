@@ -308,7 +308,7 @@
     Problem is not available offline yet.
   </div>
 {:else if problem}
-  <div class="py-6 w-full">
+  <div class="w-full px-3 py-6 sm:px-4">
     <div class="mx-auto flex max-w-3xl flex-col gap-6 pb-8">
       <ProblemStatement statement={problem.statement} />
 
