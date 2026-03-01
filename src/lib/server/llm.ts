@@ -356,32 +356,41 @@ export async function structuredLLMCall<
     throw new Error("Failed to parse AI response as JSON. Got: " + text);
   }
 
-  const validated = v.safeParse(wrappedSchema, rawJson);
+  const wrappedValidation = v.safeParse(wrappedSchema, rawJson);
+  let result: v.InferOutput<TSchema>;
 
-  if (!validated.success) {
-    console.error("LLM validation failed:", validated.issues);
-    logLLMTrace({
-      id: traceId,
-      userId: traceUserId,
-      feature: traceFeature,
-      model: responseModel,
-      responseMimeType,
-      temperature: resolvedTemperature,
-      hasImage,
-      prompt: jsonPrompt,
-      rawResponse: text,
-      parsedResponse: rawJson,
-      status: "schema_validation_error",
-      errorMessage: JSON.stringify(validated.issues),
-      traceMeta,
-      requestId,
-      promptTokens,
-      completionTokens,
-      totalTokens,
-      latencyMs: Date.now() - startTime,
-      imageTrace,
-    });
-    throw new Error("Invalid data structure from AI");
+  if (wrappedValidation.success) {
+    result = wrappedValidation.output.result as v.InferOutput<TSchema>;
+  } else {
+    // Compatibility path: some models return the inner payload directly.
+    const unwrappedValidation = v.safeParse(schema, rawJson);
+    if (!unwrappedValidation.success) {
+      console.error("LLM validation failed:", wrappedValidation.issues);
+      logLLMTrace({
+        id: traceId,
+        userId: traceUserId,
+        feature: traceFeature,
+        model: responseModel,
+        responseMimeType,
+        temperature: resolvedTemperature,
+        hasImage,
+        prompt: jsonPrompt,
+        rawResponse: text,
+        parsedResponse: rawJson,
+        status: "schema_validation_error",
+        errorMessage: JSON.stringify(wrappedValidation.issues),
+        traceMeta,
+        requestId,
+        promptTokens,
+        completionTokens,
+        totalTokens,
+        latencyMs: Date.now() - startTime,
+        imageTrace,
+      });
+      throw new Error("Invalid data structure from AI");
+    }
+
+    result = unwrappedValidation.output as v.InferOutput<TSchema>;
   }
 
   logLLMTrace({
@@ -405,7 +414,7 @@ export async function structuredLLMCall<
     imageTrace,
   });
 
-  return validated.output.result as v.InferOutput<TSchema>;
+  return result;
 }
 
 async function callLLM({
