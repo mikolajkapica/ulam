@@ -15,7 +15,10 @@ import {
   replaceSnapshotForUser,
   updatePendingCount,
 } from "$lib/features/sync/client/repository";
-import { rememberUserId } from "$lib/features/sync/client/session";
+import {
+  clearRememberedUserId,
+  rememberUserId,
+} from "$lib/features/sync/client/session";
 import { syncState } from "$lib/features/sync/client/state";
 
 const SYNC_INTERVAL_MS = 30_000;
@@ -46,6 +49,24 @@ function getErrorDetails(error: unknown) {
     stack: undefined as string | undefined,
     cause: undefined as unknown,
   };
+}
+
+function isAuthRequiredError(error: unknown) {
+  const details = getErrorDetails(error);
+  const message = details.message ?? "";
+  if (message.includes("Authentication required")) {
+    return true;
+  }
+
+  // Some errors are serialized JSON strings: {"message":"Authentication required"}
+  try {
+    const parsed = JSON.parse(message) as { message?: unknown } | null;
+    return typeof parsed?.message === "string"
+      ? parsed.message.includes("Authentication required")
+      : false;
+  } catch {
+    return false;
+  }
 }
 
 function logSyncFailure(input: {
@@ -201,6 +222,13 @@ export async function syncNow(userId?: string) {
     retryBackoffMs = 1_000;
     setStatus("idle");
   } catch (error) {
+    if (isAuthRequiredError(error)) {
+      clearRememberedUserId();
+      stopSync();
+      setStatus("idle", null);
+      return;
+    }
+
     const details = getErrorDetails(error);
     const message = details.message || "Sync failed";
     setStatus("error", message);

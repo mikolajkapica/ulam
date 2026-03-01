@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { page } from "$app/state";
+  import { Badge } from "$lib/components/ui/badge";
+  import { Spinner } from "$lib/components/ui/spinner";
   import { PROBLEM_STATE, type ProblemState } from "$lib/domain";
   import {
     checkAnswer,
@@ -181,6 +183,48 @@
     problem?.state === PROBLEM_STATE.SOLVING ||
       problem?.state === PROBLEM_STATE.PROCESSING,
   );
+  const problemStateChip = $derived.by(() => {
+    if (!problem) {
+      return null;
+    }
+
+    if (problem.state === PROBLEM_STATE.PENDING) {
+      return {
+        label: "Queued",
+        showSpinner: true,
+        className: "bg-muted text-muted-foreground border-transparent",
+      };
+    }
+
+    if (
+      problem.state === PROBLEM_STATE.SOLVING ||
+      problem.state === PROBLEM_STATE.PROCESSING
+    ) {
+      return {
+        label: "Solving",
+        showSpinner: true,
+        className: "bg-muted text-muted-foreground border-transparent",
+      };
+    }
+
+    if (problem.state === PROBLEM_STATE.FAILED) {
+      return {
+        label: "Failed",
+        showSpinner: false,
+        className: "bg-destructive/10 text-destructive border-destructive/25",
+      };
+    }
+
+    if (problem.state === PROBLEM_STATE.SOLVED) {
+      return {
+        label: "Ready",
+        showSpinner: false,
+        className: "bg-emerald-500/10 text-emerald-700 border-emerald-500/25 dark:text-emerald-300",
+      };
+    }
+
+    return null;
+  });
 
   usePollingRefresh({
     shouldPoll: () =>
@@ -312,8 +356,18 @@
     <div class="mx-auto flex max-w-3xl flex-col gap-6 pb-8">
       <ProblemStatement statement={problem.statement} />
 
+      {#if problemStateChip}
+        <Badge class={problemStateChip.className}>
+          {#if problemStateChip.showSpinner}
+            <Spinner class="size-3.5" />
+          {/if}
+          {problemStateChip.label}
+        </Badge>
+      {/if}
+
       <ProblemSubmission
         problemId={problem.id}
+        problemState={problem.state}
         statement={problem.statement}
         agentSolution={problem.agentSolution}
         persistedUserSolution={problem.userSolution}
@@ -325,12 +379,6 @@
         onSaveInputMode={submissionHandlers.onSaveInputMode}
         onSaveDrawingBoardHeight={submissionHandlers.onSaveDrawingBoardHeight}
         onCheckAnswer={submissionHandlers.onCheckAnswer}
-      />
-
-      <ProblemStatus
-        problemState={problem.state}
-        errorMessage={problem.errorMessage}
-        onRetry={handleRetry}
       />
 
       <ProblemHints

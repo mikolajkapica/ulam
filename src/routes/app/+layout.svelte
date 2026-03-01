@@ -3,6 +3,7 @@
   import { onDestroy, onMount } from "svelte";
   import GridBackground from "$lib/components/grid-background.svelte";
   import {
+    clearRememberedUserId,
     getRememberedUserId,
     rememberUserProfile,
     startSync,
@@ -39,6 +40,10 @@
             image: sessionUser.image ?? null,
           });
           startSync(sessionUserId);
+        } else {
+          // Session cookie is missing/expired: stop background sync retries.
+          clearRememberedUserId();
+          stopSync();
         }
       } catch {
         // Ignore session lookup errors; offline-first UI can still run from local data.

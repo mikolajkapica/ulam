@@ -256,10 +256,7 @@
                       problemId === problem.id && "bg-accent",
                     )}
                   >
-                    <div class="flex items-center gap-2 min-w-0">
-                      {#if isProblemStillProcessing(problem.state)}
-                        <span class="processing-dot" aria-hidden="true"></span>
-                      {/if}
+                    <div class="flex items-center min-w-0">
                       <p class="text-sm overflow-hidden whitespace-nowrap truncate">
                         {problem.title}
                       </p>
@@ -446,37 +443,3 @@
     </main>
   </div>
 {/if}
-
-<style>
-  .processing-dot {
-    display: inline-block;
-    width: 0.5rem;
-    height: 0.5rem;
-    flex-shrink: 0;
-    border-radius: 9999px;
-    background-color: var(--primary);
-    opacity: 0.7;
-    animation: processing-dot-pulse 2.2s ease-in-out infinite;
-  }
-
-  @keyframes processing-dot-pulse {
-    0% {
-      transform: scale(0.9);
-      opacity: 0.55;
-    }
-    50% {
-      transform: scale(1);
-      opacity: 0.85;
-    }
-    100% {
-      transform: scale(0.9);
-      opacity: 0.55;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .processing-dot {
-      animation: none;
-    }
-  }
-</style>

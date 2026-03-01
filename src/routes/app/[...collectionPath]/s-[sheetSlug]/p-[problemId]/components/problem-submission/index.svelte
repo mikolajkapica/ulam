@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button";
-  import { SUBMISSION_MODE, type SubmissionMode } from "$lib/domain";
+  import * as Tooltip from "$lib/components/ui/tooltip";
+  import { SUBMISSION_MODE, type ProblemState, type SubmissionMode } from "$lib/domain";
   import { renderMarkdown } from "$lib/utils";
   import ProblemInput from "./problem-input.svelte";
 
@@ -392,6 +393,7 @@
 
   let {
     problemId,
+    problemState: _problemState,
     statement,
     agentSolution,
     persistedUserSolution,
@@ -405,6 +407,7 @@
     onCheckAnswer,
   }: {
     problemId: string;
+    problemState: ProblemState;
     statement: string;
     agentSolution: string | null;
     persistedUserSolution: string | null;
@@ -464,6 +467,21 @@
   const canCheckAnswer = $derived(
     Boolean(!isChecking && hasAgentSolution && draftModel.hasSubmissionContent),
   );
+  const feedbackDisabledReason = $derived.by(() => {
+    if (isChecking) {
+      return null;
+    }
+
+    if (!hasAgentSolution) {
+      return "Feedback is available after the model solution is ready.";
+    }
+
+    if (!draftModel.hasSubmissionContent) {
+      return "Add your answer first to get feedback.";
+    }
+
+    return null;
+  });
   const renderedFeedbackDetails = $derived(
     feedback ? renderMarkdown(feedback.details) : "",
   );
@@ -546,21 +564,45 @@
   />
 
   <div class="flex items-center gap-3">
-    <Button
-      variant="secondary"
-      onclick={handleCheckAnswer}
-      disabled={!canCheckAnswer}
-      class="h-10 rounded-lg bg-muted px-5 text-foreground shadow-none hover:bg-muted/80 disabled:bg-muted/60 disabled:text-muted-foreground"
-    >
-      {isChecking ? "Checking..." : "Get feedback"}
-    </Button>
-    {#if !hasAgentSolution}
-      <p class="text-xs text-muted-foreground">
-        Feedback will be available once the model solution is ready.
-      </p>
-    {/if}
+    <Tooltip.Provider>
+      <Tooltip.Root delayDuration={80}>
+        <Tooltip.Trigger>
+          <span class="inline-flex">
+            <Button
+              variant="secondary"
+              onclick={handleCheckAnswer}
+              disabled={!canCheckAnswer}
+              class="h-10 rounded-lg bg-muted px-5 text-foreground shadow-none hover:bg-muted/80 disabled:bg-muted/60 disabled:text-muted-foreground"
+            >
+              {isChecking ? "Checking..." : "Get feedback"}
+            </Button>
+          </span>
+        </Tooltip.Trigger>
+        {#if feedbackDisabledReason}
+          <Tooltip.Content sideOffset={8}>
+            {feedbackDisabledReason}
+          </Tooltip.Content>
+        {/if}
+      </Tooltip.Root>
+    </Tooltip.Provider>
   </div>
 </section>
+
+{#if !hasAgentSolution}
+  <section class="border-t border-border pb-4" aria-hidden="true">
+    <div class="border-b border-border">
+      <div class="flex items-center justify-between gap-3 py-4">
+        <div class="h-5 w-44 animate-pulse rounded bg-muted"></div>
+        <div class="h-4 w-4 animate-pulse rounded bg-muted"></div>
+      </div>
+      <div class="space-y-2 pb-4">
+        <div class="h-3.5 w-full animate-pulse rounded bg-muted"></div>
+        <div class="h-3.5 w-11/12 animate-pulse rounded bg-muted"></div>
+        <div class="h-3.5 w-10/12 animate-pulse rounded bg-muted"></div>
+      </div>
+    </div>
+  </section>
+{/if}
 
 {#if feedback}
   <section
