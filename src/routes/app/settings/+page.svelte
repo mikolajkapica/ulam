@@ -5,16 +5,51 @@
   import { Label } from "$lib/components/ui/label";
   import { Separator } from "$lib/components/ui/separator";
   import {
-    getUserSettings,
-    updateUserSettings,
-  } from "$lib/features/settings/api.remote";
+    getUserSettingsLocal,
+    localChangeTick,
+    rememberedUserId,
+    syncNow,
+    syncState,
+    updateUserSettingsLocal,
+  } from "$lib/features/sync/client";
   import { DEFAULT_HIGHLIGHTING_MODE, DEFAULT_INPUT_MODE } from "$lib/domain";
   import * as v from "valibot";
   import { toast } from "svelte-sonner";
 
-  const settings = await getUserSettings();
+  const { data } = $props<{
+    data: {
+      user: { id: string } | null;
+    };
+  }>();
+
+  const userId = $derived.by(() => data.user?.id ?? $rememberedUserId);
+
+  let settings = $state<{
+    defaultInputMode: string;
+    defaultHighlighting: string;
+  }>({
+    defaultInputMode: DEFAULT_INPUT_MODE.TEXT,
+    defaultHighlighting: DEFAULT_HIGHLIGHTING_MODE.TEXT,
+  });
+
+  async function refreshSettings() {
+    if (!userId) {
+      return;
+    }
+
+    settings = await getUserSettingsLocal(userId);
+  }
+
+  $effect(() => {
+    const _tick = $localChangeTick;
+    void refreshSettings();
+  });
 
   async function updateDefaultInputMode(value: string) {
+    if (!userId) {
+      return;
+    }
+
     const parsed = v.safeParse(
       v.picklist(Object.values(DEFAULT_INPUT_MODE)),
       value,
@@ -25,9 +60,16 @@
     }
 
     try {
-      await updateUserSettings({
+      await updateUserSettingsLocal({
+        userId,
         defaultInputMode: parsed.output,
-      }).updates(getUserSettings());
+      });
+
+      if ($syncState.status === "offline") {
+        toast("Saved offline. Changes will sync when online.");
+      } else {
+        await syncNow(userId);
+      }
     } catch (error) {
       console.error("Failed to save setting defaultInputMode:", error);
       toast("Couldn't save settings. Please try again.");
@@ -35,6 +77,10 @@
   }
 
   async function updateDefaultHighlighting(value: string) {
+    if (!userId) {
+      return;
+    }
+
     const parsed = v.safeParse(
       v.picklist(Object.values(DEFAULT_HIGHLIGHTING_MODE)),
       value,
@@ -45,9 +91,16 @@
     }
 
     try {
-      await updateUserSettings({
+      await updateUserSettingsLocal({
+        userId,
         defaultHighlighting: parsed.output,
-      }).updates(getUserSettings());
+      });
+
+      if ($syncState.status === "offline") {
+        toast("Saved offline. Changes will sync when online.");
+      } else {
+        await syncNow(userId);
+      }
     } catch (error) {
       console.error("Failed to save setting defaultHighlighting:", error);
       toast("Couldn't save settings. Please try again.");
@@ -66,7 +119,6 @@
     <h1 class="text-2xl font-bold">Settings</h1>
   </div>
 
-  <!-- Default input mode -->
   <section class="mb-6">
     <h2 class="text-lg font-semibold mb-1">Default input mode</h2>
     <p class="text-sm text-muted-foreground mb-3">
@@ -89,7 +141,6 @@
 
   <Separator class="mb-6" />
 
-  <!-- Default highlighting -->
   <section class="mb-6">
     <h2 class="text-lg font-semibold mb-1">Default highlighting</h2>
     <p class="text-sm text-muted-foreground mb-3">

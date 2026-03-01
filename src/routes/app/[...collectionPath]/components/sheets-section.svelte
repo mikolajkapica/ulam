@@ -9,6 +9,7 @@
     collectionPath,
     sheets,
     uploading,
+    uploadsDisabled = false,
     onUpload,
     onRenameRequest,
     onDeleteRequest,
@@ -17,6 +18,7 @@
     collectionPath: string;
     sheets: Sheet[];
     uploading: boolean;
+    uploadsDisabled?: boolean;
     onUpload: (files: File[]) => void | Promise<void>;
     onRenameRequest: (sheet: Sheet) => void;
     onDeleteRequest: (sheet: Sheet) => void;
@@ -52,7 +54,7 @@
     <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
   </div>
   <div class="flex flex-wrap gap-3 sm:gap-4">
-    <UploadCard {uploading} onClick={() => fileInput?.click()} />
+    <UploadCard {uploading} disabled={uploadsDisabled} onClick={() => fileInput?.click()} />
     {#each sheets as sheet (sheet.id)}
       <a href={getSheetHref(sheet)} class="block w-36 sm:w-40">
         <ContextMenu.Root>
@@ -80,6 +82,7 @@
   bind:this={fileInput}
   type="file"
   multiple
+  disabled={uploadsDisabled}
   class="hidden"
   onchange={(event) => onFileChange(event)}
   accept=".pdf,image/*"

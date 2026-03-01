@@ -9,6 +9,12 @@ const config = {
 
   kit: {
     adapter: adapter(),
+    paths: {
+      relative: false,
+    },
+    serviceWorker: {
+      register: false,
+    },
     experimental: {
       remoteFunctions: true,
     },

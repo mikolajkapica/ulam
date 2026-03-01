@@ -1,0 +1,244 @@
+import { browser } from "$app/environment";
+import { toast } from "svelte-sonner";
+import {
+  applySyncMutations,
+  getSyncSnapshot,
+} from "$lib/features/sync/api.remote";
+import type { OutboxEntry } from "$lib/features/sync/client/db";
+import {
+  clearOutboxError,
+  findFailedMutationReasons,
+  getOutboxBatch,
+  mapOutboxToMutationEnvelopes,
+  markOutboxError,
+  removeOutboxEntries,
+  replaceSnapshotForUser,
+  updatePendingCount,
+} from "$lib/features/sync/client/repository";
+import { rememberUserId } from "$lib/features/sync/client/session";
+import { syncState } from "$lib/features/sync/client/state";
+
+const SYNC_INTERVAL_MS = 30_000;
+const MAX_BACKOFF_MS = 60_000;
+
+let activeUserId: string | null = null;
+let started = false;
+let syncInterval: ReturnType<typeof setInterval> | null = null;
+let syncInFlight = false;
+let retryBackoffMs = 1_000;
+let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function getDeviceId() {
+  if (!browser) {
+    return "server";
+  }
+
+  const key = "ulam-device-id";
+  const existing = localStorage.getItem(key);
+  if (existing) {
+    return existing;
+  }
+
+  const next = crypto.randomUUID();
+  localStorage.setItem(key, next);
+  return next;
+}
+
+function setStatus(status: "offline" | "idle" | "syncing" | "error", error: string | null = null) {
+  syncState.update((state) => ({
+    ...state,
+    status,
+    error,
+  }));
+}
+
+function clearRetryTimeout() {
+  if (retryTimeout) {
+    clearTimeout(retryTimeout);
+    retryTimeout = null;
+  }
+}
+
+function scheduleRetry(userId: string) {
+  clearRetryTimeout();
+  const delay = retryBackoffMs;
+  retryBackoffMs = Math.min(MAX_BACKOFF_MS, retryBackoffMs * 2);
+
+  retryTimeout = setTimeout(() => {
+    void syncNow(userId);
+  }, delay);
+}
+
+async function flushOutboxForUser(userId: string) {
+  while (true) {
+    const batch = await getOutboxBatch(userId, 20);
+    if (batch.length === 0) {
+      break;
+    }
+
+    const deviceId = getDeviceId();
+    const envelopes = mapOutboxToMutationEnvelopes(batch);
+    const response = await applySyncMutations({
+      deviceId,
+      mutations: envelopes,
+    });
+
+    const byMutationId = new Map(batch.map((entry) => [entry.mutationId, entry]));
+    const doneIds: number[] = [];
+
+    for (const result of response.results) {
+      const source = byMutationId.get(result.mutationId);
+      if (!source || !source.id) {
+        continue;
+      }
+
+      if (result.status === "applied" || result.status === "duplicate") {
+        doneIds.push(source.id);
+        await clearOutboxError(source);
+        continue;
+      }
+
+      const reason = result.reason ?? "Mutation rejected";
+      await markOutboxError(source, reason);
+    }
+
+    await removeOutboxEntries(doneIds);
+
+    const failed = findFailedMutationReasons(response.results);
+    if (failed.length > 0) {
+      const firstError = failed[0]?.reason;
+      if (firstError) {
+        toast.error(firstError);
+      }
+    }
+
+    // Avoid tight loop when only rejected items remain.
+    const remaining = await getOutboxBatch(userId, 20);
+    const hasOnlyRejected =
+      remaining.length > 0 &&
+      remaining.every((entry) => {
+        const result = response.results.find((item) => item.mutationId === entry.mutationId);
+        return result?.status === "rejected";
+      });
+
+    if (hasOnlyRejected) {
+      break;
+    }
+  }
+
+  await updatePendingCount(userId);
+}
+
+async function pullSnapshotForUser(userId: string) {
+  const snapshot = await getSyncSnapshot();
+  await replaceSnapshotForUser(userId, snapshot);
+
+  syncState.update((state) => ({
+    ...state,
+    lastSyncAt: Date.now(),
+  }));
+}
+
+export async function syncNow(userId?: string) {
+  const effectiveUserId = userId ?? activeUserId;
+  if (!browser || !effectiveUserId) {
+    return;
+  }
+
+  if (!navigator.onLine) {
+    setStatus("offline");
+    return;
+  }
+
+  if (syncInFlight) {
+    return;
+  }
+
+  syncInFlight = true;
+  setStatus("syncing");
+
+  try {
+    await flushOutboxForUser(effectiveUserId);
+    await pullSnapshotForUser(effectiveUserId);
+    retryBackoffMs = 1_000;
+    setStatus("idle");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Sync failed";
+    setStatus("error", message);
+    scheduleRetry(effectiveUserId);
+  } finally {
+    syncInFlight = false;
+  }
+}
+
+function handleOnline() {
+  if (!activeUserId) {
+    return;
+  }
+
+  void syncNow(activeUserId);
+}
+
+function handleVisibilityChange() {
+  if (!activeUserId || document.hidden) {
+    return;
+  }
+
+  void syncNow(activeUserId);
+}
+
+function stopSyncInternal() {
+  if (!browser) {
+    return;
+  }
+
+  window.removeEventListener("online", handleOnline);
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
+
+  if (syncInterval) {
+    clearInterval(syncInterval);
+    syncInterval = null;
+  }
+
+  clearRetryTimeout();
+  started = false;
+}
+
+export function stopSync() {
+  stopSyncInternal();
+  activeUserId = null;
+}
+
+export function startSync(userId: string) {
+  if (!browser) {
+    return;
+  }
+
+  rememberUserId(userId);
+
+  if (started && activeUserId === userId) {
+    return;
+  }
+
+  stopSyncInternal();
+
+  activeUserId = userId;
+  started = true;
+
+  window.addEventListener("online", handleOnline);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+
+  syncInterval = setInterval(() => {
+    if (!activeUserId) {
+      return;
+    }
+
+    void syncNow(activeUserId);
+  }, SYNC_INTERVAL_MS);
+
+  void syncNow(userId);
+}
+
+export async function getOutboxEntriesForUser(userId: string): Promise<OutboxEntry[]> {
+  return getOutboxBatch(userId, 200);
+}

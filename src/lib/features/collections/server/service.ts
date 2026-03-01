@@ -7,6 +7,7 @@ import { slugify } from "$lib/utils";
 
 export async function createCollectionForUser(input: {
   userId: string;
+  id?: string;
   name: string;
   parentPath: string;
   colorHue: number;
@@ -31,7 +32,7 @@ export async function createCollectionForUser(input: {
     }
   }
 
-  const id = crypto.randomUUID();
+  const id = input.id ?? crypto.randomUUID();
   const slug = slugify(input.name);
   await db.insert(schema.collections).values({
     id,

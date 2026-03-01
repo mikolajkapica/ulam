@@ -2,6 +2,10 @@
   import { authClient } from "$lib/features/auth/client";
   import { Button } from "$lib/components/ui/button";
   import GridBackground from "$lib/components/grid-background.svelte";
+  import {
+    clearRememberedUserId,
+    clearRememberedUserProfile,
+  } from "$lib/features/sync/client";
   import OAuthProviders from "./components/oauth-providers.svelte";
   import { ArrowRight, LogOut } from "@lucide/svelte";
   import { toast } from "svelte-sonner";
@@ -36,6 +40,8 @@
   }
 
   async function handleSignOut() {
+    clearRememberedUserProfile();
+    clearRememberedUserId();
     await authClient.signOut({
       fetchOptions: { onSuccess: () => window.location.reload() },
     });

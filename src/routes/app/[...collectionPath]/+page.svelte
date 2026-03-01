@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import ChangeCollectionColorDialog from "./components/change-collection-color-dialog.svelte";
   import CollectionsSection from "./components/collections-section.svelte";
   import CreateCollectionDialog from "./components/create-collection-dialog.svelte";
@@ -17,17 +18,19 @@
   import { hslToHex, runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import {
-    createCollection,
-    deleteCollection,
-    getCollections,
-    getDirectDescendantsOfCollection,
-    updateCollection,
-  } from "$lib/features/collections/api.remote";
-  import {
-    deleteSheet,
-    getSheetsByCollectionId,
-    updateSheet,
-  } from "$lib/features/sheets/api.remote";
+    createCollectionLocal,
+    deleteCollectionLocal,
+    deleteSheetLocal,
+    getCollectionsForUserLocal,
+    getCollectionWorkspaceLocal,
+    localChangeTick,
+    rememberedUserId,
+    syncNow,
+    syncState,
+    updateCollectionLocal,
+    updateSheetLocal,
+  } from "$lib/features/sync/client";
+  import { toast } from "svelte-sonner";
 
   type DialogState =
     | { kind: null }
@@ -41,164 +44,382 @@
 
   let dialog = $state<DialogState>({ kind: null });
   let uploading = $state(false);
+  let workspace = $state<{
+    collection: Collection;
+    directCollections: Collection[];
+    sheets: Sheet[];
+  } | null>(null);
+  let allCollections = $state<Collection[]>([]);
+  let hasLoadedWorkspace = $state(false);
+  let isResolvingMissingWorkspace = $state(false);
+  let showWorkspaceUnavailable = $state(false);
+  let workspaceUnavailableTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastWorkspaceKey = $state<string | null>(null);
 
+  const { data } = $props<{
+    data: {
+      user: { id: string; email?: string; name?: string | null } | null;
+    };
+  }>();
+
+  const userId = $derived.by(() => data.user?.id ?? $rememberedUserId);
   const collectionPath = $derived(page.params.collectionPath ?? "");
+  const uploadsDisabled = $derived($syncState.status === "offline");
 
-  const { data } = $props();
-  const {
-    collection,
-    directCollections,
-    sheets: initialSheets,
-  } = $derived(data);
+  function clearWorkspaceUnavailableTimer() {
+    if (workspaceUnavailableTimer) {
+      clearTimeout(workspaceUnavailableTimer);
+      workspaceUnavailableTimer = null;
+    }
+  }
 
-  let sheets = $derived(initialSheets);
+  function scheduleWorkspaceUnavailable() {
+    if (showWorkspaceUnavailable || workspaceUnavailableTimer) {
+      return;
+    }
+
+    workspaceUnavailableTimer = setTimeout(() => {
+      showWorkspaceUnavailable = true;
+      workspaceUnavailableTimer = null;
+    }, 1400);
+  }
+
+  async function refreshWorkspace() {
+    const currentWorkspaceKey = userId ? `${userId}:${collectionPath}` : null;
+    if (lastWorkspaceKey !== currentWorkspaceKey) {
+      lastWorkspaceKey = currentWorkspaceKey;
+      hasLoadedWorkspace = false;
+      showWorkspaceUnavailable = false;
+      clearWorkspaceUnavailableTimer();
+    }
+
+    if (!userId) {
+      workspace = null;
+      showWorkspaceUnavailable = false;
+      clearWorkspaceUnavailableTimer();
+      return;
+    }
+
+    const attemptLookup = () =>
+      getCollectionWorkspaceLocal({
+        userId,
+        collectionPath,
+      });
+    const lookupKeyAtStart = currentWorkspaceKey;
+    const isStaleLookup = () => lastWorkspaceKey !== lookupKeyAtStart;
+
+    const result = await attemptLookup();
+    if (isStaleLookup()) {
+      return;
+    }
+
+    if (result) {
+      workspace = result as
+        | {
+            collection: Collection;
+            directCollections: Collection[];
+            sheets: Sheet[];
+          }
+        | null;
+      showWorkspaceUnavailable = false;
+      clearWorkspaceUnavailableTimer();
+      return;
+    }
+
+    workspace = null;
+
+    if (
+      !isResolvingMissingWorkspace &&
+      userId &&
+      $syncState.status !== "offline"
+    ) {
+      isResolvingMissingWorkspace = true;
+      try {
+        await syncNow(userId);
+        if (isStaleLookup()) {
+          return;
+        }
+
+        const retried = await attemptLookup();
+        if (isStaleLookup()) {
+          return;
+        }
+
+        if (retried) {
+          workspace = retried as
+            | {
+                collection: Collection;
+                directCollections: Collection[];
+                sheets: Sheet[];
+              }
+            | null;
+          showWorkspaceUnavailable = false;
+          clearWorkspaceUnavailableTimer();
+          return;
+        }
+      } finally {
+        isResolvingMissingWorkspace = false;
+      }
+    }
+
+    scheduleWorkspaceUnavailable();
+  }
+
+  onDestroy(() => {
+    clearWorkspaceUnavailableTimer();
+  });
+
+  async function refreshAllCollections() {
+    if (!userId) {
+      allCollections = [];
+      return;
+    }
+
+    const rows = await getCollectionsForUserLocal(userId);
+    allCollections = [...rows].sort((a, b) => b.createdAt - a.createdAt) as Collection[];
+  }
+
+  async function refreshLocalData() {
+    await Promise.all([refreshWorkspace(), refreshAllCollections()]);
+    hasLoadedWorkspace = true;
+  }
+
+  $effect(() => {
+    const _tick = $localChangeTick;
+    if (!userId) {
+      workspace = null;
+      allCollections = [];
+      showWorkspaceUnavailable = false;
+      clearWorkspaceUnavailableTimer();
+      hasLoadedWorkspace = true;
+      return;
+    }
+
+    void refreshLocalData();
+  });
 
   usePollingRefresh({
     shouldPoll: () =>
-      sheets.some((sheet) => sheet.state === SHEET_STATE.PROCESSING),
+      Boolean(
+        userId &&
+          workspace?.sheets.some((sheet) => sheet.state === SHEET_STATE.PROCESSING) &&
+          $syncState.status !== "offline",
+      ),
     refresh: async () => {
-      sheets = await getSheetsByCollectionId(collection.id);
+      if (userId) {
+        await syncNow(userId);
+      }
     },
+    interval: 3000,
   });
 
   async function handleSheetUpload(files: File[]) {
-    if (files.length === 0) {
+    if (!userId || files.length === 0) {
+      return;
+    }
+
+    if (uploadsDisabled) {
+      toast.error("Uploads require internet connection.");
+      return;
+    }
+
+    if (!workspace) {
       return;
     }
 
     uploading = true;
     try {
-      await handleUpload({ files, collectionId: collection.id });
+      await handleUpload({ files, collectionId: workspace.collection.id });
+      await syncNow(userId);
     } finally {
       uploading = false;
     }
   }
 
   async function handleCreateCollection(name: string) {
+    if (!userId) {
+      return;
+    }
+
     await runRemoteAction({
       errorMessage: "Error creating collection",
-      action: () =>
-        createCollection({
+      action: async () => {
+        await createCollectionLocal({
+          userId,
           name,
           parentPath: collectionPath,
           colorHue: Math.floor(Math.random() * 360),
           createdAt: Date.now(),
-        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+        });
+        await syncNow(userId);
+      },
     });
   }
 
-  async function handleRenameCollection(
-    collection: Collection,
-    newName: string,
-  ) {
+  async function handleRenameCollection(collection: Collection, newName: string) {
+    if (!userId) {
+      return;
+    }
+
     await runRemoteAction({
       errorMessage: "Error renaming collection",
-      action: () =>
-        updateCollection({
+      action: async () => {
+        await updateCollectionLocal({
+          userId,
           id: collection.id,
           newName,
-        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+        });
+        await syncNow(userId);
+      },
     });
   }
 
   async function handleDeleteCollection(collection: Collection) {
+    if (!userId) {
+      return;
+    }
+
     await runRemoteAction({
       errorMessage: "Error deleting collection",
-      action: () =>
-        deleteCollection({
+      action: async () => {
+        await deleteCollectionLocal({
+          userId,
           id: collection.id,
-        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+        });
+        await syncNow(userId);
+      },
     });
   }
 
-  async function handleChangeCollectionColor(
-    collection: Collection,
-    newColorHue: number,
-  ) {
+  async function handleChangeCollectionColor(collection: Collection, newColorHue: number) {
+    if (!userId) {
+      return;
+    }
+
     await runRemoteAction({
       errorMessage: "Error changing collection color",
-      action: () =>
-        updateCollection({
+      action: async () => {
+        await updateCollectionLocal({
+          userId,
           id: collection.id,
           newColorHue,
-        }).updates(getDirectDescendantsOfCollection({ collectionPath })),
+        });
+        await syncNow(userId);
+      },
     });
   }
 
   async function handleRenameSheet(sheet: Sheet, newName: string) {
+    if (!userId) {
+      return;
+    }
+
     await runRemoteAction({
       errorMessage: "Error renaming sheet",
-      action: () =>
-        updateSheet({
+      action: async () => {
+        await updateSheetLocal({
+          userId,
           id: sheet.id,
           newName,
-        }).updates(getSheetsByCollectionId(collection.id)),
+        });
+        await syncNow(userId);
+      },
     });
   }
 
   async function handleDeleteSheet(sheet: Sheet) {
-    if (!sheet.collectionId) {
+    if (!userId || !sheet.collectionId) {
       return;
     }
 
     await runRemoteAction({
       errorMessage: "Error deleting sheet",
-      action: () =>
-        deleteSheet({ id: sheet.id }).updates(
-          getSheetsByCollectionId(collection.id),
-        ),
+      action: async () => {
+        await deleteSheetLocal({ userId, id: sheet.id });
+        await syncNow(userId);
+      },
     });
   }
 
   async function handleMoveSheet(sheet: Sheet, newCollectionId: string) {
+    if (!userId) {
+      return;
+    }
+
     await runRemoteAction({
       errorMessage: "Error moving sheet",
-      action: () =>
-        updateSheet({
+      action: async () => {
+        await updateSheetLocal({
+          userId,
           id: sheet.id,
           newCollectionId,
-        }).updates(getSheetsByCollectionId(collection.id)),
+        });
+        await syncNow(userId);
+      },
     });
   }
 </script>
 
-<DropZone onUpload={handleSheetUpload} class="relative min-h-screen">
-  {#if collectionPath !== ""}
-    <div
-      class="h-1 w-screen mb-8"
-      style="background-color: {hslToHex(collection.colorHue, 70, 50)}"
-    ></div>
-  {/if}
+{#if !userId}
+  <div class="mx-auto max-w-7xl px-4 py-12 text-sm text-muted-foreground space-y-3">
+    <p>No local workspace is available on this device yet.</p>
+    <p>
+      <a href="/auth" class="underline">Sign in</a>
+      to load your workspace and enable offline access.
+    </p>
+  </div>
+{:else if !workspace && hasLoadedWorkspace && showWorkspaceUnavailable}
+  <div class="mx-auto max-w-7xl px-4 py-12 text-sm text-muted-foreground">
+    Collection not available offline yet.
+  </div>
+{:else if workspace}
+  <DropZone
+    onUpload={handleSheetUpload}
+    class="relative min-h-screen"
+    disabled={uploadsDisabled}
+  >
+    {#if collectionPath !== ""}
+      <div
+        class="h-1 w-screen mb-8"
+        style="background-color: {hslToHex(workspace.collection.colorHue, 70, 50)}"
+      ></div>
+    {/if}
 
-  <div class="mx-auto px-4 max-w-7xl space-y-8">
-    <WorkspaceHeader
-      {collectionPath}
-      collectionName={collection.name}
-      user={data.user}
-    />
+    <div class="mx-auto px-4 max-w-7xl space-y-8">
+      <WorkspaceHeader
+        {collectionPath}
+        collectionName={workspace.collection.name}
+        user={data.user}
+      />
 
-    <CollectionsSection
-      collections={directCollections}
-      onCreate={() => (dialog = { kind: "createCollection" })}
-      onRenameRequest={(collection) =>
-        (dialog = { kind: "renameCollection", collection })}
-      onDeleteRequest={(collection) =>
-        (dialog = { kind: "deleteCollection", collection })}
-      onChangeColorRequest={(collection) =>
-        (dialog = { kind: "changeCollectionColor", collection })}
-    />
+      {#if uploadsDisabled}
+        <p class="text-xs text-muted-foreground">Uploads require internet connection.</p>
+      {/if}
 
-    <SheetsSection
-      {collectionPath}
-      {sheets}
-      {uploading}
-      onUpload={handleSheetUpload}
-      onRenameRequest={(sheet) => (dialog = { kind: "renameSheet", sheet })}
-      onDeleteRequest={(sheet) => (dialog = { kind: "deleteSheet", sheet })}
-      onMoveRequest={(sheet) => (dialog = { kind: "moveSheet", sheet })}
-    />
-  </div></DropZone
->
+      <CollectionsSection
+        collections={workspace.directCollections}
+        onCreate={() => (dialog = { kind: "createCollection" })}
+        onRenameRequest={(collection) =>
+          (dialog = { kind: "renameCollection", collection })}
+        onDeleteRequest={(collection) =>
+          (dialog = { kind: "deleteCollection", collection })}
+        onChangeColorRequest={(collection) =>
+          (dialog = { kind: "changeCollectionColor", collection })}
+      />
+
+      <SheetsSection
+        {collectionPath}
+        sheets={workspace.sheets}
+        {uploading}
+        uploadsDisabled={uploadsDisabled}
+        onUpload={handleSheetUpload}
+        onRenameRequest={(sheet) => (dialog = { kind: "renameSheet", sheet })}
+        onDeleteRequest={(sheet) => (dialog = { kind: "deleteSheet", sheet })}
+        onMoveRequest={(sheet) => (dialog = { kind: "moveSheet", sheet })}
+      />
+    </div>
+  </DropZone>
+{/if}
 
 <CreateCollectionDialog
   isOpen={dialog.kind === "createCollection"}
@@ -278,18 +499,16 @@
 {/if}
 
 {#if dialog.kind === "moveSheet"}
-  {#await getCollections() then collections}
-    <MoveSheetDialog
-      sheet={dialog.sheet}
-      {collections}
-      isOpen={true}
-      onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-      onConfirm={(newId) => {
-        if (dialog.kind === "moveSheet") {
-          handleMoveSheet(dialog.sheet, newId);
-        }
-      }}
-      onCancel={() => (dialog = { kind: null })}
-    />
-  {/await}
+  <MoveSheetDialog
+    sheet={dialog.sheet}
+    collections={allCollections}
+    isOpen={true}
+    onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
+    onConfirm={(newId) => {
+      if (dialog.kind === "moveSheet") {
+        handleMoveSheet(dialog.sheet, newId);
+      }
+    }}
+    onCancel={() => (dialog = { kind: null })}
+  />
 {/if}

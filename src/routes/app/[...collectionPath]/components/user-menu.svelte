@@ -3,6 +3,12 @@
   import { goto } from "$app/navigation";
   import { authClient } from "$lib/features/auth/client";
   import {
+    clearRememberedUserId,
+    clearRememberedUserProfile,
+    getRememberedUserProfile,
+    rememberUserProfile,
+  } from "$lib/features/sync/client";
+  import {
     createStripeCheckoutSession,
     createStripePortalSession,
     getBillingSummary,
@@ -22,6 +28,12 @@
     image?: string | null;
   };
   type BillingSummary = Awaited<ReturnType<typeof getBillingSummary>>;
+  const LAST_BILLING_SUMMARY_KEY = "ulam:last-billing-summary";
+  const DEFAULT_BILLING_SUMMARY: BillingSummary = {
+    status: null,
+    currentPeriodEnd: null,
+    isActiveSubscription: false,
+  };
 
   let {
     user = null,
@@ -29,8 +41,11 @@
     user?: UserLike | null;
   } = $props();
 
+  let sessionUser = $state<UserLike | null>(null);
+  const resolvedUser = $derived(user ?? sessionUser);
+
   const displayName = $derived(
-    user?.name?.trim() || user?.email?.trim() || "User",
+    resolvedUser?.name?.trim() || resolvedUser?.email?.trim() || "User",
   );
   const initials = $derived(
     displayName
@@ -42,6 +57,7 @@
   );
 
   let billing = $state<BillingSummary | null>(null);
+  let billingFromOfflineCache = $state(false);
   let isBillingLoading = $state(false);
   let billingSummaryPromise: Promise<BillingSummary> | null = null;
 
@@ -67,14 +83,70 @@
 
   let isBillingRedirectPending = $state(false);
 
+  function isOffline() {
+    return typeof navigator !== "undefined" && !navigator.onLine;
+  }
+
+  function readRememberedBillingSummary(): BillingSummary | null {
+    if (typeof localStorage === "undefined") {
+      return null;
+    }
+
+    const raw = localStorage.getItem(LAST_BILLING_SUMMARY_KEY);
+    if (!raw) {
+      return null;
+    }
+
+    try {
+      const parsed = JSON.parse(raw) as Partial<BillingSummary>;
+      return {
+        status:
+          typeof parsed.status === "string" || parsed.status === null
+            ? parsed.status
+            : null,
+        currentPeriodEnd:
+          typeof parsed.currentPeriodEnd === "number" ||
+          parsed.currentPeriodEnd === null
+            ? parsed.currentPeriodEnd
+            : null,
+        isActiveSubscription: Boolean(parsed.isActiveSubscription),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function rememberBillingSummary(summary: BillingSummary) {
+    if (typeof localStorage === "undefined") {
+      return;
+    }
+
+    localStorage.setItem(LAST_BILLING_SUMMARY_KEY, JSON.stringify(summary));
+  }
+
+  function clearRememberedBillingSummary() {
+    if (typeof localStorage === "undefined") {
+      return;
+    }
+
+    localStorage.removeItem(LAST_BILLING_SUMMARY_KEY);
+  }
+
   function showBillingLoadError(error: unknown) {
     const fallbackError = "Unable to load billing status";
     toast.error(error instanceof Error ? error.message : fallbackError);
   }
 
   async function loadBillingSummary() {
-    if (billing) {
+    if (billing && !(billingFromOfflineCache && !isOffline())) {
       return billing;
+    }
+
+    if (isOffline()) {
+      const cached = readRememberedBillingSummary() ?? DEFAULT_BILLING_SUMMARY;
+      billing = cached;
+      billingFromOfflineCache = true;
+      return cached;
     }
 
     if (!billingSummaryPromise) {
@@ -82,6 +154,8 @@
       billingSummaryPromise = getBillingSummary()
         .then((summary) => {
           billing = summary;
+          billingFromOfflineCache = false;
+          rememberBillingSummary(summary);
           return summary;
         })
         .finally(() => {
@@ -103,6 +177,11 @@
 
   async function handleSubscription() {
     if (isBillingRedirectPending) {
+      return;
+    }
+
+    if (isOffline()) {
+      toast("Subscription management requires internet connection.");
       return;
     }
 
@@ -144,6 +223,9 @@
   }
 
   async function handleSignOut() {
+    clearRememberedBillingSummary();
+    clearRememberedUserProfile();
+    clearRememberedUserId();
     await authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
@@ -154,6 +236,47 @@
   }
 
   onMount(() => {
+    if (!user?.name && !user?.email && !user?.image) {
+      const remembered = getRememberedUserProfile();
+      if (remembered) {
+        sessionUser = {
+          name: remembered.name,
+          email: remembered.email,
+          image: remembered.image,
+        };
+      }
+    }
+
+    void (async () => {
+      if (user?.name || user?.email || user?.image) {
+        return;
+      }
+
+      if (isOffline()) {
+        return;
+      }
+
+      try {
+        const session = await authClient.getSession();
+        const currentUser = session.data?.user;
+        if (currentUser) {
+          rememberUserProfile({
+            id: currentUser.id,
+            name: currentUser.name ?? null,
+            email: currentUser.email ?? null,
+            image: currentUser.image ?? null,
+          });
+          sessionUser = {
+            name: currentUser.name ?? null,
+            email: currentUser.email ?? null,
+            image: currentUser.image ?? null,
+          };
+        }
+      } catch {
+        // Ignore session fetch failures (e.g. offline); fallback UI remains.
+      }
+    })();
+
     const currentUrl = new URL(window.location.href);
     const billingResult = currentUrl.searchParams.get("billing");
 
@@ -176,9 +299,9 @@
     aria-label={triggerAriaLabel}
     title={triggerTitle}
   >
-    {#if user?.image}
+    {#if resolvedUser?.image}
       <img
-        src={user.image}
+        src={resolvedUser.image}
         alt={displayName}
         class="h-full w-full object-cover"
       />
@@ -189,8 +312,8 @@
   <DropdownMenu.Content align="end" class="w-56">
     <DropdownMenu.Label class="pb-2">
       <p class="font-medium leading-none">{displayName}</p>
-      {#if user?.email}
-        <p class="text-xs text-muted-foreground mt-1">{user.email}</p>
+      {#if resolvedUser?.email}
+        <p class="text-xs text-muted-foreground mt-1">{resolvedUser.email}</p>
       {/if}
       <p class="text-xs text-muted-foreground mt-1 capitalize">
         Plan: {subscriptionStatusLabel}

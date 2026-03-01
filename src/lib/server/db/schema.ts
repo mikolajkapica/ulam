@@ -3,6 +3,7 @@ import {
   text,
   integer,
   index,
+  primaryKey,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import {
@@ -216,3 +217,24 @@ export const verification = sqliteTable("verification", {
 });
 export type Verification = typeof verification.$inferSelect;
 export type NewVerification = typeof verification.$inferInsert;
+
+export const appliedMutations = sqliteTable(
+  "applied_mutations",
+  {
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id),
+    deviceId: text("deviceId").notNull(),
+    mutationId: text("mutationId").notNull(),
+    appliedAt: integer("appliedAt").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.userId, table.deviceId, table.mutationId],
+      name: "applied_mutations_pk",
+    }),
+    index("applied_mutations_userId_idx").on(table.userId),
+  ],
+);
+export type AppliedMutation = typeof appliedMutations.$inferSelect;
+export type NewAppliedMutation = typeof appliedMutations.$inferInsert;

@@ -11,6 +11,7 @@
     children: Snippet;
     class?: string;
     overlayText?: string;
+    disabled?: boolean;
   };
 
   let {
@@ -18,6 +19,7 @@
     children,
     class: className = "",
     overlayText = "Drop to upload",
+    disabled = false,
     ...restProps
   }: DropZoneProps = $props();
 
@@ -42,11 +44,17 @@
   }
 
   function handleDragEnter(e: DragEvent) {
-    if (!getFileTransfer(e)) {
+    const transfer = getFileTransfer(e);
+    if (!transfer) {
       return;
     }
 
     e.preventDefault();
+
+    if (disabled) {
+      return;
+    }
+
     dragDepth += 1;
     isDragging = true;
   }
@@ -58,15 +66,26 @@
     }
 
     e.preventDefault();
+
+    if (disabled) {
+      return;
+    }
+
     transfer.dropEffect = "copy";
   }
 
   function handleDragLeave(e: DragEvent) {
-    if (!getFileTransfer(e)) {
+    const transfer = getFileTransfer(e);
+    if (!transfer) {
       return;
     }
 
     e.preventDefault();
+
+    if (disabled) {
+      return;
+    }
+
     dragDepth = Math.max(0, dragDepth - 1);
     isDragging = dragDepth > 0;
   }
@@ -79,9 +98,13 @@
     }
 
     e.preventDefault();
-    const files = Array.from(transfer.files);
     resetDragState();
 
+    if (disabled) {
+      return;
+    }
+
+    const files = Array.from(transfer.files);
     if (files.length > 0) {
       await onUpload(files);
     }
