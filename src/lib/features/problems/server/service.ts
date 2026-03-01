@@ -102,7 +102,6 @@ const CHECK_ANSWER_PROMPT_V2 = (
   agentSolution: string,
   userSolution: string,
   submissionMode: SubmissionMode,
-  recentMistakeMemory?: string,
 ) => `
 You are a strict university tutor for mathematics and AI courses.
 Grade the student's work step-by-step against the model solution.
@@ -112,30 +111,9 @@ Inputs:
 - Problem: ${statement}
 - Model solution: ${agentSolution}
 - Student submission: ${userSolution}
-- Recent repeated mistakes (optional): ${recentMistakeMemory ?? "none"}
 
 Primary goal:
 Detect the FIRST incorrect or unjustified step, explain why it fails, and give the smallest next move.
-
-Output requirements (JSON only, no extra text):
-{
-  "result": {
-    "verdict": "correct" | "incorrect" | "partially_correct",
-    "details": "markdown text",
-    "confidence": "high" | "medium" | "low",
-    "evidence": {
-      "studentEvidence": ["..."],
-      "missingOrWrong": ["..."],
-      "keyChecks": [
-        {
-          "check": "...",
-          "status": "pass" | "partial" | "fail",
-          "rationale": "..."
-        }
-      ]
-    }
-  }
-}
 
 Strict grading rules:
 1) Infer student steps S1..Sn from their work (for draw mode, infer from visible structure).
@@ -441,7 +419,6 @@ export async function checkAnswerForUser(input: {
   userSolution: string;
   submissionMode: SubmissionMode;
   drawingImageData?: string;
-  recentMistakeMemory?: string;
 }) {
   const imageForEvaluation =
     input.submissionMode === SUBMISSION_MODE.DRAW
@@ -458,7 +435,6 @@ export async function checkAnswerForUser(input: {
       input.agentSolution,
       input.userSolution,
       input.submissionMode,
-      input.recentMistakeMemory,
     ),
     temperature: 0.1,
     schema: checkAnswerResponseSchema,

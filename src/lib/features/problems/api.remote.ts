@@ -163,7 +163,6 @@ export const checkAnswer = command(
     userSolution: v.string(),
     submissionMode: submissionModeSchema,
     drawingImageData: v.optional(v.string()),
-    recentMistakeMemory: v.optional(v.string()),
   }),
   async ({
     statement,
@@ -171,7 +170,6 @@ export const checkAnswer = command(
     userSolution,
     submissionMode,
     drawingImageData,
-    recentMistakeMemory,
   }) => {
     const user = getAuthenticatedUserOrThrow();
 
@@ -182,7 +180,6 @@ export const checkAnswer = command(
       userSolution,
       submissionMode,
       drawingImageData,
-      recentMistakeMemory,
     });
   },
 );
