@@ -1,6 +1,7 @@
 import { sveltekit } from "@sveltejs/kit/vite";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
+import devtoolsJson from "vite-plugin-devtools-json";
 
 const prebundleDeps = [
   "mode-watcher",
@@ -28,7 +29,7 @@ const prebundleDeps = [
 ];
 
 export default defineConfig({
-  plugins: [tailwindcss(), sveltekit()],
+  plugins: [devtoolsJson(), tailwindcss(), sveltekit()],
   optimizeDeps: {
     include: prebundleDeps,
   },
