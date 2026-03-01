@@ -7,7 +7,6 @@
     rememberUserProfile,
     startSync,
     stopSync,
-    syncState,
   } from "$lib/features/sync/client";
   import { authClient } from "$lib/features/auth/client";
 
@@ -54,22 +53,6 @@
 
 <div class="relative min-h-screen bg-background text-foreground">
   <GridBackground />
-
-  <div
-    class="fixed right-3 top-3 z-50 rounded-md border bg-background/90 px-2 py-1 text-xs"
-  >
-    {#if $syncState.status === "offline"}
-      Offline
-    {:else if $syncState.status === "syncing"}
-      Syncing...
-    {:else if $syncState.status === "error"}
-      Sync error
-    {:else if $syncState.pendingCount > 0}
-      Pending {$syncState.pendingCount}
-    {:else}
-      Synced
-    {/if}
-  </div>
 
   <div class="relative z-10">
     {@render children()}
