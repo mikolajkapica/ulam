@@ -356,7 +356,22 @@ export async function structuredLLMCall<
     throw new Error("Failed to parse AI response as JSON. Got: " + text);
   }
 
-  const validated = v.safeParse(wrappedSchema, rawJson);
+  let validated = v.safeParse(wrappedSchema, rawJson);
+
+  // Some models occasionally return the inner object directly instead of
+  // the required { result: ... } wrapper. Try one compatibility wrap.
+  if (
+    !validated.success &&
+    rawJson &&
+    typeof rawJson === "object" &&
+    !Array.isArray(rawJson) &&
+    !("result" in (rawJson as Record<string, unknown>))
+  ) {
+    validated = v.safeParse(wrappedSchema, {
+      result: rawJson,
+    });
+  }
+
   if (!validated.success) {
     console.error("LLM validation failed:", validated.issues);
     logLLMTrace({

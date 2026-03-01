@@ -97,41 +97,72 @@ const checkAnswerResponseSchema = v.object({
   }),
 });
 
-const CHECK_ANSWER_PROMPT = (
+const CHECK_ANSWER_PROMPT_V2 = (
   statement: string,
   agentSolution: string,
   userSolution: string,
   submissionMode: SubmissionMode,
-) => `Grade the student's solution against the model answer.
+  recentMistakeMemory?: string,
+) => `
+You are a strict university tutor for mathematics and AI courses.
+Grade the student's work step-by-step against the model solution.
 
-Submission mode: ${submissionMode}
+Inputs:
+- Submission mode: ${submissionMode}
+- Problem: ${statement}
+- Model solution: ${agentSolution}
+- Student submission: ${userSolution}
+- Recent repeated mistakes (optional): ${recentMistakeMemory ?? "none"}
 
-Grading rules:
-- Use \`correct\` only when the final result and key reasoning are correct.
-- Use \`partially_correct\` when there is meaningful progress but mistakes or missing parts.
-- Use \`incorrect\` when the work does not support the correct result.
-- Always provide specific, actionable feedback about what is right/wrong.
-- For \`correct\`, include concrete evidence from the student's submission.
-- If the submission is empty, irrelevant, or too short to justify a full solution, it must be \`incorrect\`.
+Primary goal:
+Detect the FIRST incorrect or unjustified step, explain why it fails, and give the smallest next move.
 
-Evidence rules:
-- Fill \`evidence.studentEvidence\` with concrete observations from student work.
-- For text mode, each \`studentEvidence\` item must include an exact quoted snippet from Student Submission.
-- For draw mode, each \`studentEvidence\` item must describe a visible element in the attached image.
-- Fill \`evidence.missingOrWrong\` with what is missing or wrong.
-- Fill \`evidence.keyChecks\` with short checks tied to the task requirements and mark each as \`pass\`, \`partial\`, or \`fail\`.
+Output requirements (JSON only, no extra text):
+{
+  "result": {
+    "verdict": "correct" | "incorrect" | "partially_correct",
+    "details": "markdown text",
+    "confidence": "high" | "medium" | "low",
+    "evidence": {
+      "studentEvidence": ["..."],
+      "missingOrWrong": ["..."],
+      "keyChecks": [
+        {
+          "check": "...",
+          "status": "pass" | "partial" | "fail",
+          "rationale": "..."
+        }
+      ]
+    }
+  }
+}
 
-Format your response using Markdown:
-- Use **bold** for emphasis
-- Use bullet points or numbered lists where appropriate
-- Use code blocks for any code or algorithms
-- Use LaTeX math notation with dollar signs for all mathematical expressions:
-  - Use $...$ for inline math (e.g., $x^2 + y^2 = z^2$)
-  - Use $$...$$ for display math (e.g., $$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$)
+Strict grading rules:
+1) Infer student steps S1..Sn from their work (for draw mode, infer from visible structure).
+2) Evaluate each key check explicitly; do not skip algebra/logic jumps.
+3) If text mode, every studentEvidence item must quote exact student text.
+4) If draw mode, evidence must describe visible elements (no fake quotes).
+5) Use "correct" only if final result and reasoning are both sound.
+6) If work is too short/irrelevant, verdict must be "incorrect".
 
-Problem: ${statement}
-Model: ${agentSolution}
-Student: ${userSolution}`;
+Format requirements for "details" (Markdown with these sections):
+## Step diagnosis
+- S1: Correct/Partial/Incorrect - short reason
+- S2: ...
+
+## First failing step
+- Identify earliest failing step and the precise rule/concept violated.
+
+## Minimal repair
+- One concrete next action the student should do now.
+
+## Hint ladder
+1. Conceptual hint (no formula reveal)
+2. Procedural hint (what to compute/check)
+3. Strong hint (near-complete direction, still no final answer)
+
+Do not dump the full final solution unless the student is already correct.
+`;
 
 export async function getProblemTitlesForSheetByUserId(
   userId: string,
@@ -410,6 +441,7 @@ export async function checkAnswerForUser(input: {
   userSolution: string;
   submissionMode: SubmissionMode;
   drawingImageData?: string;
+  recentMistakeMemory?: string;
 }) {
   const imageForEvaluation =
     input.submissionMode === SUBMISSION_MODE.DRAW
@@ -421,11 +453,12 @@ export async function checkAnswerForUser(input: {
   }
 
   const validated = await structuredLLMCall({
-    prompt: CHECK_ANSWER_PROMPT(
+    prompt: CHECK_ANSWER_PROMPT_V2(
       input.statement,
       input.agentSolution,
       input.userSolution,
       input.submissionMode,
+      input.recentMistakeMemory,
     ),
     temperature: 0.1,
     schema: checkAnswerResponseSchema,
