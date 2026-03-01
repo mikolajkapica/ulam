@@ -204,6 +204,14 @@
     isDrawerOpen = false;
   }
 
+  function toggleDrawer() {
+    const nextOpen = !isDrawerOpen;
+    if (nextOpen) {
+      mobileActiveSnapPoint = MOBILE_DRAWER_OPEN_SNAP;
+    }
+    isDrawerOpen = nextOpen;
+  }
+
 </script>
 
 {#if !sheetWithProblems && hasLoadedSheet && showSheetUnavailable}
@@ -298,7 +306,9 @@
             >
               <ChevronLeft class="h-4 w-4" />
             </Button>
-            <Drawer.Trigger
+            <Button
+              variant={isDrawerOpen ? "secondary" : "default"}
+              size="icon"
               class={cn(
                 buttonVariants({
                   variant: isDrawerOpen ? "secondary" : "default",
@@ -306,12 +316,13 @@
                 }),
                 "size-11 rounded-full shadow-none ring-1 ring-border/40",
               )}
+              onclick={toggleDrawer}
               aria-label={isDrawerOpen
                 ? "Hide problems list"
                 : "Show problems list"}
             >
               <ListTree class="h-4 w-4" />
-            </Drawer.Trigger>
+            </Button>
             <Button
               href={sheetHref}
               variant="ghost"
@@ -398,7 +409,9 @@
             >
               <ChevronLeft class="h-4 w-4" />
             </Button>
-            <Drawer.Trigger
+            <Button
+              variant={isDrawerOpen ? "secondary" : "default"}
+              size="icon"
               class={cn(
                 buttonVariants({
                   variant: isDrawerOpen ? "secondary" : "default",
@@ -406,12 +419,13 @@
                 }),
                 "size-11 rounded-full shadow-none ring-1 ring-border/40",
               )}
+              onclick={toggleDrawer}
               aria-label={isDrawerOpen
                 ? "Hide problems list"
                 : "Show problems list"}
             >
               <ListTree class="h-4 w-4" />
-            </Drawer.Trigger>
+            </Button>
             <Button
               href={sheetHref}
               variant="ghost"
