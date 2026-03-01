@@ -47,8 +47,6 @@
     collectionPath ? `/app/${collectionPath}` : "/app",
   );
   const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
-  const MOBILE_DRAWER_PEEK_SNAP = 0.18;
-  const MOBILE_DRAWER_OPEN_SNAP = 0.86;
 
   let sheetWithProblems = $state<{
     sheet: {
@@ -185,9 +183,6 @@
 
   let collapsedGroups = $state<Record<string, boolean>>({});
   let isDrawerOpen = $state(false);
-  let mobileActiveSnapPoint = $state<number | string | null>(
-    MOBILE_DRAWER_OPEN_SNAP,
-  );
 
   function isGroupCollapsed(groupKey: string) {
     return collapsedGroups[groupKey] === true;
@@ -205,11 +200,7 @@
   }
 
   function toggleDrawer() {
-    const nextOpen = !isDrawerOpen;
-    if (nextOpen) {
-      mobileActiveSnapPoint = MOBILE_DRAWER_OPEN_SNAP;
-    }
-    isDrawerOpen = nextOpen;
+    isDrawerOpen = !isDrawerOpen;
   }
 
 </script>
@@ -280,9 +271,6 @@
     <div class="md:hidden">
       <Drawer.Root
         bind:open={isDrawerOpen}
-        bind:activeSnapPoint={mobileActiveSnapPoint}
-        snapPoints={[MOBILE_DRAWER_PEEK_SNAP, MOBILE_DRAWER_OPEN_SNAP]}
-        fadeFromIndex={0}
         shouldScaleBackground={false}
       >
         <Drawer.Content class="z-[60] h-[72dvh] max-h-[85dvh] md:hidden">
@@ -383,9 +371,6 @@
     <div class="md:hidden">
       <Drawer.Root
         bind:open={isDrawerOpen}
-        bind:activeSnapPoint={mobileActiveSnapPoint}
-        snapPoints={[MOBILE_DRAWER_PEEK_SNAP, MOBILE_DRAWER_OPEN_SNAP]}
-        fadeFromIndex={0}
         shouldScaleBackground={false}
       >
         <Drawer.Content class="z-[60] h-[72dvh] max-h-[85dvh] md:hidden">
