@@ -28,6 +28,42 @@ let syncInFlight = false;
 let retryBackoffMs = 1_000;
 let retryTimeout: ReturnType<typeof setTimeout> | null = null;
 
+type SyncPhase = "flushOutbox" | "pullSnapshot";
+
+function getErrorDetails(error: unknown) {
+  if (error instanceof Error) {
+    return {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      cause: error.cause,
+    };
+  }
+
+  return {
+    name: "UnknownError",
+    message: String(error),
+    stack: undefined as string | undefined,
+    cause: undefined as unknown,
+  };
+}
+
+function logSyncFailure(input: {
+  userId: string;
+  phase: SyncPhase;
+  retryInMs: number;
+  error: unknown;
+}) {
+  const details = getErrorDetails(input.error);
+  console.error("[sync] Sync failed", {
+    userId: input.userId,
+    phase: input.phase,
+    retryInMs: input.retryInMs,
+    online: navigator.onLine,
+    ...details,
+  });
+}
+
 function getDeviceId() {
   if (!browser) {
     return "server";
@@ -63,6 +99,11 @@ function scheduleRetry(userId: string) {
   clearRetryTimeout();
   const delay = retryBackoffMs;
   retryBackoffMs = Math.min(MAX_BACKOFF_MS, retryBackoffMs * 2);
+  console.info("[sync] Scheduling retry", {
+    userId,
+    delayMs: delay,
+    nextBackoffMs: retryBackoffMs,
+  });
 
   retryTimeout = setTimeout(() => {
     void syncNow(userId);
@@ -71,7 +112,7 @@ function scheduleRetry(userId: string) {
 
 async function flushOutboxForUser(userId: string) {
   while (true) {
-    const batch = await getOutboxBatch(userId, 20);
+    const batch = await getOutboxBatch(userId, 20, { includeErrored: false });
     if (batch.length === 0) {
       break;
     }
@@ -106,23 +147,18 @@ async function flushOutboxForUser(userId: string) {
 
     const failed = findFailedMutationReasons(response.results);
     if (failed.length > 0) {
+      console.warn("[sync] Rejected outbox mutations", {
+        userId,
+        rejected: failed.map((item) => ({
+          mutationId: item.mutationId,
+          reason: item.reason ?? "Mutation rejected",
+        })),
+      });
+
       const firstError = failed[0]?.reason;
       if (firstError) {
         toast.error(firstError);
       }
-    }
-
-    // Avoid tight loop when only rejected items remain.
-    const remaining = await getOutboxBatch(userId, 20);
-    const hasOnlyRejected =
-      remaining.length > 0 &&
-      remaining.every((entry) => {
-        const result = response.results.find((item) => item.mutationId === entry.mutationId);
-        return result?.status === "rejected";
-      });
-
-    if (hasOnlyRejected) {
-      break;
     }
   }
 
@@ -157,14 +193,23 @@ export async function syncNow(userId?: string) {
   syncInFlight = true;
   setStatus("syncing");
 
+  let phase: SyncPhase = "flushOutbox";
   try {
     await flushOutboxForUser(effectiveUserId);
+    phase = "pullSnapshot";
     await pullSnapshotForUser(effectiveUserId);
     retryBackoffMs = 1_000;
     setStatus("idle");
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Sync failed";
+    const details = getErrorDetails(error);
+    const message = details.message || "Sync failed";
     setStatus("error", message);
+    logSyncFailure({
+      userId: effectiveUserId,
+      phase,
+      retryInMs: retryBackoffMs,
+      error,
+    });
     scheduleRetry(effectiveUserId);
   } finally {
     syncInFlight = false;

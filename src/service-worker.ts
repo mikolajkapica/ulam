@@ -43,6 +43,12 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
+    // Remote query reads must always hit the network so they don't get stuck
+    // on an old cached value after server-side state changes.
+    if (isRemoteQueryRequest(url)) {
+      return;
+    }
+
     event.respondWith(cacheFirst(request));
   }
 });
@@ -57,6 +63,10 @@ function shouldIgnoreSearch(request: Request) {
     request.destination === "image" ||
     url.pathname.endsWith("/__data.json")
   );
+}
+
+function isRemoteQueryRequest(url: URL) {
+  return url.pathname.includes("/_app/remote/");
 }
 
 function buildOfflineAppDataFallback(request: Request) {

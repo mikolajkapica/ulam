@@ -621,12 +621,18 @@ export async function updateUserSettingsLocal(input: {
   });
 }
 
-export async function getOutboxBatch(userId: string, limit = 20) {
-  return offlineDb.outbox
-    .where("userId")
-    .equals(userId)
-    .sortBy("createdAt")
-    .then((items) => items.slice(0, limit));
+export async function getOutboxBatch(
+  userId: string,
+  limit = 20,
+  options: {
+    includeErrored?: boolean;
+  } = {},
+) {
+  const includeErrored = options.includeErrored ?? true;
+  const items = await offlineDb.outbox.where("userId").equals(userId).sortBy("createdAt");
+  const filtered = includeErrored ? items : items.filter((item) => item.lastError === null);
+
+  return filtered.slice(0, limit);
 }
 
 export async function removeOutboxEntries(ids: number[]) {
