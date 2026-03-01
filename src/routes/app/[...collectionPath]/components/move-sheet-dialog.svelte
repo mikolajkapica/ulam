@@ -4,9 +4,9 @@
   import { Button } from "$lib/components/ui/button";
   import type { Sheet, Collection } from "$lib/server/db/schema";
 
-  const { sheet, collections, isOpen, onOpenChange, onConfirm, onCancel } =
+  const { sheets, collections, isOpen, onOpenChange, onConfirm, onCancel } =
     $props<{
-      sheet: Sheet;
+      sheets: Sheet[];
       collections: Collection[];
       isOpen: boolean;
       onOpenChange: (open: boolean) => void;
@@ -24,10 +24,20 @@
     return found?.name ?? "Select a collection";
   });
 
+  const sheetCount = $derived(sheets.length);
+  const firstSheet = $derived(sheets[0] ?? null);
+  const isSingleSheet = $derived(sheetCount === 1);
+
   // Reset state when dialog opens
   $effect(() => {
     if (isOpen) {
-      selectedCollectionId = sheet.collectionId;
+      const firstCollectionId = sheets[0]?.collectionId;
+      const sameSourceCollection = sheets.every(
+        (sheet: Sheet) => sheet.collectionId === firstCollectionId,
+      );
+      selectedCollectionId = sameSourceCollection
+        ? firstCollectionId ?? undefined
+        : undefined;
     }
   });
 
@@ -49,7 +59,11 @@
     <Dialog.Header>
       <Dialog.Title>Move to Collection</Dialog.Title>
       <Dialog.Description>
-        Choose a collection to move "{sheet.name}" into.
+        {#if isSingleSheet && firstSheet}
+          Choose a collection to move "{firstSheet.name}" into.
+        {:else}
+          Choose a collection to move {sheetCount} sheets into.
+        {/if}
       </Dialog.Description>
     </Dialog.Header>
     <div class="space-y-4">

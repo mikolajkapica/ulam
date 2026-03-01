@@ -39,8 +39,8 @@
     | { kind: "deleteCollection"; collection: Collection }
     | { kind: "changeCollectionColor"; collection: Collection }
     | { kind: "renameSheet"; sheet: Sheet }
-    | { kind: "deleteSheet"; sheet: Sheet }
-    | { kind: "moveSheet"; sheet: Sheet };
+    | { kind: "deleteSheets"; sheets: Sheet[] }
+    | { kind: "moveSheets"; sheets: Sheet[] };
 
   let dialog = $state<DialogState>({ kind: null });
   let uploading = $state(false);
@@ -327,33 +327,55 @@
     });
   }
 
-  async function handleDeleteSheet(sheet: Sheet) {
-    if (!userId || !sheet.collectionId) {
+  async function handleDeleteSheets(sheets: Sheet[]) {
+    if (!userId) {
+      return;
+    }
+
+    const deletableSheets = sheets.filter((sheet) => Boolean(sheet.collectionId));
+    if (deletableSheets.length === 0) {
       return;
     }
 
     await runRemoteAction({
-      errorMessage: "Error deleting sheet",
+      errorMessage:
+        deletableSheets.length === 1
+          ? "Error deleting sheet"
+          : "Error deleting sheets",
       action: async () => {
-        await deleteSheetLocal({ userId, id: sheet.id });
+        await Promise.all(
+          deletableSheets.map((sheet) => deleteSheetLocal({ userId, id: sheet.id })),
+        );
         await syncNow(userId);
       },
     });
   }
 
-  async function handleMoveSheet(sheet: Sheet, newCollectionId: string) {
-    if (!userId) {
+  async function handleMoveSheets(sheets: Sheet[], newCollectionId: string) {
+    if (!userId || sheets.length === 0) {
+      return;
+    }
+
+    const sheetsToMove = sheets.filter(
+      (sheet) => sheet.collectionId !== newCollectionId,
+    );
+    if (sheetsToMove.length === 0) {
       return;
     }
 
     await runRemoteAction({
-      errorMessage: "Error moving sheet",
+      errorMessage:
+        sheetsToMove.length === 1 ? "Error moving sheet" : "Error moving sheets",
       action: async () => {
-        await updateSheetLocal({
-          userId,
-          id: sheet.id,
-          newCollectionId,
-        });
+        await Promise.all(
+          sheetsToMove.map((sheet) =>
+            updateSheetLocal({
+              userId,
+              id: sheet.id,
+              newCollectionId,
+            }),
+          ),
+        );
         await syncNow(userId);
       },
     });
@@ -414,8 +436,10 @@
         uploadsDisabled={uploadsDisabled}
         onUpload={handleSheetUpload}
         onRenameRequest={(sheet) => (dialog = { kind: "renameSheet", sheet })}
-        onDeleteRequest={(sheet) => (dialog = { kind: "deleteSheet", sheet })}
-        onMoveRequest={(sheet) => (dialog = { kind: "moveSheet", sheet })}
+        onDeleteRequest={(sheet) => (dialog = { kind: "deleteSheets", sheets: [sheet] })}
+        onMoveRequest={(sheet) => (dialog = { kind: "moveSheets", sheets: [sheet] })}
+        onBulkDeleteRequest={(sheets) => (dialog = { kind: "deleteSheets", sheets })}
+        onBulkMoveRequest={(sheets) => (dialog = { kind: "moveSheets", sheets })}
       />
     </div>
   </DropZone>
@@ -484,29 +508,29 @@
   />
 {/if}
 
-{#if dialog.kind === "deleteSheet"}
+{#if dialog.kind === "deleteSheets"}
   <DeleteSheetDialog
-    sheet={dialog.sheet}
+    sheets={dialog.sheets}
     isOpen={true}
     onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
     onConfirm={() => {
-      if (dialog.kind === "deleteSheet") {
-        handleDeleteSheet(dialog.sheet);
+      if (dialog.kind === "deleteSheets") {
+        handleDeleteSheets(dialog.sheets);
       }
     }}
     onCancel={() => (dialog = { kind: null })}
   />
 {/if}
 
-{#if dialog.kind === "moveSheet"}
+{#if dialog.kind === "moveSheets"}
   <MoveSheetDialog
-    sheet={dialog.sheet}
+    sheets={dialog.sheets}
     collections={allCollections}
     isOpen={true}
     onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
     onConfirm={(newId) => {
-      if (dialog.kind === "moveSheet") {
-        handleMoveSheet(dialog.sheet, newId);
+      if (dialog.kind === "moveSheets") {
+        handleMoveSheets(dialog.sheets, newId);
       }
     }}
     onCancel={() => (dialog = { kind: null })}

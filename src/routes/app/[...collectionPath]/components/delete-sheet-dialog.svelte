@@ -3,13 +3,17 @@
   import { Button } from "$lib/components/ui/button";
   import type { Sheet } from "$lib/server/db/schema";
 
-  const { sheet, isOpen, onOpenChange, onConfirm, onCancel } = $props<{
-    sheet: Sheet;
+  const { sheets, isOpen, onOpenChange, onConfirm, onCancel } = $props<{
+    sheets: Sheet[];
     isOpen: boolean;
     onOpenChange: (open: boolean) => void;
     onConfirm: () => void;
     onCancel: () => void;
   }>();
+
+  const sheetCount = $derived(sheets.length);
+  const firstSheet = $derived(sheets[0] ?? null);
+  const isSingleSheet = $derived(sheetCount === 1);
 
   function handleConfirm(): void {
     onConfirm();
@@ -25,10 +29,15 @@
 <Dialog.Root open={isOpen} {onOpenChange}>
   <Dialog.Content>
     <Dialog.Header>
-      <Dialog.Title>Delete Sheet</Dialog.Title>
+      <Dialog.Title>{isSingleSheet ? "Delete Sheet" : "Delete Sheets"}</Dialog.Title>
       <Dialog.Description>
-        Are you sure you want to delete "{sheet.name}"? This action cannot be
-        undone.
+        {#if isSingleSheet && firstSheet}
+          Are you sure you want to delete "{firstSheet.name}"? This action cannot
+          be undone.
+        {:else}
+          Are you sure you want to delete {sheetCount} sheets? This action cannot
+          be undone.
+        {/if}
       </Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
