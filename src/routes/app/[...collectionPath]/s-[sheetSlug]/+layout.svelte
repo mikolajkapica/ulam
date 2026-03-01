@@ -6,7 +6,7 @@
   import * as Drawer from "$lib/components/ui/drawer";
   import * as Resizable from "$lib/components/ui/resizable";
   import { Button, buttonVariants } from "$lib/components/ui/button";
-  import { SHEET_STATE } from "$lib/domain";
+  import { PROBLEM_STATE, type ProblemState } from "$lib/domain";
   import {
     ChevronDown,
     ChevronLeft,
@@ -58,7 +58,7 @@
       key: string;
       label: string;
       pending: boolean;
-      items: { id: string; title: string }[];
+      items: { id: string; title: string; state: ProblemState }[];
     }[];
   } | null>(null);
   let hasLoadedSheet = $state(false);
@@ -170,7 +170,10 @@
     shouldPoll: () =>
       Boolean(
         userId &&
-        sheetWithProblems?.sheet.state === SHEET_STATE.PROCESSING &&
+        sheetWithProblems?.groups.some((group) =>
+          group.pending ||
+          group.items.some((problem) => isProblemStillProcessing(problem.state)),
+        ) &&
         $syncState.status !== "offline",
       ),
     refresh: async () => {
@@ -201,6 +204,14 @@
 
   function toggleDrawer() {
     isDrawerOpen = !isDrawerOpen;
+  }
+
+  function isProblemStillProcessing(problemState: ProblemState) {
+    return (
+      problemState === PROBLEM_STATE.PENDING ||
+      problemState === PROBLEM_STATE.PROCESSING ||
+      problemState === PROBLEM_STATE.SOLVING
+    );
   }
 
 </script>
@@ -245,12 +256,17 @@
                       problemId === problem.id && "bg-accent",
                     )}
                   >
-                    <p class="text-sm overflow-hidden whitespace-nowrap">
-                      {problem.title}
-                    </p>
+                    <div class="flex items-center gap-2 min-w-0">
+                      {#if isProblemStillProcessing(problem.state)}
+                        <span class="processing-dot" aria-hidden="true"></span>
+                      {/if}
+                      <p class="text-sm overflow-hidden whitespace-nowrap truncate">
+                        {problem.title}
+                      </p>
+                    </div>
                   </a>
                 {/each}
-              {:else if sheet.state === SHEET_STATE.PROCESSING}
+              {:else if group.pending}
                 {#each Array(3) as _, i (i)}
                   <div class="px-4 py-3">
                     <div
@@ -430,3 +446,37 @@
     </main>
   </div>
 {/if}
+
+<style>
+  .processing-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    flex-shrink: 0;
+    border-radius: 9999px;
+    background-color: var(--primary);
+    opacity: 0.7;
+    animation: processing-dot-pulse 2.2s ease-in-out infinite;
+  }
+
+  @keyframes processing-dot-pulse {
+    0% {
+      transform: scale(0.9);
+      opacity: 0.55;
+    }
+    50% {
+      transform: scale(1);
+      opacity: 0.85;
+    }
+    100% {
+      transform: scale(0.9);
+      opacity: 0.55;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .processing-dot {
+      animation: none;
+    }
+  }
+</style>

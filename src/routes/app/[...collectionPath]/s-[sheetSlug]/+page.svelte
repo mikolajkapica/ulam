@@ -140,11 +140,6 @@
           {sheet.name}
         </h1>
       </div>
-      <div class="rounded-md px-2 py-1 text-xs font-medium w-max">
-        <span class="inline-flex items-center gap-1.5 animate-pulse">
-          Processing
-        </span>
-      </div>
     </header>
     <section class="space-y-4">
       <div class="flex items-center justify-between">
@@ -208,7 +203,7 @@
             No resources available.
           </p>
           <p class="text-xs text-muted-foreground/60 mt-1">
-            Upload PDF or Image files to start processing.
+            Upload PDF or Image files to begin.
           </p>
         </div>
       {/if}

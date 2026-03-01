@@ -4,6 +4,7 @@ import {
   DEFAULT_INPUT_MODE,
   type DefaultHighlightingMode,
   type DefaultInputMode,
+  type ProblemState,
   type SubmissionMode,
 } from "$lib/domain";
 import type {
@@ -71,6 +72,7 @@ function buildProblemGroups(input: {
     id: string;
     sourceFileName: string;
     statement: string;
+    state: ProblemState;
     createdAt: number;
   }[];
   uploads: { fileName: string }[];
@@ -83,7 +85,7 @@ function buildProblemGroups(input: {
       key: string;
       label: string;
       pending: boolean;
-      items: { id: string; title: string }[];
+      items: { id: string; title: string; state: ProblemState }[];
     }
   >();
 
@@ -93,6 +95,7 @@ function buildProblemGroups(input: {
     const item = {
       id: problem.id,
       title: problem.statement.replace(/\s+/g, " ").trim().slice(0, PROBLEM_TITLE_LENGTH),
+      state: problem.state,
     };
 
     if (existing) {
@@ -250,6 +253,7 @@ export async function getSheetLayoutLocal(input: {
       id: problem.id,
       sourceFileName: problem.sourceFileName,
       statement: problem.statement,
+      state: problem.state,
       createdAt: problem.createdAt,
     }));
 
