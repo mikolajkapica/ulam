@@ -48,7 +48,7 @@ import {
   getOrDefaultUserSettingsByUserId,
   updateUserSettingsByUserId,
 } from "$lib/features/settings/server/service";
-import { getSyncSnapshotForUser } from "$lib/features/sync/server/service";
+import { ensureRootCollectionForUser } from "$lib/features/sync/server/root-collection";
 import { getDb, schema } from "$lib/server/db";
 
 function assertMutationUser(expectedUserId: string, mutationUserId: string) {
@@ -272,12 +272,44 @@ export async function getLastMutationIDChangesForUser(userId: string) {
   );
 }
 
+async function getReplicacheSnapshotForUser(userId: string) {
+  const db = getDb();
+
+  await ensureRootCollectionForUser(userId);
+
+  const [collections, sheets, problems, uploads, userSettings] = await Promise.all([
+    db.select().from(schema.collections).where(eq(schema.collections.userId, userId)),
+    db.select().from(schema.sheets).where(eq(schema.sheets.userId, userId)),
+    db.select().from(schema.problems).where(eq(schema.problems.userId, userId)),
+    db
+      .select({
+        id: schema.uploads.id,
+        userId: schema.uploads.userId,
+        sheetId: schema.uploads.sheetId,
+        mimeType: schema.uploads.mimeType,
+        fileName: schema.uploads.fileName,
+        createdAt: schema.uploads.createdAt,
+      })
+      .from(schema.uploads)
+      .where(eq(schema.uploads.userId, userId)),
+    getOrDefaultUserSettingsByUserId(userId, db),
+  ]);
+
+  return {
+    pulledAt: Date.now(),
+    collections,
+    sheets,
+    problems,
+    uploads,
+    userSettings,
+  };
+}
+
 export async function buildPullResponseForUser(
   userId: string,
 ): Promise<PullResponseOKV1> {
-  const snapshot = await getSyncSnapshotForUser(userId);
-  const userSettings =
-    snapshot.userSettings ?? (await getOrDefaultUserSettingsByUserId(userId, getDb()));
+  const snapshot = await getReplicacheSnapshotForUser(userId);
+  const userSettings = snapshot.userSettings;
 
   const patch: PatchOperation[] = [{ op: "clear" }];
 
