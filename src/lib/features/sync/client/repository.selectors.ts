@@ -32,12 +32,33 @@ export function selectSheetProblemGroups(input: {
     sourceFileName: string;
     statement: string;
     state: ProblemState;
+    orderIndex: number;
     createdAt: number;
   }[];
-  uploads: { id: string; fileName: string }[];
+  uploads: { id: string; fileName: string; createdAt: number }[];
   sheetState: SheetState;
 }) {
-  const sortedProblems = [...input.problems].sort((a, b) => a.createdAt - b.createdAt);
+  const uploadCreatedAtById = new Map(
+    input.uploads.map((upload) => [upload.id, upload.createdAt]),
+  );
+  const sortedProblems = [...input.problems].sort((a, b) => {
+    const uploadCreatedAtA = a.sourceUploadId
+      ? (uploadCreatedAtById.get(a.sourceUploadId) ?? 0)
+      : 0;
+    const uploadCreatedAtB = b.sourceUploadId
+      ? (uploadCreatedAtById.get(b.sourceUploadId) ?? 0)
+      : 0;
+
+    if (uploadCreatedAtA !== uploadCreatedAtB) {
+      return uploadCreatedAtA - uploadCreatedAtB;
+    }
+
+    if (a.orderIndex !== b.orderIndex) {
+      return a.orderIndex - b.orderIndex;
+    }
+
+    return a.createdAt - b.createdAt;
+  });
   const isSheetProcessing = input.sheetState === SHEET_STATE.PROCESSING;
   const isSheetFailed = input.sheetState === SHEET_STATE.FAILED;
 

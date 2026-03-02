@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mathjax } from "$lib/mathjax";
   import { Button } from "$lib/components/ui/button";
   import * as Tooltip from "$lib/components/ui/tooltip";
   import {
@@ -449,8 +450,9 @@
     <h3 class="font-semibold mb-2">
       {FEEDBACK_HEADING_BY_VERDICT[feedback.verdict]}
     </h3>
-    <div class="prose prose-sm max-w-none dark:prose-invert">
-      {@html renderedFeedbackDetails}
-    </div>
+    <div
+      use:mathjax={renderedFeedbackDetails}
+      class="prose-markdown prose-sm max-w-none"
+    ></div>
   </section>
 {/if}

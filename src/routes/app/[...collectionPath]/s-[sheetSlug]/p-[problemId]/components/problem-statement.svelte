@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mathjax } from "$lib/mathjax";
   import { renderMarkdown } from "$lib/utils";
 
   let { statement }: { statement: string } = $props();
@@ -7,7 +8,6 @@
 </script>
 
 <section
-  class="max-w-none text-balance text-base leading-relaxed text-foreground sm:text-lg [&_.katex-display]:my-3 [&_p]:m-0"
->
-  {@html renderedStatementHtml}
-</section>
+  use:mathjax={renderedStatementHtml}
+  class="prose-markdown prose-base sm:prose-lg text-foreground [&_mjx-container[display='true']]:my-3"
+></section>

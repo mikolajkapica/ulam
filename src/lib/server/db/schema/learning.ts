@@ -13,6 +13,30 @@ import {
 } from "$lib/domain";
 import { user } from "./auth";
 
+export type ProblemOcrImage = {
+  id: string;
+  ocrId: string;
+  pageIndex: number;
+  indexOnPage: number;
+  r2Key: string;
+  mimeType: string;
+  annotation: string | null;
+  topLeftX: number | null;
+  topLeftY: number | null;
+  bottomRightX: number | null;
+  bottomRightY: number | null;
+};
+
+export type ProblemStatementStructure = {
+  ocrProvider: "mistral";
+  ocrModel: string | null;
+  rawText: string;
+  images: ProblemOcrImage[];
+  sourceUploadId: string;
+  sourceMimeType: string;
+  warnings: string[];
+};
+
 export const collections = sqliteTable(
   "collections",
   {
@@ -70,7 +94,12 @@ export const problems = sqliteTable(
       .references(() => sheets.id),
     sourceUploadId: text("sourceUploadId").references(() => uploads.id),
     sourceFileName: text("sourceFileName").notNull(),
+    exerciseKey: text("exerciseKey"),
+    orderIndex: integer("orderIndex").notNull().default(0),
     statement: text("statement").notNull(),
+    statementStructure: text("statementStructure", { mode: "json" }).$type<
+      ProblemStatementStructure
+    >(),
     state: text("state").$type<ProblemState>().notNull(),
     errorMessage: text("errorMessage"),
     userSolution: text("userSolution"),
@@ -87,6 +116,11 @@ export const problems = sqliteTable(
   (table) => [
     index("problems_userId_idx").on(table.userId),
     index("problems_userId_sheetId_idx").on(table.userId, table.sheetId),
+    index("problems_userId_sheetId_orderIndex_idx").on(
+      table.userId,
+      table.sheetId,
+      table.orderIndex,
+    ),
   ],
 );
 export type Problem = typeof problems.$inferSelect;

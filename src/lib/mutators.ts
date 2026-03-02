@@ -100,7 +100,10 @@ export const problemRecordSchema = v.object({
   sheetId: v.string(),
   sourceUploadId: v.nullable(v.string()),
   sourceFileName: v.string(),
+  exerciseKey: v.optional(v.nullable(v.string()), null),
+  orderIndex: v.optional(v.number(), 0),
   statement: v.string(),
+  statementStructure: v.optional(v.nullable(jsonValueSchema), null),
   state: v.picklist(PROBLEM_STATE_VALUES),
   errorMessage: v.nullable(v.string()),
   userSolution: v.nullable(v.string()),
@@ -901,7 +904,10 @@ export function toProblemRecord(input: {
   sheetId: string;
   sourceUploadId: string | null;
   sourceFileName: string;
+  exerciseKey?: string | null;
+  orderIndex?: number;
   statement: string;
+  statementStructure?: JSONValue | null;
   state: ProblemState;
   errorMessage: string | null;
   userSolution: string | null;
@@ -912,7 +918,12 @@ export function toProblemRecord(input: {
   hintSteps: string[] | null;
   createdAt: number;
 }) {
-  return assertProblemRecord(input);
+  return assertProblemRecord({
+    ...input,
+    exerciseKey: input.exerciseKey ?? null,
+    orderIndex: input.orderIndex ?? 0,
+    statementStructure: input.statementStructure ?? null,
+  });
 }
 
 export function toUploadRecord(input: {

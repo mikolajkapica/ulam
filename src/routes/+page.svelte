@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { mathjax } from "$lib/mathjax";
   import { renderMarkdown } from "$lib/utils";
   import { Button } from "$lib/components/ui/button";
   import GridBackground from "$lib/components/grid-background.svelte";
@@ -10,6 +11,14 @@
     BrainCircuit,
     Pencil,
   } from "@lucide/svelte";
+
+  const demoProblemHtml = renderMarkdown(
+    "Problem 2. Let X have a uniform distribution $U([0,3])$. Find the density function.",
+  );
+
+  const demoHintHtml = renderMarkdown(
+    "The solution requires applying the properties of the uniform distribution. Think about what the constant density must be for the area to equal $1$ over the interval $[0,3]$.",
+  );
 </script>
 
 <div
@@ -153,12 +162,9 @@
             class="flex-1 bg-background p-6 flex flex-col gap-6 overflow-hidden relative text-left"
           >
             <div
-              class="prose prose-sm max-w-none dark:prose-invert text-foreground font-medium [&>p]:m-0"
-            >
-              {@html renderMarkdown(
-                "Problem 2. Let X have a uniform distribution $U([0,3])$. Find the density function.",
-              )}
-            </div>
+              use:mathjax={demoProblemHtml}
+              class="prose-markdown prose-sm max-w-none text-foreground font-medium [&>p]:m-0"
+            ></div>
 
             <div
               class="border border-border/50 rounded-lg overflow-hidden bg-background flex flex-col h-40 shrink-0"
@@ -276,12 +282,9 @@
                   />
                 </div>
                 <div
-                  class="p-3 text-xs font-medium text-muted-foreground leading-relaxed [&>p]:m-0"
-                >
-                  {@html renderMarkdown(
-                    "The solution requires applying the properties of the uniform distribution. Think about what the constant density must be for the area to equal $1$ over the interval $[0,3]$.",
-                  )}
-                </div>
+                  use:mathjax={demoHintHtml}
+                  class="prose-markdown prose-sm p-3 text-muted-foreground"
+                ></div>
               </div>
             </div>
 

@@ -4,18 +4,24 @@ import { getDb, schema } from "$lib/server/db";
 import { PROBLEM_STATE, SHEET_STATE } from "$lib/domain";
 import { structuredLLMCall } from "$lib/server/llm";
 import { env } from "$env/dynamic/private";
-import { bytesToBase64 } from "$lib/utils/base64";
 import {
-  buildExtractPrompt,
+  base64ToBytes,
+  bytesToBase64,
+  extractBase64FromDataUrl,
+} from "$lib/utils/base64";
+import {
   buildSolvePrompt,
+  buildSplitFromOcrPrompt,
 } from "$lib/features/problems/server/prompts";
+import { runMistralOcr } from "$lib/features/problems/server/ocr/mistral";
+import { buildProblemFromSplitResult } from "$lib/features/problems/server/ocr/build-problem";
 
 const MAX_RETRIES = 2;
 const D1_MAX_BIND_PARAMETERS = 100;
 // Keep this in sync with generated SQL for `db.insert(schema.problems).values(...)`.
 // D1 rejects statements over 100 bound parameters, and Drizzle currently binds
-// `lastInputMode` as well, so each row uses 13 binds.
-const PROBLEM_INSERT_BIND_PARAMS_PER_ROW = 13;
+// defaulted columns like `lastInputMode`, so each row currently uses 16 binds.
+const PROBLEM_INSERT_BIND_PARAMS_PER_ROW = 16;
 const PROBLEM_INSERT_BATCH_SIZE = Math.max(
   1,
   Math.floor(D1_MAX_BIND_PARAMETERS / PROBLEM_INSERT_BIND_PARAMS_PER_ROW),
@@ -24,6 +30,24 @@ const PROBLEM_INSERT_BATCH_SIZE = Math.max(
 type BackgroundRunner = (task: Promise<void>) => Promise<void>;
 
 type UploadRecord = typeof schema.uploads.$inferSelect;
+type ProblemStatementStructure = NonNullable<
+  typeof schema.problems.$inferInsert["statementStructure"]
+>;
+
+type GeneratedProblem = {
+  id: string;
+  statement: string;
+  orderIndex: number;
+  exerciseKey: string | null;
+  statementStructure: ProblemStatementStructure | null;
+};
+
+const splitFromOcrProblemSchema = v.object({
+  exerciseKey: v.optional(v.string()),
+  statement: v.string(),
+});
+
+const splitFromOcrSchema = v.array(splitFromOcrProblemSchema);
 
 function buildUploadWhere(input: {
   userId: string;
@@ -49,6 +73,151 @@ function buildProblemWhere(input: { userId: string; problemId: string }) {
     eq(schema.problems.id, input.problemId),
     eq(schema.problems.userId, input.userId),
   );
+}
+
+function detectImageMimeType(bytes: Uint8Array) {
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    return "image/png";
+  }
+
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
+  }
+
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38
+  ) {
+    return "image/gif";
+  }
+
+  return "image/png";
+}
+
+function decodeOcrImageBase64(raw: string): Uint8Array {
+  let normalized = raw.trim();
+
+  if (normalized.startsWith("data:")) {
+    normalized = extractBase64FromDataUrl(normalized);
+  }
+
+  normalized = normalized
+    .replace(/\s+/g, "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+
+  const remainder = normalized.length % 4;
+  if (remainder !== 0) {
+    normalized = normalized.padEnd(normalized.length + (4 - remainder), "=");
+  }
+
+  return base64ToBytes(normalized);
+}
+
+async function persistOcrImages(input: {
+  upload: UploadRecord;
+  sheetId: string;
+  uploads: R2Bucket;
+  pages: Array<{
+    index: number;
+    images: Array<{
+      id: string;
+      top_left_x: number | null;
+      top_left_y: number | null;
+      bottom_right_x: number | null;
+      bottom_right_y: number | null;
+      image_base64?: string | null;
+      image_annotation?: string | null;
+    }>;
+  }>;
+}) {
+  const persisted: NonNullable<ProblemStatementStructure>["images"] = [];
+  const warnings: string[] = [];
+  let sequence = 0;
+
+  for (const page of input.pages) {
+    for (const [imageIndexOnPage, image] of page.images.entries()) {
+      if (!image.image_base64) {
+        continue;
+      }
+
+      let imageBytes: Uint8Array;
+      try {
+        imageBytes = decodeOcrImageBase64(image.image_base64);
+      } catch {
+        warnings.push(
+          `Failed to decode OCR image on page ${page.index + 1} (image id: ${image.id}).`,
+        );
+        continue;
+      }
+      const mimeType = detectImageMimeType(imageBytes);
+      const imageId = `img-${sequence + 1}`;
+      const r2Key = `sheet-${input.sheetId}/upload-${input.upload.id}/ocr-${imageId}`;
+
+      await input.uploads.put(r2Key, imageBytes, {
+        httpMetadata: { contentType: mimeType },
+      });
+
+      persisted.push({
+        id: imageId,
+        ocrId: image.id,
+        pageIndex: page.index,
+        indexOnPage: imageIndexOnPage,
+        r2Key,
+        mimeType,
+        annotation: image.image_annotation ?? null,
+        topLeftX: image.top_left_x ?? null,
+        topLeftY: image.top_left_y ?? null,
+        bottomRightX: image.bottom_right_x ?? null,
+        bottomRightY: image.bottom_right_y ?? null,
+      });
+      sequence += 1;
+    }
+  }
+
+  return { images: persisted, warnings };
+}
+
+function normalizeSplitStatement(value: string) {
+  return value
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+$/gm, "")
+    .trim();
+}
+
+function buildCanonicalOcrText(
+  pages: Array<{
+    index: number;
+    markdown: string;
+  }>,
+) {
+  const sortedPages = [...pages].sort((a, b) => a.index - b.index);
+  return sortedPages
+    .map((page) => `[[PAGE ${page.index + 1}]]\n${page.markdown.trim()}`)
+    .join("\n\n");
 }
 
 async function markProblemFailed(input: {
@@ -123,7 +292,7 @@ async function generateProblemsForUpload(input: {
   uploads: R2Bucket;
   userId: string;
   sheetId: string;
-}) {
+}): Promise<GeneratedProblem[]> {
   const object = await input.uploads.get(input.upload.r2Key);
   if (!object) {
     throw new Error(`File data not found in R2 for key: ${input.upload.r2Key}`);
@@ -133,45 +302,117 @@ async function generateProblemsForUpload(input: {
 
   if (env.MOCK_AI === "true") {
     await new Promise((resolve) => setTimeout(resolve, 4000));
-
     return [
       {
-        id: `mock-${crypto.randomUUID()}`,
-        statement: "What is $2+2$?",
+        id: crypto.randomUUID(),
+        exerciseKey: "Zad. 1",
+        orderIndex: 0,
+        statement: `Zad. 1\n\nMock OCR split problem A.\n\n[Source file](/raw/${input.upload.id})`,
+        statementStructure: {
+          ocrProvider: "mistral",
+          ocrModel: "mock-ocr",
+          rawText: "Mock OCR split problem A.",
+          images: [],
+          sourceUploadId: input.upload.id,
+          sourceMimeType: input.upload.mimeType,
+          warnings: [],
+        },
       },
       {
-        id: `mock-${crypto.randomUUID()}`,
-        statement: "Solve for $x$: $x^2 - 4 = 0$",
+        id: crypto.randomUUID(),
+        exerciseKey: "Zad. 2",
+        orderIndex: 1,
+        statement: `Zad. 2\n\nMock OCR split problem B.\n\n[Source file](/raw/${input.upload.id})`,
+        statementStructure: {
+          ocrProvider: "mistral",
+          ocrModel: "mock-ocr",
+          rawText: "Mock OCR split problem B.",
+          images: [],
+          sourceUploadId: input.upload.id,
+          sourceMimeType: input.upload.mimeType,
+          warnings: [],
+        },
       },
     ];
   }
 
-  const validated = await structuredLLMCall({
-    prompt: buildExtractPrompt(input.upload.fileName || "document"),
-    imageData: base64Data,
+  const ocr = await runMistralOcr({
+    base64Data,
     mimeType: input.upload.mimeType,
-    schema: v.array(v.object({ statement: v.string() })),
-    traceFeature: "sheet_extraction",
+    fileName: input.upload.fileName || "document",
+  });
+
+  const persistedOcr = await persistOcrImages({
+    upload: input.upload,
+    sheetId: input.sheetId,
+    uploads: input.uploads,
+    pages: ocr.pages,
+  });
+
+  const warnings: string[] = [...persistedOcr.warnings];
+  if (ocr.pages.length === 0) {
+    warnings.push("OCR returned zero pages.");
+  }
+
+  const canonicalOcrText = buildCanonicalOcrText(ocr.pages);
+  const splitPrompt = buildSplitFromOcrPrompt(
+    input.upload.fileName || "document",
+    canonicalOcrText,
+  );
+  const splitOutput = await structuredLLMCall({
+    prompt: splitPrompt,
+    schema: splitFromOcrSchema,
+    traceFeature: "sheet_split_from_ocr",
     traceUserId: input.userId,
     traceMeta: {
       sheetId: input.sheetId,
       uploadId: input.upload.id,
-      fileName: input.upload.fileName || null,
-      mimeType: input.upload.mimeType,
+      fileName: input.upload.fileName,
+      sourceMimeType: input.upload.mimeType,
+      ocrModel: ocr.model ?? null,
+      ocrPages: ocr.pages.length,
+      extractedImages: persistedOcr.images.length,
     },
   });
 
-  return validated.map((problem) => ({
-    id: crypto.randomUUID(),
-    statement: problem.statement,
-  }));
+  const normalizedSplitOutput = splitOutput
+    .map((item) => ({
+      exerciseKey: item.exerciseKey?.trim() || null,
+      statement: normalizeSplitStatement(item.statement),
+    }))
+    .filter((item) => item.statement.length > 0);
+
+  if (normalizedSplitOutput.length === 0) {
+    throw new Error("Gemini split returned no problems.");
+  }
+
+  return normalizedSplitOutput.map((item, orderIndex) => {
+    const problemId = crypto.randomUUID();
+    const built = buildProblemFromSplitResult({
+      problemId,
+      uploadId: input.upload.id,
+      sourceMimeType: input.upload.mimeType,
+      ocrModel: ocr.model ?? null,
+      canonicalRawText: canonicalOcrText,
+      splitStatement: item.statement,
+      splitExerciseKey: item.exerciseKey,
+      images: persistedOcr.images,
+      warnings,
+      orderIndex,
+    });
+
+    return {
+      id: problemId,
+      ...built,
+    };
+  });
 }
 
 async function insertExtractedProblems(input: {
   userId: string;
   sheetId: string;
   upload: UploadRecord;
-  problems: Array<{ id: string; statement: string }>;
+  problems: GeneratedProblem[];
 }) {
   if (input.problems.length === 0) {
     return [] as string[];
@@ -201,7 +442,10 @@ async function insertExtractedProblems(input: {
         sheetId: input.sheetId,
         sourceUploadId: input.upload.id,
         sourceFileName: input.upload.fileName,
+        exerciseKey: problem.exerciseKey,
+        orderIndex: problem.orderIndex,
         statement: problem.statement,
+        statementStructure: problem.statementStructure,
         state: PROBLEM_STATE.PENDING,
         errorMessage: null,
         userSolution: null,

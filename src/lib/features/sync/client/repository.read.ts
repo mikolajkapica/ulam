@@ -201,12 +201,18 @@ export async function querySheetLayoutTx(
       sourceFileName: problem.sourceFileName,
       statement: problem.statement,
       state: problem.state,
+      orderIndex: problem.orderIndex ?? 0,
       createdAt: problem.createdAt,
     }));
 
   const sheetUploads = uploads
     .filter((upload) => upload.sheetId === sheet.id)
-    .map((upload) => ({ id: upload.id, fileName: upload.fileName }));
+    .map((upload) => ({
+      id: upload.id,
+      fileName: upload.fileName,
+      createdAt: upload.createdAt,
+    }))
+    .sort((a, b) => a.createdAt - b.createdAt);
 
   return {
     sheet,

@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/instrument-sans";
 @import "@fontsource-variable/geist-mono";
-@import "katex/dist/katex.min.css";
 @import "tw-animate-css";
 
 @plugin "@tailwindcss/typography";
@@ -41,6 +40,11 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+}
+
+/* MathJax display blocks spacing in markdown content */
+mjx-container[display="true"] {
+  margin: 0.75rem 0;
 }
 
 .dark {
@@ -127,5 +131,31 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+@layer components {
+  .prose-markdown {
+    @apply prose prose-neutral dark:prose-invert max-w-none prose-headings:text-foreground prose-p:text-foreground prose-strong:text-foreground prose-li:text-foreground prose-a:text-foreground prose-code:text-foreground prose-ol:list-decimal prose-ul:list-disc prose-pre:bg-muted/50 prose-th:bg-muted/30;
+  }
+
+  .prose-markdown :is(ul, ol) {
+    @apply my-3 pl-5;
+  }
+
+  .prose-markdown li {
+    @apply my-1;
+  }
+
+  .prose-markdown li > p {
+    @apply my-0;
+  }
+
+  .prose-markdown :is(h1, h2, h3) {
+    @apply mt-6 mb-3 font-semibold tracking-tight;
+  }
+
+  .prose-markdown p {
+    @apply my-3 leading-relaxed;
   }
 }

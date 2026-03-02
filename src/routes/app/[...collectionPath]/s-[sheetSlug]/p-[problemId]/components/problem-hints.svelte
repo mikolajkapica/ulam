@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
+  import { mathjax } from "$lib/mathjax";
   import { renderMarkdown } from "$lib/utils";
 
   let {
@@ -35,9 +36,10 @@
             class="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
           />
         </summary>
-        <div class="prose prose-sm max-w-none pb-4 dark:prose-invert">
-          {@html step.html}
-        </div>
+        <div
+          use:mathjax={step.html}
+          class="prose-markdown prose-sm max-w-none pb-4"
+        ></div>
       </details>
     {/each}
 
@@ -51,9 +53,10 @@
             class="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
           />
         </summary>
-        <div class="prose prose-sm max-w-none pb-4 leading-8 dark:prose-invert">
-          {@html renderedSolutionHtml}
-        </div>
+        <div
+          use:mathjax={renderedSolutionHtml}
+          class="prose-markdown prose-sm max-w-none pb-4"
+        ></div>
       </details>
     {/if}
   </section>

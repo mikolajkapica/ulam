@@ -71,6 +71,13 @@
       "when": 1772412600000,
       "tag": "0010_dry_legacy_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1772461200000,
+      "tag": "0011_stable_problem_order_and_structure",
+      "breakpoints": true
     }
   ]
 }

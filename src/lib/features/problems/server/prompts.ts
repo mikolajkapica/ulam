@@ -46,11 +46,67 @@ Do not dump the full final solution unless the student is already correct.
 `;
 
 export const buildExtractPrompt = (name: string) =>
-  `Extract all exercises from "${name}". Each numbered exercise (e.g. "Zad. 1", "Zad. 2") is ONE problem — keep all sub-parts (a), (b), (c) etc. together as a single statement. Do NOT split sub-parts into separate problems.
+  `Extract all numbered exercises from "${name}".
 
-IMPORTANT: Use LaTeX math notation with dollar signs for all mathematical expressions in the extracted statements:
-- Use $...$ for inline math (e.g., $x^2 + y^2 = z^2$)
-- Use $$...$$ for display math (e.g., $$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$)`;
+Critical grouping rule:
+- Each numbered exercise (for example: "Zad. 1", "1.", "Exercise 1") must be returned as ONE item.
+- Never split (a), (b), (c) subparts into separate exercises.
+- Preserve shared context that appears before subparts and after subparts.
+
+Output contract per exercise item:
+- exerciseKey: exercise identifier exactly as shown in source (for example "Zad. 3")
+- body: full exercise text with all shared context and all subparts in source order
+- sharedIntro: only the common intro/context that applies to multiple subparts (empty if none)
+- subparts: ordered list of subparts (if present), each with:
+  - label: "a", "b", "c", etc. (empty if unlabeled)
+  - statement: subpart text
+- sharedOutro: only the common trailing context applying to multiple subparts (empty if none)
+- visualReferences: list of visual dependencies (diagrams/tables/drawings), each with:
+  - target: "whole exercise" or subpart label
+  - description: what must be seen in the image/PDF
+
+Ordering rule:
+- Return items in the same order as they appear in source.
+
+Math formatting:
+- Use LaTeX with dollar signs for all mathematical expressions.
+- Use $...$ for inline math and $$...$$ for display math.`;
+
+export const buildSplitFromOcrPrompt = (
+  fileName: string,
+  ocrMarkdownByPages: string,
+) => `
+Split OCR content from "${fileName}" into a list of problems.
+
+You must return one item per numbered exercise (for example "Zad. 1", "1.", "Exercise 1").
+Keep subparts (a), (b), (c) inside the SAME problem item.
+Keep shared intro and shared outro text with the same problem.
+
+Very important image rule:
+- OCR text may contain inline image references like:
+  - Markdown: ![...](img-0.jpeg)
+  - HTML: <img src="img-0.jpeg" ...>
+- Preserve these references in the correct problem statement.
+- Do not rename image filenames.
+- Do not remove image tags when they belong to the problem.
+
+Formatting rules:
+- Return clean Markdown statements.
+- Do not output HTML entities like "&amp;", "&lt;", "&gt;", "&nbsp;".
+- Keep math readable. If you use LaTeX:
+  - use $...$ for inline math,
+  - use $$...$$ for multiline/display math.
+- Do not copy malformed OCR LaTeX fragments (for example stray unmatched "&", unmatched "\\end{array}", broken "\\text{...}" chains).
+- Preserve valid LaTeX environments (including arrays/tables like "\\begin{array}...\\end{array}").
+- Rewrite only malformed fragments into readable plain math/text.
+- Remove obvious OCR garbage tokens if they have no mathematical meaning.
+
+Output language:
+- Keep the original language from OCR.
+
+OCR content:
+${ocrMarkdownByPages}
+`;
 
 export const buildSolvePrompt = (statement: string) => `
 Provide a detailed solution and progressive hints for this problem.

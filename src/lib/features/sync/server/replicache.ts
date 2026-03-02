@@ -57,6 +57,7 @@ import { ensureRootCollectionForUser } from "$lib/features/sync/server/root-coll
 import { getDb, schema } from "$lib/server/db";
 
 const COOKIE_HASH_PREFIX = "snapshot";
+const COOKIE_MUTATIONS_HASH_SEGMENT = "mutations";
 const SERVER_VERSION_HASH_PREFIX_LENGTH = 12;
 
 type ReplicacheSnapshotCookie = Readonly<{
@@ -349,6 +350,7 @@ export async function buildPullResponseForUser(input: {
     toProblemRecord({
       ...problem,
       userDrawing: assertJsonValue(problem.userDrawing),
+      statementStructure: assertJsonValue(problem.statementStructure),
     }),
   );
   const uploadRecords = snapshot.uploads.map((upload) =>
@@ -356,6 +358,9 @@ export async function buildPullResponseForUser(input: {
   );
   const userSettingsRecord = toUserSettingsRecord(userSettings);
 
+  const lastMutationIDChanges = await getLastMutationIDChangesForUser(
+    input.userId,
+  );
   const cookie = await createSnapshotCookie(
     {
       collections: collectionRecords,
@@ -364,13 +369,25 @@ export async function buildPullResponseForUser(input: {
       uploads: uploadRecords,
       userSettings: userSettingsRecord,
     },
+    lastMutationIDChanges,
     input.cookie,
   );
 
-  const lastMutationIDChanges = await getLastMutationIDChangesForUser(
-    input.userId,
-  );
   if (cookiesEqual(input.cookie, cookie)) {
+    return {
+      cookie,
+      lastMutationIDChanges: {},
+      patch: [],
+    };
+  }
+
+  const previousCookieHashes = parseSnapshotCookieHashes(input.cookie);
+  const nextCookieHashes = parseSnapshotCookieHashes(cookie);
+  const hasSnapshotChanged =
+    !previousCookieHashes ||
+    !nextCookieHashes ||
+    previousCookieHashes.snapshotHash !== nextCookieHashes.snapshotHash;
+  if (!hasSnapshotChanged) {
     return {
       cookie,
       lastMutationIDChanges,
@@ -490,11 +507,16 @@ async function sha256Hex(value: string) {
 
 async function createSnapshotCookie(
   snapshot: Record<string, unknown>,
+  lastMutationIDChanges: Record<string, number>,
   previousCookie: unknown,
 ): Promise<ReplicacheSnapshotCookie> {
   const serializedSnapshot = stableStringify(snapshot);
   const snapshotHash = await sha256Hex(serializedSnapshot);
-  const hash = `${COOKIE_HASH_PREFIX}:${snapshotHash}`;
+  const serializedLastMutationIDChanges = stableStringify(lastMutationIDChanges);
+  const lastMutationIDChangesHash = await sha256Hex(
+    serializedLastMutationIDChanges,
+  );
+  const hash = `${COOKIE_HASH_PREFIX}:${snapshotHash}:${COOKIE_MUTATIONS_HASH_SEGMENT}:${lastMutationIDChangesHash}`;
 
   const previousSnapshotCookie = parseSnapshotCookie(previousCookie);
   if (previousSnapshotCookie && previousSnapshotCookie.hash === hash) {
@@ -563,5 +585,44 @@ function parseSnapshotCookie(cookie: unknown): ReplicacheSnapshotCookie | null {
   return {
     order: maybeOrder,
     hash: maybeHash,
+  };
+}
+
+function parseSnapshotCookieHashes(cookie: unknown): {
+  snapshotHash: string;
+  mutationsHash: string | null;
+} | null {
+  const snapshotCookie = parseSnapshotCookie(cookie);
+  if (!snapshotCookie) {
+    return null;
+  }
+
+  const hashParts = snapshotCookie.hash.split(":");
+  if (hashParts.length !== 2 && hashParts.length !== 4) {
+    return null;
+  }
+
+  const [hashPrefix, snapshotHash, mutationsSegment, mutationsHash] = hashParts;
+  if (hashPrefix !== COOKIE_HASH_PREFIX || !snapshotHash) {
+    return null;
+  }
+
+  if (hashParts.length === 2) {
+    return {
+      snapshotHash,
+      mutationsHash: null,
+    };
+  }
+
+  if (
+    mutationsSegment !== COOKIE_MUTATIONS_HASH_SEGMENT ||
+    !mutationsHash
+  ) {
+    return null;
+  }
+
+  return {
+    snapshotHash,
+    mutationsHash,
   };
 }

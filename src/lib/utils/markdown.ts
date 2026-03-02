@@ -1,13 +1,5 @@
-import katex from "katex";
 import { Marked } from "marked";
-import markedKatex from "marked-katex-extension";
-
-const markedWithKatex = new Marked(
-  markedKatex({
-    throwOnError: false,
-  }),
-);
-const markedWithoutKatex = new Marked();
+const markedParser = new Marked();
 
 const MARKDOWN_CACHE_MAX_SIZE = 200;
 const markdownRenderCache = new Map<string, string>();
@@ -61,41 +53,92 @@ function maskCodeSegments(markdown: string): {
   };
 }
 
-function renderDisplayMathBlocks(markdown: string): string {
+function normalizeOcrEntities(markdown: string): string {
   const { text, restore } = maskCodeSegments(markdown);
-  const rendered = text.replace(
-    /\$\$([\s\S]*?)\$\$/g,
-    (_, rawContent: string) => {
-      const normalizedContent = rawContent
-        .replace(/^\r?\n/, "")
-        .replace(/\r?\n$/, "")
-        .trim();
-      return katex.renderToString(normalizedContent, {
-        throwOnError: false,
-        displayMode: true,
-      });
-    },
+  let normalized = text;
+
+  // OCR output can contain repeatedly escaped entities such as "&amp;amp;".
+  // Decode a few passes to keep rendering readable without touching code spans.
+  for (let i = 0; i < 8; i += 1) {
+    const next = normalized
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/&nbsp;/gi, " ");
+    if (next === normalized) {
+      break;
+    }
+    normalized = next;
+  }
+
+  // Legacy Gemini outputs may include full rendered KaTeX HTML fragments.
+  // Keep image tags, but strip other embedded HTML tags in this specific case.
+  if (/katex-html|katex-mathml/i.test(normalized)) {
+    const preservedImageTags: string[] = [];
+    normalized = normalized.replace(/<img\b[^>]*>/gi, (tag) => {
+      const marker = `@@IMG_TAG_${preservedImageTags.length}@@`;
+      preservedImageTags.push(tag);
+      return marker;
+    });
+
+    normalized = normalized.replace(/<(?!\/?img\b)[^>]+>/gi, "");
+    normalized = normalized.replace(/@@IMG_TAG_(\d+)@@/g, (_, index: string) => {
+      return preservedImageTags[Number(index)] ?? "";
+    });
+  }
+
+  return restore(normalized);
+}
+
+function maskMathSegments(markdown: string): {
+  text: string;
+  restore: (input: string) => string;
+} {
+  const segments: string[] = [];
+  let protectedText = markdown;
+
+  const stash = (segment: string): string => {
+    const id = segments.length;
+    segments.push(segment);
+    return `@@MATH_SEGMENT_${id}@@`;
+  };
+
+  // Preserve display math blocks before markdown parsing, so Marked does not
+  // reinterpret TeX row separators and special characters.
+  protectedText = protectedText.replace(/(?<!\\)\$\$[\s\S]*?(?<!\\)\$\$/g, (segment) =>
+    stash(segment),
   );
 
-  return restore(rendered);
+  // Preserve inline math as well for consistency.
+  protectedText = protectedText.replace(
+    /(?<!\\)\$(?!\$)(?:\\.|[^$\\\n])*(?<!\\)\$/g,
+    (segment) => stash(segment),
+  );
+
+  return {
+    text: protectedText,
+    restore: (input: string) =>
+      input.replace(/@@MATH_SEGMENT_(\d+)@@/g, (_, index: string) => {
+        return segments[Number(index)] ?? "";
+      }),
+  };
 }
 
 export function renderMarkdown(markdown: string): string {
-  const cached = getCachedMarkdown(markdown);
+  const normalizedMarkdown = normalizeOcrEntities(markdown);
+  const cached = getCachedMarkdown(normalizedMarkdown);
   if (cached !== undefined) {
     return cached;
   }
 
-  const withDisplayMath = renderDisplayMathBlocks(markdown);
-  let parsed: string;
-  try {
-    parsed = markedWithKatex.parse(withDisplayMath) as string;
-  } catch {
-    // Degrade gracefully when inline math is malformed.
-    parsed = markedWithoutKatex.parse(withDisplayMath) as string;
-  }
+  const { text: markdownWithMaskedMath, restore: restoreMath } =
+    maskMathSegments(normalizedMarkdown);
+  const parsed = markedParser.parse(markdownWithMaskedMath) as string;
+  const parsedWithMath = restoreMath(parsed);
 
-  cacheRenderedMarkdown(markdown, parsed);
+  cacheRenderedMarkdown(normalizedMarkdown, parsedWithMath);
 
-  return parsed;
+  return parsedWithMath;
 }
