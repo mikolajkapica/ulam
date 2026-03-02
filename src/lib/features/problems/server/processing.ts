@@ -18,6 +18,7 @@ import { buildProblemFromSplitResult } from "$lib/features/problems/server/ocr/b
 import { encodeSubproblemGuidanceMarker } from "$lib/features/problems/shared/subproblem-guidance";
 
 const MAX_RETRIES = 2;
+const MAX_HINT_STEPS = 3;
 const D1_MAX_BIND_PARAMETERS = 100;
 // Keep this in sync with generated SQL for `db.insert(schema.problems).values(...)`.
 // D1 rejects statements over 100 bound parameters, and Drizzle currently binds
@@ -42,6 +43,13 @@ type GeneratedProblem = {
   exerciseKey: string | null;
   statementStructure: ProblemStatementStructure | null;
 };
+
+function normalizeHintSteps(hints: string[]) {
+  return hints
+    .map((hint) => hint.trim())
+    .filter((hint) => hint.length > 0)
+    .slice(0, MAX_HINT_STEPS);
+}
 
 const splitFromOcrProblemSchema = v.object({
   exerciseKey: v.optional(v.string()),
@@ -692,11 +700,11 @@ async function processProblemSolving(
 
     if (env.MOCK_AI === "true") {
       solution = `Mock solution for: ${statement.slice(0, 50)}${statement.length > 50 ? "..." : ""}`;
-      hintSteps = [
+      hintSteps = normalizeHintSteps([
         "First, consider the basic principles involved.",
-        "Then, apply the relevant formulas.",
+        "Then, choose an approach that matches the structure of the problem.",
         "Finally, verify your result.",
-      ];
+      ]);
     } else {
       const validated = await structuredLLMCall({
         prompt: buildSolvePrompt(statement),
@@ -724,13 +732,13 @@ async function processProblemSolving(
       const guidanceMarker = encodeSubproblemGuidanceMarker(
         (validated.subproblemGuidance ?? []).map((item) => ({
           label: item.label,
-          hintSteps: item.hintSteps,
+          hintSteps: normalizeHintSteps(item.hintSteps),
           solution: item.solution,
         })),
       );
       hintSteps = guidanceMarker
-        ? [guidanceMarker, ...validated.hintSteps]
-        : validated.hintSteps;
+        ? [guidanceMarker, ...normalizeHintSteps(validated.hintSteps)]
+        : normalizeHintSteps(validated.hintSteps);
     }
 
     await db

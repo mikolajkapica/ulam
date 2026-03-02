@@ -90,6 +90,7 @@
   let penColor = $state("#000000");
   let penSize = $state(3);
   let userPickedColor = $state(false);
+  let activePenPointerId: number | null = $state(null);
   let activeEraserPointerId: number | null = $state(null);
   let eraserSessionHasHistory = $state(false);
 
@@ -141,6 +142,7 @@
   function setDrawMode(mode: DrawMode) {
     drawMode = mode;
     currentStroke = null;
+    activePenPointerId = null;
     if (mode !== "hand") {
       handPanStart = null;
     }
@@ -231,6 +233,31 @@
     };
   }
 
+  function completePenStroke() {
+    if (!currentStroke) {
+      activePenPointerId = null;
+      return;
+    }
+
+    pushState();
+    currentStroke.pathData = computeStrokePath(currentStroke);
+    strokes = [...strokes, currentStroke];
+    currentStroke = null;
+    activePenPointerId = null;
+  }
+
+  function cancelPenStroke() {
+    currentStroke = null;
+    activePenPointerId = null;
+  }
+
+  function releasePointerCaptureSafely(pointerId: number) {
+    if (!svgElement || !svgElement.hasPointerCapture(pointerId)) {
+      return;
+    }
+    svgElement.releasePointerCapture(pointerId);
+  }
+
   function startHandPan(e: PointerEvent) {
     handPanStart = {
       pointerId: e.pointerId,
@@ -300,6 +327,10 @@
     const point = { x, y, pressure: getPointerPressure(e) };
 
     if (drawMode === "pen") {
+      if (currentStroke) {
+        cancelPenStroke();
+      }
+      activePenPointerId = e.pointerId;
       startPenStroke(point);
     } else if (drawMode === "eraser") {
       startEraserGesture(e.pointerId);
@@ -321,6 +352,15 @@
     const { x, y } = getDrawingCoordinates(e);
 
     if (drawMode === "pen" && currentStroke) {
+      if (e.pointerId !== activePenPointerId) {
+        return;
+      }
+
+      if ((e.buttons & 1) === 0) {
+        completePenStroke();
+        return;
+      }
+
       currentStroke.points.push({ x, y, pressure: getPointerPressure(e) });
       currentStroke.points = [...currentStroke.points];
     } else if (
@@ -337,23 +377,17 @@
       return;
     }
 
-    svgElement.releasePointerCapture(e.pointerId);
+    releasePointerCaptureSafely(e.pointerId);
 
-    if (drawMode === "pen" && currentStroke) {
-      pushState();
-      currentStroke.pathData = computeStrokePath(currentStroke);
-
-      strokes = [...strokes, currentStroke];
-      currentStroke = null;
+    if (e.pointerId === activePenPointerId) {
+      completePenStroke();
     }
 
-    if (drawMode === "hand") {
+    if (drawMode === "hand" && handPanStart?.pointerId === e.pointerId) {
       handPanStart = null;
     }
 
-    if (drawMode === "eraser") {
-      endEraserGesture(e.pointerId);
-    }
+    endEraserGesture(e.pointerId);
   }
 
   function handlePointerCancel(e: PointerEvent) {
@@ -361,11 +395,66 @@
       return;
     }
 
-    svgElement.releasePointerCapture(e.pointerId);
-    currentStroke = null;
-    handPanStart = null;
+    releasePointerCaptureSafely(e.pointerId);
+
+    if (e.pointerId === activePenPointerId) {
+      completePenStroke();
+    }
+
+    if (handPanStart?.pointerId === e.pointerId) {
+      handPanStart = null;
+    }
+
     endEraserGesture(e.pointerId);
   }
+
+  function handleLostPointerCapture(e: PointerEvent) {
+    if (e.pointerId === activePenPointerId) {
+      completePenStroke();
+    }
+
+    if (handPanStart?.pointerId === e.pointerId) {
+      handPanStart = null;
+    }
+
+    endEraserGesture(e.pointerId);
+  }
+
+  function handleWindowPointerEnd(e: PointerEvent) {
+    if (e.pointerId === activePenPointerId) {
+      completePenStroke();
+    }
+
+    if (handPanStart?.pointerId === e.pointerId) {
+      handPanStart = null;
+    }
+
+    endEraserGesture(e.pointerId);
+  }
+
+  function handleWindowBlur() {
+    if (currentStroke) {
+      completePenStroke();
+    }
+    handPanStart = null;
+    endEraserGesture();
+  }
+
+  $effect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    window.addEventListener("pointerup", handleWindowPointerEnd);
+    window.addEventListener("pointercancel", handleWindowPointerEnd);
+    window.addEventListener("blur", handleWindowBlur);
+
+    return () => {
+      window.removeEventListener("pointerup", handleWindowPointerEnd);
+      window.removeEventListener("pointercancel", handleWindowPointerEnd);
+      window.removeEventListener("blur", handleWindowBlur);
+    };
+  });
 </script>
 
 <div
@@ -534,6 +623,7 @@
       onpointermove={handlePointerMove}
       onpointerup={handlePointerUp}
       onpointercancel={handlePointerCancel}
+      onlostpointercapture={handleLostPointerCapture}
     >
       <!-- Background (static) -->
       <rect class="fill-background" x="0" y="0" width="100%" height="100%" />

@@ -132,7 +132,14 @@ If the problem contains labeled subproblems (for example a), b), c)):
 - Keep "solution" and "hintSteps" as whole-exercise guidance.
 - Also provide "subproblemGuidance" with one item per detected label:
   - label: subproblem label only (e.g. "a")
-  - hintSteps: progressive hints for that subproblem only
+  - hintSteps: progressive hints for that subproblem only (max 3)
   - solution: solution for that subproblem only
+
+Hint constraints (strict):
+- Return at most 3 hints in "hintSteps" for the whole exercise.
+- For each subproblem item, return at most 3 hints in its "hintSteps".
+- Hints must be general and strategic, not computational.
+- Do NOT include actual calculations, numeric substitutions, intermediate algebraic manipulations, or final expressions/answers inside hints.
+- Hints should describe what to think about or what to check next.
 
 Problem: ${statement}`;

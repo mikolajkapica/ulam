@@ -29,6 +29,23 @@ async function updateProblemForUser(input: {
   >;
 }) {
   const db = getDb();
+  const existingProblem = await db
+    .select({ id: schema.problems.id })
+    .from(schema.problems)
+    .where(
+      and(
+        eq(schema.problems.id, input.id),
+        eq(schema.problems.userId, input.userId),
+      ),
+    )
+    .get();
+
+  if (!existingProblem) {
+    throw new Error(
+      `[replicache] Cannot update missing problem ${input.id} for user ${input.userId}`,
+    );
+  }
+
   await db
     .update(schema.problems)
     .set(input.patch)

@@ -4,7 +4,13 @@
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import { Spinner } from "$lib/components/ui/spinner";
-  import { PROBLEM_STATE, isProblemInFlight, type ProblemState } from "$lib/domain";
+  import {
+    PROBLEM_STATE,
+    isProblemInFlight,
+    parseSubmissionMode,
+    type ProblemState,
+    type SubmissionMode,
+  } from "$lib/domain";
   import { checkAnswer, retryProblemResponse } from "$lib/features/problems/api.remote";
   import {
     getProblemPageLocal,
@@ -99,9 +105,15 @@
       : null;
     if (lastProblemLookupKey !== currentProblemLookupKey) {
       lastProblemLookupKey = currentProblemLookupKey;
+      problem = null;
       hasLoadedProblem = false;
       showProblemUnavailable = false;
       clearProblemUnavailableTimer();
+      subproblemAnswersByLabel = {};
+      subproblemDrawingsByLabel = {};
+      subproblemInputModesByLabel = {};
+      subproblemDrawingBoardHeightsByLabel = {};
+      hydratedSubproblemSignature = null;
     }
 
     if (!userId) {
@@ -191,6 +203,20 @@
 
   const SUBPROBLEM_ID_SEPARATOR = "::subproblem::";
   const SUBPROBLEM_STROKE_PREFIX = "__part__";
+  const DEFAULT_DRAWING_BOARD_HEIGHT = 500;
+  const MIN_DRAWING_BOARD_HEIGHT = 360;
+  const MAX_DRAWING_BOARD_HEIGHT = 900;
+
+  function normalizeSubproblemDrawingBoardHeight(raw: number | null | undefined) {
+    if (!Number.isFinite(raw)) {
+      return DEFAULT_DRAWING_BOARD_HEIGHT;
+    }
+
+    return Math.max(
+      MIN_DRAWING_BOARD_HEIGHT,
+      Math.min(MAX_DRAWING_BOARD_HEIGHT, Math.round(raw as number)),
+    );
+  }
 
   function buildSubproblemScopedId(baseProblemId: string, label: string) {
     return `${baseProblemId}${SUBPROBLEM_ID_SEPARATOR}${label}`;
@@ -324,6 +350,8 @@
 
   let subproblemAnswersByLabel = $state<Record<string, string>>({});
   let subproblemDrawingsByLabel = $state<Record<string, Stroke[]>>({});
+  let subproblemInputModesByLabel = $state<Record<string, SubmissionMode>>({});
+  let subproblemDrawingBoardHeightsByLabel = $state<Record<string, number>>({});
   let hydratedSubproblemSignature = $state<string | null>(null);
 
   $effect(() => {
@@ -344,6 +372,16 @@
       rawDrawing: problem.userDrawing,
       labels: subproblemLabels,
     });
+    const initialInputMode = parseSubmissionMode(problem.lastInputMode);
+    subproblemInputModesByLabel = Object.fromEntries(
+      subproblemLabels.map((label) => [label, initialInputMode]),
+    ) as Record<string, SubmissionMode>;
+    const initialDrawingBoardHeight = normalizeSubproblemDrawingBoardHeight(
+      problem.drawingBoardHeight,
+    );
+    subproblemDrawingBoardHeightsByLabel = Object.fromEntries(
+      subproblemLabels.map((label) => [label, initialDrawingBoardHeight]),
+    ) as Record<string, number>;
     hydratedSubproblemSignature = signature;
   });
   const problemStateChip = $derived.by(() => {
@@ -408,21 +446,24 @@
       }
 
       const scoped = parseSubproblemScopedId(payload.id);
-      if (scoped && problem && scoped.baseProblemId === problem.id && hasSubproblemLayout) {
-        const nextAnswers = {
-          ...subproblemAnswersByLabel,
-          [scoped.label]: payload.userSolution,
-        };
-        subproblemAnswersByLabel = nextAnswers;
 
-        void updateProblemUserSolutionLocal({
-          userId,
-          id: problem.id,
-          userSolution: serializeSubproblemAnswerMap({
-            labels: subproblemLabels,
-            answers: nextAnswers,
-          }),
-        });
+      if (scoped) {
+        if (problem && scoped.baseProblemId === problem.id && hasSubproblemLayout) {
+          const nextAnswers = {
+            ...subproblemAnswersByLabel,
+            [scoped.label]: payload.userSolution,
+          };
+          subproblemAnswersByLabel = nextAnswers;
+
+          void updateProblemUserSolutionLocal({
+            userId,
+            id: problem.id,
+            userSolution: serializeSubproblemAnswerMap({
+              labels: subproblemLabels,
+              answers: nextAnswers,
+            }),
+          });
+        }
         return;
       }
 
@@ -438,23 +479,26 @@
       }
 
       const scoped = parseSubproblemScopedId(id);
-      if (scoped && problem && scoped.baseProblemId === problem.id && hasSubproblemLayout) {
-        const nextDrawings = {
-          ...subproblemDrawingsByLabel,
-          [scoped.label]: drawingStrokes,
-        };
-        subproblemDrawingsByLabel = nextDrawings;
 
-        const serialized = serializeSubproblemDrawings({
-          labels: subproblemLabels,
-          drawingsByLabel: nextDrawings,
-        });
+      if (scoped) {
+        if (problem && scoped.baseProblemId === problem.id && hasSubproblemLayout) {
+          const nextDrawings = {
+            ...subproblemDrawingsByLabel,
+            [scoped.label]: drawingStrokes,
+          };
+          subproblemDrawingsByLabel = nextDrawings;
 
-        void updateProblemUserDrawingLocal({
-          userId,
-          id: problem.id,
-          userDrawing: toPersistedDrawingPayload(serialized),
-        });
+          const serialized = serializeSubproblemDrawings({
+            labels: subproblemLabels,
+            drawingsByLabel: nextDrawings,
+          });
+
+          void updateProblemUserDrawingLocal({
+            userId,
+            id: problem.id,
+            userDrawing: toPersistedDrawingPayload(serialized),
+          });
+        }
         return;
       }
 
@@ -471,9 +515,19 @@
 
       const scoped = parseSubproblemScopedId(payload.id);
 
+      if (scoped) {
+        if (problem && scoped.baseProblemId === problem.id && hasSubproblemLayout) {
+          subproblemInputModesByLabel = {
+            ...subproblemInputModesByLabel,
+            [scoped.label]: payload.inputMode,
+          };
+        }
+        return;
+      }
+
       void updateProblemInputModeLocal({
         userId,
-        id: scoped?.baseProblemId ?? payload.id,
+        id: payload.id,
         inputMode: payload.inputMode,
       });
     },
@@ -484,9 +538,21 @@
 
       const scoped = parseSubproblemScopedId(payload.id);
 
+      if (scoped) {
+        if (problem && scoped.baseProblemId === problem.id && hasSubproblemLayout) {
+          subproblemDrawingBoardHeightsByLabel = {
+            ...subproblemDrawingBoardHeightsByLabel,
+            [scoped.label]: normalizeSubproblemDrawingBoardHeight(
+              payload.drawingBoardHeight,
+            ),
+          };
+        }
+        return;
+      }
+
       void updateProblemDrawingBoardHeightLocal({
         userId,
-        id: scoped?.baseProblemId ?? payload.id,
+        id: payload.id,
         drawingBoardHeight: payload.drawingBoardHeight,
       });
     },
@@ -532,7 +598,7 @@
     Problem is not available offline yet.
   </div>
 {:else if problem}
-  <div class="w-full py-6">
+  <div class="w-full py-6 [&_img]:mx-auto">
     <div class="mx-auto flex max-w-3xl flex-col gap-6 px-3 sm:px-4">
       {#if !hasSubproblemLayout}
         <ProblemStatement statement={problem.statement} />
@@ -575,34 +641,37 @@
       {/if}
 
       {#if !hasSubproblemLayout}
-        <ProblemSubmission
-          problemId={problem.id}
-          problemState={problem.state}
-          statement={problem.statement}
-          agentSolution={problem.agentSolution}
-          persistedUserSolution={problem.userSolution}
-          persistedUserDrawing={problem.userDrawing}
-          persistedInputMode={problem.lastInputMode}
-          persistedDrawingBoardHeight={problem.drawingBoardHeight}
-          onSaveUserSolution={submissionHandlers.onSaveUserSolution}
-          onSaveUserDrawing={submissionHandlers.onSaveUserDrawing}
-          onSaveInputMode={submissionHandlers.onSaveInputMode}
-          onSaveDrawingBoardHeight={submissionHandlers.onSaveDrawingBoardHeight}
-          onCheckAnswer={submissionHandlers.onCheckAnswer}
-        />
+        {#key problem.id}
+          <ProblemSubmission
+            problemId={problem.id}
+            problemState={problem.state}
+            statement={problem.statement}
+            agentSolution={problem.agentSolution}
+            persistedUserSolution={problem.userSolution}
+            persistedUserDrawing={problem.userDrawing}
+            persistedInputMode={problem.lastInputMode}
+            persistedDrawingBoardHeight={problem.drawingBoardHeight}
+            onSaveUserSolution={submissionHandlers.onSaveUserSolution}
+            onSaveUserDrawing={submissionHandlers.onSaveUserDrawing}
+            onSaveInputMode={submissionHandlers.onSaveInputMode}
+            onSaveDrawingBoardHeight={submissionHandlers.onSaveDrawingBoardHeight}
+            onCheckAnswer={submissionHandlers.onCheckAnswer}
+          />
 
-        <ProblemHints
-          hintSteps={problem.hintSteps}
-          agentSolution={problem.agentSolution}
-        />
+          <ProblemHints
+            hintSteps={problem.hintSteps}
+            agentSolution={problem.agentSolution}
+          />
+        {/key}
       {/if}
     </div>
 
-    {#if hasSubproblemLayout}
+    {#if hasSubproblemLayout && hydratedSubproblemSignature !== null}
       <div class="pb-8 pt-3 sm:pt-4">
-        {#each subproblemLayout.parts as subpart (subpart.label)}
+        {#each subproblemLayout.parts as subpart (`${problem.id}:${subpart.label}`)}
           {@const scopedId = buildSubproblemScopedId(problem.id, subpart.label)}
           {@const guidance = subproblemGuidanceByLabel[subpart.label]}
+          {@const subpartLabel = subpart.label}
 
           <section class="w-full border-t border-border/70">
             <div class="mx-auto flex max-w-3xl flex-col gap-3 px-3 pb-6 pt-5 sm:px-4">
@@ -617,10 +686,12 @@
                 statement={subpart.statement}
                 agentSolution={guidance?.solution ?? null}
                 showSolutionLoadingPlaceholder={false}
-                persistedUserSolution={subproblemAnswersByLabel[subpart.label] ?? ""}
-                persistedUserDrawing={subproblemDrawingsByLabel[subpart.label] ?? []}
-                persistedInputMode={problem.lastInputMode}
-                persistedDrawingBoardHeight={problem.drawingBoardHeight}
+                persistedUserSolution={subproblemAnswersByLabel[subpartLabel] ?? ""}
+                persistedUserDrawing={subproblemDrawingsByLabel[subpartLabel] ?? []}
+                persistedInputMode={subproblemInputModesByLabel[subpartLabel] ??
+                  parseSubmissionMode(problem.lastInputMode)}
+                persistedDrawingBoardHeight={subproblemDrawingBoardHeightsByLabel[subpartLabel] ??
+                  normalizeSubproblemDrawingBoardHeight(problem.drawingBoardHeight)}
                 onSaveUserSolution={submissionHandlers.onSaveUserSolution}
                 onSaveUserDrawing={submissionHandlers.onSaveUserDrawing}
                 onSaveInputMode={submissionHandlers.onSaveInputMode}

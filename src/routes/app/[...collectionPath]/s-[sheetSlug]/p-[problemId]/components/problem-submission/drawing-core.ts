@@ -62,9 +62,25 @@ function isStrokeLike(value: unknown): value is Stroke {
 
 export function cloneStrokes(strokes: Stroke[]): Stroke[] {
   if (typeof structuredClone === "function") {
-    return structuredClone(strokes);
+    try {
+      return structuredClone(strokes);
+    } catch {
+      // Fall through to explicit cloning for non-cloneable proxy values.
+    }
   }
-  return JSON.parse(JSON.stringify(strokes)) as Stroke[];
+
+  return strokes.map((stroke) => ({
+    id: stroke.id,
+    points: stroke.points.map((point) => ({
+      x: point.x,
+      y: point.y,
+      pressure: point.pressure,
+    })),
+    color: stroke.color,
+    size: stroke.size,
+    pathData: stroke.pathData,
+    maxY: stroke.maxY,
+  }));
 }
 
 export function parseStoredStrokes(raw: unknown): Stroke[] {

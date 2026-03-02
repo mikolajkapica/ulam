@@ -211,7 +211,46 @@ function parseSubproblemSectionsFromStatement(statement: string) {
   };
 }
 
-const SUBPROBLEM_ANSWER_HEADING_PREFIX = "### Part ";
+const SUBPROBLEM_ANSWER_JSON_PREFIX = "__ULAM_SUBPROBLEM_ANSWERS_V1__";
+
+function parseLegacySubproblemAnswerMap(input: {
+  serialized: string;
+  labels: string[];
+  fallback: Record<string, string>;
+}) {
+  const headingRegex = /^### Part ([a-z])\s*$/gim;
+  const headings = Array.from(input.serialized.matchAll(headingRegex)).map((match) => ({
+    label: normalizeLabel(match[1] ?? ""),
+    start: match.index ?? 0,
+    end: (match.index ?? 0) + match[0].length,
+  }));
+
+  if (headings.length === 0) {
+    const first = input.labels[0];
+    if (!first) {
+      return input.fallback;
+    }
+
+    return {
+      ...input.fallback,
+      [first]: input.serialized,
+    };
+  }
+
+  const answers = { ...input.fallback };
+  const labelSet: Record<string, true> = Object.fromEntries(input.labels.map((label) => [label, true]));
+  for (let i = 0; i < headings.length; i += 1) {
+    const current = headings[i];
+    if (!labelSet[current.label]) {
+      continue;
+    }
+
+    const next = headings[i + 1];
+    answers[current.label] = input.serialized.slice(current.end, next?.start).trim();
+  }
+
+  return answers;
+}
 
 export function parseSubproblemAnswerMap(input: {
   serialized: string | null | undefined;
@@ -226,46 +265,31 @@ export function parseSubproblemAnswerMap(input: {
     return fallback;
   }
 
-  const headingRegex = /^### Part ([a-z])\s*$/gim;
-  const headings = Array.from(serialized.matchAll(headingRegex)).map((match) => ({
-    label: normalizeLabel(match[1] ?? ""),
-    start: match.index ?? 0,
-    end: (match.index ?? 0) + match[0].length,
-  }));
-
-  if (headings.length === 0) {
-    const first = input.labels[0];
-    if (!first) {
+  if (serialized.startsWith(SUBPROBLEM_ANSWER_JSON_PREFIX)) {
+    try {
+      const parsed = JSON.parse(serialized.slice(SUBPROBLEM_ANSWER_JSON_PREFIX.length)) as Record<string, string>;
+      const answers = { ...fallback };
+      for (const label of input.labels) {
+        if (typeof parsed[label] === "string") {
+          answers[label] = parsed[label];
+        }
+      }
+      return answers;
+    } catch {
       return fallback;
     }
-
-    return {
-      ...fallback,
-      [first]: serialized,
-    };
   }
 
-  const answers = { ...fallback };
-  const labelSet: Record<string, true> = Object.fromEntries(input.labels.map((label) => [label, true]));
-  for (let i = 0; i < headings.length; i += 1) {
-    const current = headings[i];
-    if (!labelSet[current.label]) {
-      continue;
-    }
-
-    const next = headings[i + 1];
-    answers[current.label] = serialized.slice(current.end, next?.start).trim();
-  }
-
-  return answers;
+  return parseLegacySubproblemAnswerMap({ serialized, labels: input.labels, fallback });
 }
 
 export function serializeSubproblemAnswerMap(input: {
   labels: string[];
   answers: Record<string, string>;
 }) {
-  return input.labels
-    .map((label) => `${SUBPROBLEM_ANSWER_HEADING_PREFIX}${label}\n${(input.answers[label] ?? "").trim()}`)
-    .join("\n\n")
-    .trim();
+  const map: Record<string, string> = {};
+  for (const label of input.labels) {
+    map[label] = (input.answers[label] ?? "").trim();
+  }
+  return `${SUBPROBLEM_ANSWER_JSON_PREFIX}${JSON.stringify(map)}`;
 }

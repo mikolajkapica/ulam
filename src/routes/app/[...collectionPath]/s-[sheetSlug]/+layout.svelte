@@ -198,9 +198,12 @@
     shouldPoll: () =>
       Boolean(
         userId &&
-        sheetWithProblems?.groups.some((group) =>
-          group.pending ||
-          group.items.some((problem) => isProblemStillProcessing(problem.state)),
+        sheetWithProblems?.groups.some(
+          (group) =>
+            group.pending ||
+            group.items.some((problem) =>
+              isProblemStillProcessing(problem.state),
+            ),
         ) &&
         syncState.status !== "offline",
       ),
@@ -238,9 +241,7 @@
     return isProblemInFlight(problemState);
   }
 
-  async function handleRetryExtraction(group: {
-    uploadId: string | null;
-  }) {
+  async function handleRetryExtraction(group: { uploadId: string | null }) {
     if (!userId || !group.uploadId || !sheetWithProblems?.sheet.id) {
       return;
     }
@@ -260,7 +261,6 @@
       },
     });
   }
-
 </script>
 
 {#if !sheetWithProblems && hasLoadedSheet && showSheetUnavailable}
@@ -272,7 +272,7 @@
   {@const groups = sheetWithProblems.groups}
 
   {#snippet problemList()}
-    <div class="flex h-full flex-col">
+    <div class="flex h-full flex-col bg-background">
       <ScrollArea class="flex-1">
         <div class="divide-y border-b">
           {#each groups as group (group.key)}
@@ -288,9 +288,7 @@
               {/if}
               <span class="truncate text-left">{group.label}</span>
               {#if group.pending}
-                <span class="ml-auto shrink-0 text-[10px]">
-                  Pending
-                </span>
+                <span class="ml-auto shrink-0 text-[10px]"> Pending </span>
               {:else if group.failed}
                 <span class="ml-auto shrink-0 text-[10px] text-destructive">
                   Failed
@@ -317,7 +315,9 @@
                     )}
                   >
                     <div class="flex items-center min-w-0">
-                      <p class="text-sm overflow-hidden whitespace-nowrap truncate">
+                      <p
+                        class="text-sm overflow-hidden whitespace-nowrap"
+                      >
                         {problem.title}
                       </p>
                     </div>
@@ -366,10 +366,7 @@
 
   <div class="flex min-h-screen flex-col">
     <div class="md:hidden">
-      <Drawer.Root
-        bind:open={isDrawerOpen}
-        shouldScaleBackground={false}
-      >
+      <Drawer.Root bind:open={isDrawerOpen} shouldScaleBackground={false}>
         <Drawer.Content class="z-[60] h-[72dvh] max-h-[85dvh] md:hidden">
           <div class="h-full overflow-hidden">
             {@render problemList()}
@@ -435,7 +432,7 @@
           maxSize={40}
         >
           <aside class="sticky top-0 h-screen flex flex-col border-r">
-            <header class="flex shrink-0 items-center border-b p-2">
+            <header class="flex shrink-0 items-center border-b p-2 bg-background">
               <a
                 href={resolve("/app/[...collectionPath]", {
                   collectionPath,

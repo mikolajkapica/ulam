@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { beforeNavigate } from "$app/navigation";
   import { mathjax } from "$lib/mathjax";
   import { Button } from "$lib/components/ui/button";
   import * as Tooltip from "$lib/components/ui/tooltip";
@@ -145,16 +146,38 @@
       return draft.userSolution.trim().length > 0;
     });
 
+    function flushDraft(problemIdToSave: string) {
+      void onSaveUserSolution({
+        id: problemIdToSave,
+        userSolution: draft.userSolution,
+      });
+      void onSaveUserDrawing({
+        id: problemIdToSave,
+        drawingStrokes: draft.drawingStrokes,
+      });
+      void onSaveInputMode({
+        id: problemIdToSave,
+        inputMode: draft.inputMode,
+      });
+    }
+
     $effect(() => {
       const currentSource = source();
       if (currentSource.id === activeProblemId) {
         return;
       }
 
+      flushDraft(activeProblemId);
       activeProblemId = currentSource.id;
       draft.userSolution = currentSource.userSolution ?? "";
       draft.drawingStrokes = parseStoredStrokes(currentSource.userDrawing);
       draft.inputMode = parseSubmissionMode(currentSource.lastInputMode);
+    });
+
+    $effect(() => {
+      return () => {
+        flushDraft(activeProblemId);
+      };
     });
 
     $effect(() => {
@@ -221,6 +244,9 @@
       },
       get hasSubmissionContent() {
         return hasSubmissionContent;
+      },
+      flush() {
+        flushDraft(activeProblemId);
       },
     };
   }
@@ -298,6 +324,10 @@
     onSaveInputMode: (
       input: Parameters<ProblemDraftSaveHandlers["onSaveInputMode"]>[0],
     ) => onSaveInputMode(input),
+  });
+
+  beforeNavigate(() => {
+    draftModel.flush();
   });
 
   let isChecking = $state(false);
