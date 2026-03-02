@@ -1,3 +1,27 @@
+function defineStringEnum<const TValues extends Record<string, string>>(
+  valuesByKey: TValues,
+) {
+  type TValue = TValues[keyof TValues];
+
+  const values = Object.values(valuesByKey) as TValue[];
+  const [first, ...rest] = values;
+  if (!first) {
+    throw new Error("String enum definition must include at least one value");
+  }
+
+  const tuple = [first, ...rest] as [TValue, ...TValue[]];
+  const valueSet = new Set<TValue>(tuple);
+
+  const isValue = (value: unknown): value is TValue =>
+    typeof value === "string" && valueSet.has(value as TValue);
+
+  return {
+    values: tuple,
+    valueSet,
+    isValue,
+  };
+}
+
 export const DEFAULT_INPUT_MODE = {
   TEXT: "text",
   HANDWRITING: "handwriting",
@@ -6,10 +30,9 @@ export const DEFAULT_INPUT_MODE = {
 export type DefaultInputMode =
   (typeof DEFAULT_INPUT_MODE)[keyof typeof DEFAULT_INPUT_MODE];
 
-export const DEFAULT_INPUT_MODE_VALUES = Object.values(DEFAULT_INPUT_MODE) as [
-  DefaultInputMode,
-  ...DefaultInputMode[],
-];
+const defaultInputModeEnum = defineStringEnum(DEFAULT_INPUT_MODE);
+
+export const DEFAULT_INPUT_MODE_VALUES = defaultInputModeEnum.values;
 
 export const DEFAULT_HIGHLIGHTING_MODE = {
   TEXT: "text",
@@ -20,9 +43,9 @@ export const DEFAULT_HIGHLIGHTING_MODE = {
 export type DefaultHighlightingMode =
   (typeof DEFAULT_HIGHLIGHTING_MODE)[keyof typeof DEFAULT_HIGHLIGHTING_MODE];
 
-export const DEFAULT_HIGHLIGHTING_MODE_VALUES = Object.values(
-  DEFAULT_HIGHLIGHTING_MODE,
-) as [DefaultHighlightingMode, ...DefaultHighlightingMode[]];
+const defaultHighlightingModeEnum = defineStringEnum(DEFAULT_HIGHLIGHTING_MODE);
+
+export const DEFAULT_HIGHLIGHTING_MODE_VALUES = defaultHighlightingModeEnum.values;
 
 export const PROBLEM_STATE = {
   PENDING: "pending",
@@ -34,10 +57,9 @@ export const PROBLEM_STATE = {
 
 export type ProblemState = (typeof PROBLEM_STATE)[keyof typeof PROBLEM_STATE];
 
-export const PROBLEM_STATE_VALUES = Object.values(PROBLEM_STATE) as [
-  ProblemState,
-  ...ProblemState[],
-];
+const problemStateEnum = defineStringEnum(PROBLEM_STATE);
+
+export const PROBLEM_STATE_VALUES = problemStateEnum.values;
 
 export const PROBLEM_IN_FLIGHT_STATES = new Set<ProblemState>([
   PROBLEM_STATE.PENDING,
@@ -53,10 +75,9 @@ export const SHEET_STATE = {
 
 export type SheetState = (typeof SHEET_STATE)[keyof typeof SHEET_STATE];
 
-export const SHEET_STATE_VALUES = Object.values(SHEET_STATE) as [
-  SheetState,
-  ...SheetState[],
-];
+const sheetStateEnum = defineStringEnum(SHEET_STATE);
+
+export const SHEET_STATE_VALUES = sheetStateEnum.values;
 
 export const SUBMISSION_MODE = {
   TEXT: "text",
@@ -66,18 +87,21 @@ export const SUBMISSION_MODE = {
 export type SubmissionMode =
   (typeof SUBMISSION_MODE)[keyof typeof SUBMISSION_MODE];
 
-export const SUBMISSION_MODE_VALUES = Object.values(SUBMISSION_MODE) as [
-  SubmissionMode,
-  ...SubmissionMode[],
-];
+const submissionModeEnum = defineStringEnum(SUBMISSION_MODE);
 
-export function isProblemInFlight(state: ProblemState | null | undefined) {
+export const SUBMISSION_MODE_VALUES = submissionModeEnum.values;
+
+export function isSubmissionMode(value: unknown): value is SubmissionMode {
+  return submissionModeEnum.isValue(value);
+}
+
+export function isProblemInFlight(state: ProblemState | null | undefined): boolean {
   return state ? PROBLEM_IN_FLIGHT_STATES.has(state) : false;
 }
 
 export function parseSubmissionMode(
   raw: unknown,
   fallback: SubmissionMode = SUBMISSION_MODE.TEXT,
-) {
-  return raw === SUBMISSION_MODE.DRAW ? SUBMISSION_MODE.DRAW : fallback;
+): SubmissionMode {
+  return isSubmissionMode(raw) ? raw : fallback;
 }

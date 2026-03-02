@@ -11,6 +11,7 @@
   } from "@lucide/svelte";
   import { Button } from "$lib/components/ui/button";
   import { cn } from "$lib/utils";
+  import { hslToHex } from "$lib/utils/colors";
   import {
     Popover,
     PopoverContent,
@@ -32,19 +33,6 @@
 
   const hues = [0, 25, 45, 60, 110, 160, 190, 220, 260, 300];
   const lightnesses = [90, 80, 70, 60, 50, 40, 30, 20, 10, 5];
-
-  function hslToHex(h: number, s: number, l: number) {
-    l /= 100;
-    const a = (s * Math.min(l, 1 - l)) / 100;
-    const f = (n: number) => {
-      const k = (n + h / 30) % 12;
-      const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
-      return Math.round(255 * color)
-        .toString(16)
-        .padStart(2, "0");
-    };
-    return `#${f(0)}${f(8)}${f(4)}`;
-  }
 
   const colorGrid = $derived.by(() => {
     const grid = [];

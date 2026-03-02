@@ -1,29 +1,22 @@
 import { getDb, schema } from "$lib/server/db";
 import { eq } from "drizzle-orm";
 import { getDefaultUserSettings } from "$lib/features/settings/shared/defaults";
-import type { UpdateUserSettingsInput } from "$lib/features/settings/server/types";
-
-function buildSettingsPatch(input: UpdateUserSettingsInput) {
-  const patch: UpdateUserSettingsInput = {};
-
-  if (input.defaultInputMode !== undefined) {
-    patch.defaultInputMode = input.defaultInputMode;
-  }
-
-  if (input.defaultHighlighting !== undefined) {
-    patch.defaultHighlighting = input.defaultHighlighting;
-  }
-
-  return patch;
-}
+import {
+  hasChanges,
+  pickDefined,
+} from "$lib/features/settings/shared/patch";
+import type {
+  UpdateUserSettingsInput,
+  UserSettingsRecord,
+} from "$lib/features/settings/shared/types";
 
 export async function updateUserSettingsByUserId(
   userId: string,
   input: UpdateUserSettingsInput,
   db = getDb(),
 ) {
-  const patch = buildSettingsPatch(input);
-  if (Object.keys(patch).length === 0) {
+  const patch = pickDefined(input);
+  if (!hasChanges(patch)) {
     return;
   }
 
@@ -36,7 +29,10 @@ export async function updateUserSettingsByUserId(
     });
 }
 
-export async function getUserSettingsByUserId(userId: string, db = getDb()) {
+export async function getUserSettingsByUserId(
+  userId: string,
+  db = getDb(),
+): Promise<UserSettingsRecord | null> {
   return (
     (await db
       .select()
@@ -49,7 +45,7 @@ export async function getUserSettingsByUserId(userId: string, db = getDb()) {
 export async function getOrDefaultUserSettingsByUserId(
   userId: string,
   db = getDb(),
-) {
+): Promise<UserSettingsRecord> {
   return (await getUserSettingsByUserId(userId, db)) ??
     getDefaultUserSettings(userId);
 }

@@ -1,8 +1,7 @@
-import { error, isHttpError, json } from "@sveltejs/kit";
+import { isHttpError, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import type { MutationV1 } from "replicache";
 import * as v from "valibot";
-import { REPLICACHE_SCHEMA_VERSION } from "$lib/mutators";
 import {
   ReplicacheMutationClientError,
   applyReplicacheMutationForUser,
@@ -10,6 +9,12 @@ import {
   isKnownMutationName,
   setLastMutationIdForClient,
 } from "$lib/features/sync/server/replicache";
+import {
+  getReplicacheUserIdOrThrow,
+  parseJsonBody,
+  parsePayload,
+  validateRequestVersions,
+} from "$lib/features/sync/server/http";
 
 const mutationSchema = v.object({
   id: v.number(),
@@ -31,15 +36,6 @@ const PERMANENT_MUTATION_HTTP_ERROR_STATUSES = new Set([
   400, 401, 403, 404, 409, 422,
 ]);
 
-function getUserIdOrThrow(locals: App.Locals) {
-  const userId = locals.user?.id;
-  if (!userId) {
-    throw error(401, "Authentication required");
-  }
-
-  return userId;
-}
-
 function isPermanentMutationError(errorValue: unknown) {
   if (errorValue instanceof ReplicacheMutationClientError) {
     return true;
@@ -57,34 +53,27 @@ function isPermanentMutationError(errorValue: unknown) {
 }
 
 export const POST: RequestHandler = async ({ request, locals }) => {
-  const userId = getUserIdOrThrow(locals);
+  const userId = getReplicacheUserIdOrThrow(locals);
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: "Invalid JSON body" }, { status: 400 });
+  const jsonBody = await parseJsonBody(request);
+  if (!jsonBody.success) {
+    return jsonBody.response;
   }
 
-  const parsed = v.safeParse(pushRequestSchema, body);
-  if (!parsed.success) {
-    return json({ error: "Invalid push payload" }, { status: 400 });
+  const parsedPayload = parsePayload(pushRequestSchema, jsonBody.body, "push");
+  if (!parsedPayload.success) {
+    return parsedPayload.response;
   }
 
-  const pushRequest = parsed.output;
-
-  if (pushRequest.pushVersion !== 1) {
-    return json({
-      error: "VersionNotSupported",
-      versionType: "push",
-    });
-  }
-
-  if (pushRequest.schemaVersion !== REPLICACHE_SCHEMA_VERSION) {
-    return json({
-      error: "VersionNotSupported",
-      versionType: "schema",
-    });
+  const pushRequest = parsedPayload.output;
+  const versionError = validateRequestVersions({
+    requestVersion: pushRequest.pushVersion,
+    expectedRequestVersion: 1,
+    requestVersionType: "push",
+    schemaVersion: pushRequest.schemaVersion,
+  });
+  if (versionError) {
+    return versionError;
   }
 
   for (const mutation of pushRequest.mutations) {

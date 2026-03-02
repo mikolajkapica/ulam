@@ -22,8 +22,8 @@
     getProblemIdParam,
     getSheetSlugParam,
   } from "$lib/features/sync/client/route-params";
+  import { usePollingRefresh } from "$lib/features/sync/client/polling.svelte";
   import { runRemoteAction } from "$lib/utils";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import type { ComponentProps } from "svelte";
   import { toast } from "svelte-sonner";
   import ProblemHints from "./components/problem-hints.svelte";

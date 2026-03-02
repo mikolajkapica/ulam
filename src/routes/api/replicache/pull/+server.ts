@@ -1,9 +1,14 @@
-import { error, json } from "@sveltejs/kit";
+import { json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import type { PullResponseV1 } from "replicache";
 import * as v from "valibot";
-import { REPLICACHE_SCHEMA_VERSION } from "$lib/mutators";
 import { buildPullResponseForUser } from "$lib/features/sync/server/replicache";
+import {
+  getReplicacheUserIdOrThrow,
+  parseJsonBody,
+  parsePayload,
+  validateRequestVersions,
+} from "$lib/features/sync/server/http";
 
 const pullRequestSchema = v.object({
   pullVersion: v.number(),
@@ -13,44 +18,28 @@ const pullRequestSchema = v.object({
   cookie: v.unknown(),
 });
 
-function getUserIdOrThrow(locals: App.Locals) {
-  const userId = locals.user?.id;
-  if (!userId) {
-    throw error(401, "Authentication required");
-  }
-
-  return userId;
-}
-
 export const POST: RequestHandler = async ({ request, locals }) => {
-  const userId = getUserIdOrThrow(locals);
+  const userId = getReplicacheUserIdOrThrow(locals);
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: "Invalid JSON body" }, { status: 400 });
+  const jsonBody = await parseJsonBody(request);
+  if (!jsonBody.success) {
+    return jsonBody.response;
   }
 
-  const parsed = v.safeParse(pullRequestSchema, body);
-  if (!parsed.success) {
-    return json({ error: "Invalid pull payload" }, { status: 400 });
+  const parsedPayload = parsePayload(pullRequestSchema, jsonBody.body, "pull");
+  if (!parsedPayload.success) {
+    return parsedPayload.response;
   }
 
-  const pullRequest = parsed.output;
-
-  if (pullRequest.pullVersion !== 1) {
-    return json({
-      error: "VersionNotSupported",
-      versionType: "pull",
-    });
-  }
-
-  if (pullRequest.schemaVersion !== REPLICACHE_SCHEMA_VERSION) {
-    return json({
-      error: "VersionNotSupported",
-      versionType: "schema",
-    });
+  const pullRequest = parsedPayload.output;
+  const versionError = validateRequestVersions({
+    requestVersion: pullRequest.pullVersion,
+    expectedRequestVersion: 1,
+    requestVersionType: "pull",
+    schemaVersion: pullRequest.schemaVersion,
+  });
+  if (versionError) {
+    return versionError;
   }
 
   const response: PullResponseV1 = await buildPullResponseForUser({

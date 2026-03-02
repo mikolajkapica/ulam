@@ -1,7 +1,7 @@
 import type { RequestHandler } from "./$types";
-import { json, error } from "@sveltejs/kit";
-import { env } from "$env/dynamic/private";
+import { json } from "@sveltejs/kit";
 import Stripe from "stripe";
+import { getStripeWebhookSecret } from "$lib/features/billing/server/config";
 import { createStripeClient } from "$lib/features/billing/server/stripe";
 import {
   getPayloadDebugInfo,
@@ -28,10 +28,7 @@ export const POST: RequestHandler = async ({ request }) => {
   }
 
   const stripe = createStripeClient();
-  const webhookSecret = env.STRIPE_WEBHOOK_SECRET;
-  if (typeof webhookSecret !== "string" || webhookSecret.length === 0) {
-    throw error(500, "Missing STRIPE_WEBHOOK_SECRET");
-  }
+  const webhookSecret = getStripeWebhookSecret();
   const payload = await request.text();
 
   if (debugEnabled) {

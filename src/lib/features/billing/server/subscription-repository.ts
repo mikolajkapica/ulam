@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "$lib/server/db";
 import { throwIfBillingNotInitialized } from "$lib/features/billing/server/billing-errors";
+import type { BillingSubscriptionStatus } from "$lib/features/billing/server/subscription-status";
 
 export type SubscriptionRow = typeof schema.subscription.$inferSelect;
 
@@ -9,36 +10,26 @@ export type UpsertSubscriptionInput = {
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
   stripePriceId: string | null;
-  status: string;
+  status: BillingSubscriptionStatus;
   currentPeriodEnd: number | null;
   cancelAtPeriodEnd: boolean;
 };
 
-async function findByUserId(userId: string) {
-  const db = getDb();
-  return (
-    (await db.query.subscription.findFirst({
-      where: eq(schema.subscription.userId, userId),
-    })) ?? null
-  );
-}
+type SubscriptionLookup =
+  | { type: "userId"; value: string }
+  | { type: "stripeSubscriptionId"; value: string }
+  | { type: "stripeCustomerId"; value: string };
 
-async function findByStripeSubscriptionId(stripeSubscriptionId: string) {
+async function findByLookup(lookup: SubscriptionLookup) {
   const db = getDb();
-  return (
-    (await db.query.subscription.findFirst({
-      where: eq(schema.subscription.stripeSubscriptionId, stripeSubscriptionId),
-    })) ?? null
-  );
-}
+  const where =
+    lookup.type === "userId"
+      ? eq(schema.subscription.userId, lookup.value)
+      : lookup.type === "stripeSubscriptionId"
+        ? eq(schema.subscription.stripeSubscriptionId, lookup.value)
+        : eq(schema.subscription.stripeCustomerId, lookup.value);
 
-async function findByStripeCustomerId(stripeCustomerId: string) {
-  const db = getDb();
-  return (
-    (await db.query.subscription.findFirst({
-      where: eq(schema.subscription.stripeCustomerId, stripeCustomerId),
-    })) ?? null
-  );
+  return (await db.query.subscription.findFirst({ where })) ?? null;
 }
 
 export async function getSubscriptionByUserId(
@@ -46,7 +37,10 @@ export async function getSubscriptionByUserId(
   options: { allowMissingTable?: boolean } = {},
 ): Promise<SubscriptionRow | null> {
   try {
-    return await findByUserId(userId);
+    return await findByLookup({
+      type: "userId",
+      value: userId,
+    });
   } catch (err) {
     throwIfBillingNotInitialized(err, {
       allowMissingTable: options.allowMissingTable,
@@ -55,25 +49,38 @@ export async function getSubscriptionByUserId(
   }
 }
 
+export async function getSubscriptionByUserIdSafe(userId: string) {
+  return getSubscriptionByUserId(userId, {
+    allowMissingTable: true,
+  });
+}
+
 async function findExistingForUpsert(input: UpsertSubscriptionInput) {
   if (input.userId) {
-    const byUserId = await findByUserId(input.userId);
+    const byUserId = await findByLookup({
+      type: "userId",
+      value: input.userId,
+    });
     if (byUserId) {
       return byUserId;
     }
   }
 
   if (input.stripeSubscriptionId) {
-    const bySubscription = await findByStripeSubscriptionId(
-      input.stripeSubscriptionId,
-    );
+    const bySubscription = await findByLookup({
+      type: "stripeSubscriptionId",
+      value: input.stripeSubscriptionId,
+    });
     if (bySubscription) {
       return bySubscription;
     }
   }
 
   if (input.stripeCustomerId) {
-    const byCustomer = await findByStripeCustomerId(input.stripeCustomerId);
+    const byCustomer = await findByLookup({
+      type: "stripeCustomerId",
+      value: input.stripeCustomerId,
+    });
     if (byCustomer) {
       return byCustomer;
     }
@@ -131,4 +138,10 @@ export async function upsertSubscription(
       allowMissingTable: options.allowMissingTable,
     });
   }
+}
+
+export async function upsertSubscriptionSafe(input: UpsertSubscriptionInput) {
+  return upsertSubscription(input, {
+    allowMissingTable: true,
+  });
 }

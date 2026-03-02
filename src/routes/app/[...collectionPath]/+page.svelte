@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, type Component } from "svelte";
   import { resolve } from "$app/paths";
   import ChangeCollectionColorDialog from "./components/change-collection-color-dialog.svelte";
   import CollectionsSection from "./components/collections-section.svelte";
@@ -610,6 +610,6 @@
 {/if}
 
 {#if activeDialog}
-  {@const ActiveDialogComponent = activeDialog.component}
+  {@const ActiveDialogComponent = activeDialog.component as Component<Record<string, unknown>>}
   <ActiveDialogComponent {...activeDialog.props} />
 {/if}

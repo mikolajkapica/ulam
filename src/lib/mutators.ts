@@ -18,7 +18,14 @@ import {
   replaceLeafSlug,
   replacePathPrefix,
 } from "$lib/features/collections/shared/path";
-import { getDefaultUserSettings } from "$lib/features/settings/shared/defaults";
+import {
+  getDefaultUserSettings,
+  mergeUserSettings,
+} from "$lib/features/settings/shared/defaults";
+import {
+  hasChanges,
+  pickDefined,
+} from "$lib/features/settings/shared/patch";
 import { slugify } from "$lib/utils/path";
 
 export const REPLICACHE_SCHEMA_VERSION = "1";
@@ -813,7 +820,12 @@ async function settingsUpdate(tx: WriteTransaction, raw: unknown) {
   const args = v.parse(settingsUpdateArgsSchema, raw);
   const userId = getUserIdFromArgs(args);
 
-  if (args.defaultInputMode === undefined && args.defaultHighlighting === undefined) {
+  const patch = pickDefined({
+    defaultInputMode: args.defaultInputMode,
+    defaultHighlighting: args.defaultHighlighting,
+  });
+
+  if (!hasChanges(patch)) {
     return;
   }
 
@@ -821,11 +833,7 @@ async function settingsUpdate(tx: WriteTransaction, raw: unknown) {
     parseUserSettingsRecord(await tx.get(userSettingsKey(userId))) ??
     getDefaultUserSettings(userId);
 
-  const updated = assertUserSettingsRecord({
-    userId,
-    defaultInputMode: args.defaultInputMode ?? existing.defaultInputMode,
-    defaultHighlighting: args.defaultHighlighting ?? existing.defaultHighlighting,
-  });
+  const updated = assertUserSettingsRecord(mergeUserSettings(existing, patch));
 
   await tx.set(userSettingsKey(userId), updated);
   await bumpLocalVersion(tx);

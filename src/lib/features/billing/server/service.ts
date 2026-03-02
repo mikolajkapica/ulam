@@ -1,11 +1,18 @@
-import { env } from "$env/dynamic/private";
 import { error } from "@sveltejs/kit";
+import {
+  buildBillingReturnUrl,
+  buildCheckoutUrls,
+  getStripePortalConfigurationId,
+  getStripeSubscriptionPriceId,
+} from "$lib/features/billing/server/config";
 import { createStripeClient } from "$lib/features/billing/server/stripe";
 import {
   getSubscriptionByUserId,
+  getSubscriptionByUserIdSafe,
   upsertSubscription,
 } from "$lib/features/billing/server/subscription-repository";
 import {
+  BILLING_PENDING_CHECKOUT_STATUS,
   hasOngoingSubscriptionStatus,
   isActiveSubscriptionStatus,
 } from "$lib/features/billing/server/subscription-status";
@@ -22,29 +29,6 @@ const DEFAULT_BILLING = {
   currentPeriodEnd: null,
   isActiveSubscription: false,
 };
-
-function getStripePriceId() {
-  const priceId = env.STRIPE_SUBSCRIPTION_PRICE_ID;
-
-  if (typeof priceId !== "string" || priceId.length === 0) {
-    throw error(500, "Missing STRIPE_SUBSCRIPTION_PRICE_ID");
-  }
-
-  return priceId;
-}
-
-function buildCheckoutUrls(origin: string) {
-  const successUrl = new URL("/app", origin);
-  successUrl.searchParams.set("billing", "success");
-
-  const cancelUrl = new URL("/app", origin);
-  cancelUrl.searchParams.set("billing", "canceled");
-
-  return {
-    successUrl: successUrl.toString(),
-    cancelUrl: cancelUrl.toString(),
-  };
-}
 
 async function resolveStripeCustomerId(input: {
   existingStripeCustomerId: string | null;
@@ -67,9 +51,7 @@ async function resolveStripeCustomerId(input: {
 }
 
 export async function getBillingSummaryForUser(userId: string) {
-  const subscription = await getSubscriptionByUserId(userId, {
-    allowMissingTable: true,
-  });
+  const subscription = await getSubscriptionByUserIdSafe(userId);
 
   return {
     ...DEFAULT_BILLING,
@@ -91,7 +73,7 @@ export async function createStripeCheckoutSessionForUser(
   }
 
   const stripe = createStripeClient();
-  const priceId = getStripePriceId();
+  const priceId = getStripeSubscriptionPriceId();
   const customerId = await resolveStripeCustomerId({
     existingStripeCustomerId: existing?.stripeCustomerId ?? null,
     user,
@@ -131,7 +113,7 @@ export async function createStripeCheckoutSessionForUser(
     stripeCustomerId: customerId,
     stripeSubscriptionId: existing?.stripeSubscriptionId ?? null,
     stripePriceId: priceId,
-    status: "pending_checkout",
+    status: BILLING_PENDING_CHECKOUT_STATUS,
     currentPeriodEnd: existing?.currentPeriodEnd ?? null,
     cancelAtPeriodEnd: existing?.cancelAtPeriodEnd ?? false,
   });
@@ -147,12 +129,8 @@ export async function createStripePortalSessionForUser(user: BillingAuthUser) {
     throw error(409, "No Stripe customer found. Start a subscription first.");
   }
 
-  const portalConfigurationId =
-    typeof env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID === "string" &&
-    env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID.length > 0
-      ? env.STRIPE_BILLING_PORTAL_CONFIGURATION_ID
-      : null;
-  const returnUrl = new URL("/app", user.origin).toString();
+  const portalConfigurationId = getStripePortalConfigurationId();
+  const returnUrl = buildBillingReturnUrl(user.origin);
 
   const portalSession = await stripe.billingPortal.sessions.create({
     customer: subscription.stripeCustomerId,

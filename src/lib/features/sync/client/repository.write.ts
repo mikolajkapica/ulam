@@ -7,6 +7,87 @@ import type {
 } from "$lib/domain";
 import { SHEET_STATE, type SheetState } from "$lib/domain";
 
+type MutationInputByName = {
+  collectionCreate: {
+    userId: string;
+    id: string;
+    name: string;
+    parentPath: string;
+    colorHue: number;
+    createdAt: number;
+  };
+  collectionUpdate: {
+    userId: string;
+    id: string;
+    newName?: string;
+    newColorHue?: number;
+  };
+  collectionDelete: {
+    userId: string;
+    id: string;
+  };
+  sheetCreate: {
+    userId: string;
+    id: string;
+    name: string;
+    collectionId: string;
+    state: SheetState;
+    createdAt: number;
+  };
+  sheetUpdate: {
+    userId: string;
+    id: string;
+    newCollectionId?: string | null;
+    newName?: string;
+  };
+  sheetDelete: {
+    userId: string;
+    id: string;
+  };
+  problemUpdateUserSolution: {
+    userId: string;
+    id: string;
+    userSolution: string;
+  };
+  problemUpdateUserDrawing: {
+    userId: string;
+    id: string;
+    userDrawing: JSONValue[];
+  };
+  problemUpdateInputMode: {
+    userId: string;
+    id: string;
+    inputMode: SubmissionMode;
+  };
+  problemUpdateDrawingBoardHeight: {
+    userId: string;
+    id: string;
+    drawingBoardHeight: number;
+  };
+  settingsUpdate: {
+    userId: string;
+    defaultInputMode?: DefaultInputMode;
+    defaultHighlighting?: DefaultHighlightingMode;
+  };
+};
+
+async function invokeMutation<TName extends keyof MutationInputByName>(
+  mutationName: TName,
+  input: MutationInputByName[TName],
+) {
+  await mutateWithReplicache(async (replicache) => {
+    const mutation = (
+      replicache.mutate as Record<string, (args: unknown) => Promise<void>>
+    )[mutationName];
+
+    if (typeof mutation !== "function") {
+      throw new Error(`Unknown local mutation: ${String(mutationName)}`);
+    }
+
+    await mutation(input);
+  });
+}
+
 export async function createCollectionLocal(input: {
   userId: string;
   name: string;
@@ -16,15 +97,13 @@ export async function createCollectionLocal(input: {
 }) {
   const id = crypto.randomUUID();
 
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.collectionCreate({
-      userId: input.userId,
-      id,
-      name: input.name,
-      parentPath: input.parentPath,
-      colorHue: input.colorHue,
-      createdAt: input.createdAt,
-    });
+  await invokeMutation("collectionCreate", {
+    userId: input.userId,
+    id,
+    name: input.name,
+    parentPath: input.parentPath,
+    colorHue: input.colorHue,
+    createdAt: input.createdAt,
   });
 
   return id;
@@ -36,22 +115,18 @@ export async function updateCollectionLocal(input: {
   newName?: string;
   newColorHue?: number;
 }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.collectionUpdate({
-      userId: input.userId,
-      id: input.id,
-      newName: input.newName,
-      newColorHue: input.newColorHue,
-    });
+  await invokeMutation("collectionUpdate", {
+    userId: input.userId,
+    id: input.id,
+    newName: input.newName,
+    newColorHue: input.newColorHue,
   });
 }
 
 export async function deleteCollectionLocal(input: { userId: string; id: string }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.collectionDelete({
-      userId: input.userId,
-      id: input.id,
-    });
+  await invokeMutation("collectionDelete", {
+    userId: input.userId,
+    id: input.id,
   });
 }
 
@@ -63,15 +138,13 @@ export async function createSheetLocal(input: {
   state?: SheetState;
   createdAt?: number;
 }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.sheetCreate({
-      userId: input.userId,
-      id: input.id ?? crypto.randomUUID(),
-      name: input.name,
-      collectionId: input.collectionId,
-      state: input.state ?? SHEET_STATE.READY,
-      createdAt: input.createdAt ?? Date.now(),
-    });
+  await invokeMutation("sheetCreate", {
+    userId: input.userId,
+    id: input.id ?? crypto.randomUUID(),
+    name: input.name,
+    collectionId: input.collectionId,
+    state: input.state ?? SHEET_STATE.READY,
+    createdAt: input.createdAt ?? Date.now(),
   });
 }
 
@@ -81,22 +154,18 @@ export async function updateSheetLocal(input: {
   newCollectionId?: string | null;
   newName?: string;
 }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.sheetUpdate({
-      userId: input.userId,
-      id: input.id,
-      newCollectionId: input.newCollectionId,
-      newName: input.newName,
-    });
+  await invokeMutation("sheetUpdate", {
+    userId: input.userId,
+    id: input.id,
+    newCollectionId: input.newCollectionId,
+    newName: input.newName,
   });
 }
 
 export async function deleteSheetLocal(input: { userId: string; id: string }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.sheetDelete({
-      userId: input.userId,
-      id: input.id,
-    });
+  await invokeMutation("sheetDelete", {
+    userId: input.userId,
+    id: input.id,
   });
 }
 
@@ -105,12 +174,10 @@ export async function updateProblemUserSolutionLocal(input: {
   id: string;
   userSolution: string;
 }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.problemUpdateUserSolution({
-      userId: input.userId,
-      id: input.id,
-      userSolution: input.userSolution,
-    });
+  await invokeMutation("problemUpdateUserSolution", {
+    userId: input.userId,
+    id: input.id,
+    userSolution: input.userSolution,
   });
 }
 
@@ -119,12 +186,10 @@ export async function updateProblemUserDrawingLocal(input: {
   id: string;
   userDrawing: JSONValue[];
 }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.problemUpdateUserDrawing({
-      userId: input.userId,
-      id: input.id,
-      userDrawing: input.userDrawing,
-    });
+  await invokeMutation("problemUpdateUserDrawing", {
+    userId: input.userId,
+    id: input.id,
+    userDrawing: input.userDrawing,
   });
 }
 
@@ -133,12 +198,10 @@ export async function updateProblemInputModeLocal(input: {
   id: string;
   inputMode: SubmissionMode;
 }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.problemUpdateInputMode({
-      userId: input.userId,
-      id: input.id,
-      inputMode: input.inputMode,
-    });
+  await invokeMutation("problemUpdateInputMode", {
+    userId: input.userId,
+    id: input.id,
+    inputMode: input.inputMode,
   });
 }
 
@@ -147,12 +210,10 @@ export async function updateProblemDrawingBoardHeightLocal(input: {
   id: string;
   drawingBoardHeight: number;
 }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.problemUpdateDrawingBoardHeight({
-      userId: input.userId,
-      id: input.id,
-      drawingBoardHeight: input.drawingBoardHeight,
-    });
+  await invokeMutation("problemUpdateDrawingBoardHeight", {
+    userId: input.userId,
+    id: input.id,
+    drawingBoardHeight: input.drawingBoardHeight,
   });
 }
 
@@ -161,11 +222,9 @@ export async function updateUserSettingsLocal(input: {
   defaultInputMode?: DefaultInputMode;
   defaultHighlighting?: DefaultHighlightingMode;
 }) {
-  await mutateWithReplicache(async (replicache) => {
-    await replicache.mutate.settingsUpdate({
-      userId: input.userId,
-      defaultInputMode: input.defaultInputMode,
-      defaultHighlighting: input.defaultHighlighting,
-    });
+  await invokeMutation("settingsUpdate", {
+    userId: input.userId,
+    defaultInputMode: input.defaultInputMode,
+    defaultHighlighting: input.defaultHighlighting,
   });
 }
