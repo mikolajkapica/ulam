@@ -21,8 +21,21 @@ export type SheetProblemGroup = {
   items: SheetProblemGroupItem[];
 };
 
+function toPlainProblemListTitle(statement: string) {
+  return statement
+    .replace(/\$\$([\s\S]*?)\$\$/g, "$1")
+    .replace(/\$([^$]+)\$/g, "$1")
+    .replace(/\\\((.*?)\\\)/g, "$1")
+    .replace(/\\\[(.*?)\\\]/g, "$1")
+    .replace(/!\[[^\]]*]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/[`*_#>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function formatProblemTitle(statement: string) {
-  return statement.replace(/\s+/g, " ").trim().slice(0, PROBLEM_TITLE_LENGTH);
+  return toPlainProblemListTitle(statement).slice(0, PROBLEM_TITLE_LENGTH);
 }
 
 export function selectSheetProblemGroups(input: {

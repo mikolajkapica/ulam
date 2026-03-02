@@ -15,6 +15,7 @@ import {
 } from "$lib/features/problems/server/prompts";
 import { runMistralOcr } from "$lib/features/problems/server/ocr/mistral";
 import { buildProblemFromSplitResult } from "$lib/features/problems/server/ocr/build-problem";
+import { encodeSubproblemGuidanceMarker } from "$lib/features/problems/shared/subproblem-guidance";
 
 const MAX_RETRIES = 2;
 const D1_MAX_BIND_PARAMETERS = 100;
@@ -45,6 +46,16 @@ type GeneratedProblem = {
 const splitFromOcrProblemSchema = v.object({
   exerciseKey: v.optional(v.string()),
   statement: v.string(),
+  sharedIntro: v.optional(v.string()),
+  sharedOutro: v.optional(v.string()),
+  subparts: v.optional(
+    v.array(
+      v.object({
+        label: v.string(),
+        statement: v.string(),
+      }),
+    ),
+  ),
 });
 
 const splitFromOcrSchema = v.array(splitFromOcrProblemSchema);
@@ -379,6 +390,14 @@ async function generateProblemsForUpload(input: {
     .map((item) => ({
       exerciseKey: item.exerciseKey?.trim() || null,
       statement: normalizeSplitStatement(item.statement),
+      sharedIntro: item.sharedIntro?.trim() || null,
+      sharedOutro: item.sharedOutro?.trim() || null,
+      subparts: (item.subparts ?? [])
+        .map((subpart) => ({
+          label: subpart.label.trim().toLowerCase(),
+          statement: subpart.statement.trim(),
+        }))
+        .filter((subpart) => subpart.label.length > 0 && subpart.statement.length > 0),
     }))
     .filter((item) => item.statement.length > 0);
 
@@ -396,6 +415,11 @@ async function generateProblemsForUpload(input: {
       canonicalRawText: canonicalOcrText,
       splitStatement: item.statement,
       splitExerciseKey: item.exerciseKey,
+      splitStructured: {
+        sharedIntro: item.sharedIntro,
+        sharedOutro: item.sharedOutro,
+        subparts: item.subparts,
+      },
       images: persistedOcr.images,
       warnings,
       orderIndex,
@@ -679,6 +703,15 @@ async function processProblemSolving(
         schema: v.object({
           solution: v.string(),
           hintSteps: v.array(v.string()),
+          subproblemGuidance: v.optional(
+            v.array(
+              v.object({
+                label: v.string(),
+                hintSteps: v.array(v.string()),
+                solution: v.string(),
+              }),
+            ),
+          ),
         }),
         traceFeature: "problem_solving",
         traceUserId: userId,
@@ -688,7 +721,16 @@ async function processProblemSolving(
       });
 
       solution = validated.solution;
-      hintSteps = validated.hintSteps;
+      const guidanceMarker = encodeSubproblemGuidanceMarker(
+        (validated.subproblemGuidance ?? []).map((item) => ({
+          label: item.label,
+          hintSteps: item.hintSteps,
+          solution: item.solution,
+        })),
+      );
+      hintSteps = guidanceMarker
+        ? [guidanceMarker, ...validated.hintSteps]
+        : validated.hintSteps;
     }
 
     await db
@@ -709,6 +751,14 @@ async function processProblemSolving(
     const errorMessage = err instanceof Error ? err.message : "Unknown error";
     await markProblemFailed({ userId, problemId, errorMessage });
   }
+}
+
+export async function processProblemSolvingForUser(input: {
+  userId: string;
+  problemId: string;
+  statement: string;
+}) {
+  await processProblemSolving(input.problemId, input.statement, input.userId);
 }
 
 async function delayWithBackoff(retryCount: number) {

@@ -35,6 +35,12 @@ export type ProblemStatementStructure = {
   sourceUploadId: string;
   sourceMimeType: string;
   warnings: string[];
+  sharedIntro?: string;
+  sharedOutro?: string;
+  subparts?: Array<{
+    label: string;
+    statement: string;
+  }>;
 };
 
 export const collections = sqliteTable(

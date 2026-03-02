@@ -82,6 +82,15 @@ You must return one item per numbered exercise (for example "Zad. 1", "1.", "Exe
 Keep subparts (a), (b), (c) inside the SAME problem item.
 Keep shared intro and shared outro text with the same problem.
 
+For each returned problem item include:
+- exerciseKey
+- statement (full markdown for the whole exercise)
+- sharedIntro (optional)
+- sharedOutro (optional)
+- subparts (optional list) with items:
+  - label (for example "a")
+  - statement (subproblem text only)
+
 Very important image rule:
 - OCR text may contain inline image references like:
   - Markdown: ![...](img-0.jpeg)
@@ -118,5 +127,12 @@ Format your response using Markdown:
 - Use LaTeX math notation with dollar signs for all mathematical expressions:
   - Use $...$ for inline math (e.g., $x^2 + y^2 = z^2$)
   - Use $$...$$ for display math (e.g., $$\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$$)
+
+If the problem contains labeled subproblems (for example a), b), c)):
+- Keep "solution" and "hintSteps" as whole-exercise guidance.
+- Also provide "subproblemGuidance" with one item per detected label:
+  - label: subproblem label only (e.g. "a")
+  - hintSteps: progressive hints for that subproblem only
+  - solution: solution for that subproblem only
 
 Problem: ${statement}`;

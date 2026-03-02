@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { and, eq } from "drizzle-orm";
 import {
+  PROBLEM_STATE,
   SHEET_STATE,
   SUBMISSION_MODE,
   type SubmissionMode,
@@ -8,6 +9,7 @@ import {
 import { getDb, schema } from "$lib/server/db";
 import { structuredLLMCall } from "$lib/server/llm";
 import { processSheetExtraction } from "$lib/features/problems/server/processing";
+import { processProblemSolvingForUser } from "$lib/features/problems/server/processing";
 import { base64ToBytes } from "$lib/utils/base64";
 import {
   checkAnswerResponseSchema,
@@ -77,6 +79,33 @@ async function assertUploadOwned(input: {
   if (!upload) {
     throw error(404, "Upload not found");
   }
+}
+
+async function assertProblemOwned(input: {
+  userId: string;
+  problemId: string;
+}) {
+  const db = getDb();
+  const problem = await db
+    .select({
+      id: schema.problems.id,
+      state: schema.problems.state,
+      statement: schema.problems.statement,
+    })
+    .from(schema.problems)
+    .where(
+      and(
+        eq(schema.problems.id, input.problemId),
+        eq(schema.problems.userId, input.userId),
+      ),
+    )
+    .get();
+
+  if (!problem) {
+    throw error(404, "Problem not found");
+  }
+
+  return problem;
 }
 
 async function saveUploadObject(input: {
@@ -257,6 +286,45 @@ export async function retryUploadExtractionForUser(input: {
       input.uploadId,
       input.runInBackground,
     ),
+  );
+
+  return { success: true };
+}
+
+export async function retryProblemResponseForUser(input: {
+  userId: string;
+  problemId: string;
+  runInBackground: (task: Promise<void>) => Promise<void>;
+}) {
+  const problem = await assertProblemOwned({
+    userId: input.userId,
+    problemId: input.problemId,
+  });
+
+  if (problem.state !== PROBLEM_STATE.FAILED) {
+    throw error(409, "Only failed problems can be retried.");
+  }
+
+  const db = getDb();
+  await db
+    .update(schema.problems)
+    .set({
+      state: PROBLEM_STATE.PENDING,
+      errorMessage: null,
+    })
+    .where(
+      and(
+        eq(schema.problems.id, input.problemId),
+        eq(schema.problems.userId, input.userId),
+      ),
+    );
+
+  await input.runInBackground(
+    processProblemSolvingForUser({
+      userId: input.userId,
+      problemId: input.problemId,
+      statement: problem.statement,
+    }),
   );
 
   return { success: true };

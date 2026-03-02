@@ -152,26 +152,79 @@ export function buildProblemFromSplitResult(input: {
   canonicalRawText: string;
   splitStatement: string;
   splitExerciseKey?: string | null;
+  splitStructured?: {
+    sharedIntro: string | null;
+    sharedOutro: string | null;
+    subparts: Array<{
+      label: string;
+      statement: string;
+    }>;
+  };
   images: PersistedOcrImage[];
   warnings: string[];
   orderIndex: number;
 }) {
-  const rewritten = rewriteInlineImageRefs({
+  const rewrittenStatement = rewriteInlineImageRefs({
     markdown: input.splitStatement,
     images: input.images,
     problemId: input.problemId,
   });
+  const rewrittenSharedIntro = input.splitStructured?.sharedIntro
+    ? rewriteInlineImageRefs({
+        markdown: input.splitStructured.sharedIntro,
+        images: input.images,
+        problemId: input.problemId,
+      })
+    : null;
+  const rewrittenSharedOutro = input.splitStructured?.sharedOutro
+    ? rewriteInlineImageRefs({
+        markdown: input.splitStructured.sharedOutro,
+        images: input.images,
+        problemId: input.problemId,
+      })
+    : null;
 
-  const statementSections = [rewritten.statement];
+  const rewrittenSubparts = (input.splitStructured?.subparts ?? []).map((subpart) => {
+    const rewrittenSubpart = rewriteInlineImageRefs({
+      markdown: subpart.statement,
+      images: input.images,
+      problemId: input.problemId,
+    });
+
+    return {
+      label: subpart.label,
+      statement: rewrittenSubpart.statement,
+      usedImageIds: rewrittenSubpart.usedImageIds,
+    };
+  });
+
+  const statementSections = [rewrittenStatement.statement];
   const exerciseKey = deriveExerciseKey(
     input.splitExerciseKey,
-    rewritten.statement,
+    rewrittenStatement.statement,
     input.orderIndex,
   );
 
+  const allUsedImageIds = new Set<string>(rewrittenStatement.usedImageIds);
+  if (rewrittenSharedIntro) {
+    for (const imageId of rewrittenSharedIntro.usedImageIds) {
+      allUsedImageIds.add(imageId);
+    }
+  }
+  if (rewrittenSharedOutro) {
+    for (const imageId of rewrittenSharedOutro.usedImageIds) {
+      allUsedImageIds.add(imageId);
+    }
+  }
+  for (const subpart of rewrittenSubparts) {
+    for (const imageId of subpart.usedImageIds) {
+      allUsedImageIds.add(imageId);
+    }
+  }
+
   const associatedImages =
-    rewritten.usedImageIds.size > 0
-      ? input.images.filter((image) => rewritten.usedImageIds.has(image.id))
+    allUsedImageIds.size > 0
+      ? input.images.filter((image) => allUsedImageIds.has(image.id))
       : [];
 
   const statementStructure: ProblemStatementStructure = {
@@ -182,6 +235,12 @@ export function buildProblemFromSplitResult(input: {
     sourceUploadId: input.uploadId,
     sourceMimeType: input.sourceMimeType,
     warnings: [...input.warnings],
+    sharedIntro: rewrittenSharedIntro?.statement ?? undefined,
+    sharedOutro: rewrittenSharedOutro?.statement ?? undefined,
+    subparts: rewrittenSubparts.map((subpart) => ({
+      label: subpart.label,
+      statement: subpart.statement,
+    })),
   };
 
   return {

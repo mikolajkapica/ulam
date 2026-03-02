@@ -44,6 +44,9 @@
   const userId = $derived.by(() => data.user?.id ?? rememberedUserId.value);
 
   const problemId = $derived(page.params.problemId ?? null);
+  const problemListPaneAutoSaveId = $derived.by(() =>
+    userId ? `ulam:problem-list-pane:${userId}` : "ulam:problem-list-pane:anon",
+  );
 
   const resolvedCollectionHref = $derived(
     collectionPath
@@ -422,6 +425,7 @@
     <div class="flex-1" data-vaul-drawer-wrapper>
       <Resizable.PaneGroup
         direction="horizontal"
+        autoSaveId={problemListPaneAutoSaveId}
         class="h-auto overflow-visible!"
       >
         <Resizable.Pane
@@ -468,7 +472,7 @@
     </div>
   </div>
 {:else}
-  <div class="flex min-h-screen flex-col">
+  <!-- <div class="flex min-h-screen flex-col">
     <div class="md:hidden">
       <Drawer.Root
         bind:open={isDrawerOpen}
@@ -526,8 +530,8 @@
       </Drawer.Root>
     </div>
 
-    <main class="flex-1">
-      {@render children()}
+    <main class="flex-1 p-4 text-sm text-muted-foreground">
+      Loading sheet...
     </main>
-  </div>
+  </div> -->
 {/if}

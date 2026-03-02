@@ -2,9 +2,10 @@
   import { onDestroy } from "svelte";
   import { page } from "$app/state";
   import { Badge } from "$lib/components/ui/badge";
+  import { Button } from "$lib/components/ui/button";
   import { Spinner } from "$lib/components/ui/spinner";
   import { PROBLEM_STATE, isProblemInFlight, type ProblemState } from "$lib/domain";
-  import { checkAnswer } from "$lib/features/problems/api.remote";
+  import { checkAnswer, retryProblemResponse } from "$lib/features/problems/api.remote";
   import {
     getProblemPageLocal,
     rememberedUserId,
@@ -26,6 +27,16 @@
   import { runRemoteAction } from "$lib/utils";
   import type { ComponentProps } from "svelte";
   import { toast } from "svelte-sonner";
+  import {
+    parseSubproblemAnswerMap,
+    parseSubproblemGuidanceFromHintSteps,
+    parseSubproblemSections,
+    serializeSubproblemAnswerMap,
+  } from "$lib/features/problems/shared/subproblem-guidance";
+  import {
+    parseStoredStrokes,
+    type Stroke,
+  } from "./components/problem-submission/drawing-core";
   import ProblemHints from "./components/problem-hints.svelte";
   import ProblemStatement from "./components/problem-statement.svelte";
   import ProblemSubmission from "./components/problem-submission/index.svelte";
@@ -46,6 +57,7 @@
     | {
         id: string;
         statement: string;
+        statementStructure: unknown;
         state: ProblemState;
         errorMessage: string | null;
         userSolution: string | null;
@@ -177,12 +189,163 @@
     clearProblemUnavailableTimer();
   });
 
+  const SUBPROBLEM_ID_SEPARATOR = "::subproblem::";
+  const SUBPROBLEM_STROKE_PREFIX = "__part__";
+
+  function buildSubproblemScopedId(baseProblemId: string, label: string) {
+    return `${baseProblemId}${SUBPROBLEM_ID_SEPARATOR}${label}`;
+  }
+
+  function parseSubproblemScopedId(id: string) {
+    const separatorIndex = id.indexOf(SUBPROBLEM_ID_SEPARATOR);
+    if (separatorIndex < 0) {
+      return null;
+    }
+
+    const baseProblemId = id.slice(0, separatorIndex);
+    const label = id
+      .slice(separatorIndex + SUBPROBLEM_ID_SEPARATOR.length)
+      .trim()
+      .toLowerCase();
+
+    if (!baseProblemId || !label) {
+      return null;
+    }
+
+    return { baseProblemId, label };
+  }
+
+  function decodeSubproblemStrokeId(id: string) {
+    if (!id.startsWith(SUBPROBLEM_STROKE_PREFIX)) {
+      return null;
+    }
+
+    const raw = id.slice(SUBPROBLEM_STROKE_PREFIX.length);
+    const separatorIndex = raw.indexOf("::");
+    if (separatorIndex < 0) {
+      return null;
+    }
+
+    const label = raw.slice(0, separatorIndex).trim().toLowerCase();
+    const strokeId = raw.slice(separatorIndex + 2).trim();
+    if (!label || !strokeId) {
+      return null;
+    }
+
+    return { label, strokeId };
+  }
+
+  function encodeSubproblemStrokeId(label: string, strokeId: string) {
+    const decoded = decodeSubproblemStrokeId(strokeId);
+    const normalizedStrokeId = decoded?.strokeId ?? strokeId;
+    return `${SUBPROBLEM_STROKE_PREFIX}${label}::${normalizedStrokeId}`;
+  }
+
+  function toPersistedDrawingPayload(strokes: Stroke[]) {
+    return strokes.map((stroke) => ({
+      id: stroke.id,
+      points: stroke.points.map((point) => ({
+        x: point.x,
+        y: point.y,
+        pressure: point.pressure,
+      })),
+      color: stroke.color,
+      size: stroke.size,
+    }));
+  }
+
+  function parseSubproblemDrawingMap(input: {
+    rawDrawing: unknown;
+    labels: string[];
+  }) {
+    const mapping = Object.fromEntries(
+      input.labels.map((label) => [label, []]),
+    ) as Record<string, Stroke[]>;
+
+    const firstLabel = input.labels[0];
+    if (!firstLabel) {
+      return mapping;
+    }
+
+    for (const stroke of parseStoredStrokes(input.rawDrawing)) {
+      const decoded = decodeSubproblemStrokeId(stroke.id);
+      const targetLabel =
+        decoded && mapping[decoded.label] ? decoded.label : firstLabel;
+
+      mapping[targetLabel].push({
+        ...stroke,
+        id: decoded?.strokeId ?? stroke.id,
+      });
+    }
+
+    return mapping;
+  }
+
+  function serializeSubproblemDrawings(input: {
+    labels: string[];
+    drawingsByLabel: Record<string, Stroke[]>;
+  }) {
+    return input.labels.flatMap((label) =>
+      (input.drawingsByLabel[label] ?? []).map((stroke) => ({
+        ...stroke,
+        id: encodeSubproblemStrokeId(label, stroke.id),
+      })),
+    );
+  }
+
   const isProblemPending = $derived(problem?.state === PROBLEM_STATE.PENDING);
   const isProblemGenerating = $derived(
     problem?.state
       ? isProblemInFlight(problem.state) && problem.state !== PROBLEM_STATE.PENDING
       : false,
   );
+  const subproblemLayout = $derived.by(() => {
+    if (!problem) {
+      return { sharedIntro: "", parts: [] as Array<{ label: string; statement: string }> };
+    }
+
+    return parseSubproblemSections({
+      statement: problem.statement,
+      statementStructure: problem.statementStructure,
+    });
+  });
+  const hasSubproblemLayout = $derived(subproblemLayout.parts.length >= 2);
+  const subproblemLabels = $derived(subproblemLayout.parts.map((part) => part.label));
+  const subproblemGuidanceByLabel = $derived.by(() => {
+    const guidance: Record<string, { hintSteps: string[]; solution: string }> = {};
+    for (const entry of parseSubproblemGuidanceFromHintSteps(problem?.hintSteps ?? null).guidance) {
+      guidance[entry.label] = {
+        hintSteps: entry.hintSteps,
+        solution: entry.solution,
+      };
+    }
+    return guidance;
+  });
+
+  let subproblemAnswersByLabel = $state<Record<string, string>>({});
+  let subproblemDrawingsByLabel = $state<Record<string, Stroke[]>>({});
+  let hydratedSubproblemSignature = $state<string | null>(null);
+
+  $effect(() => {
+    if (!problem || !hasSubproblemLayout) {
+      return;
+    }
+
+    const signature = `${problem.id}:${subproblemLabels.join(",")}`;
+    if (hydratedSubproblemSignature === signature) {
+      return;
+    }
+
+    subproblemAnswersByLabel = parseSubproblemAnswerMap({
+      serialized: problem.userSolution,
+      labels: subproblemLabels,
+    });
+    subproblemDrawingsByLabel = parseSubproblemDrawingMap({
+      rawDrawing: problem.userDrawing,
+      labels: subproblemLabels,
+    });
+    hydratedSubproblemSignature = signature;
+  });
   const problemStateChip = $derived.by(() => {
     if (!problem) {
       return null;
@@ -244,6 +407,25 @@
         return;
       }
 
+      const scoped = parseSubproblemScopedId(payload.id);
+      if (scoped && problem && scoped.baseProblemId === problem.id && hasSubproblemLayout) {
+        const nextAnswers = {
+          ...subproblemAnswersByLabel,
+          [scoped.label]: payload.userSolution,
+        };
+        subproblemAnswersByLabel = nextAnswers;
+
+        void updateProblemUserSolutionLocal({
+          userId,
+          id: problem.id,
+          userSolution: serializeSubproblemAnswerMap({
+            labels: subproblemLabels,
+            answers: nextAnswers,
+          }),
+        });
+        return;
+      }
+
       void updateProblemUserSolutionLocal({
         userId,
         id: payload.id,
@@ -255,19 +437,31 @@
         return;
       }
 
+      const scoped = parseSubproblemScopedId(id);
+      if (scoped && problem && scoped.baseProblemId === problem.id && hasSubproblemLayout) {
+        const nextDrawings = {
+          ...subproblemDrawingsByLabel,
+          [scoped.label]: drawingStrokes,
+        };
+        subproblemDrawingsByLabel = nextDrawings;
+
+        const serialized = serializeSubproblemDrawings({
+          labels: subproblemLabels,
+          drawingsByLabel: nextDrawings,
+        });
+
+        void updateProblemUserDrawingLocal({
+          userId,
+          id: problem.id,
+          userDrawing: toPersistedDrawingPayload(serialized),
+        });
+        return;
+      }
+
       void updateProblemUserDrawingLocal({
         userId,
         id,
-        userDrawing: drawingStrokes.map((stroke) => ({
-          id: stroke.id,
-          points: stroke.points.map((point) => ({
-            x: point.x,
-            y: point.y,
-            pressure: point.pressure,
-          })),
-          color: stroke.color,
-          size: stroke.size,
-        })),
+        userDrawing: toPersistedDrawingPayload(drawingStrokes),
       });
     },
     onSaveInputMode: (payload) => {
@@ -275,9 +469,11 @@
         return;
       }
 
+      const scoped = parseSubproblemScopedId(payload.id);
+
       void updateProblemInputModeLocal({
         userId,
-        id: payload.id,
+        id: scoped?.baseProblemId ?? payload.id,
         inputMode: payload.inputMode,
       });
     },
@@ -286,9 +482,11 @@
         return;
       }
 
+      const scoped = parseSubproblemScopedId(payload.id);
+
       void updateProblemDrawingBoardHeightLocal({
         userId,
-        id: payload.id,
+        id: scoped?.baseProblemId ?? payload.id,
         drawingBoardHeight: payload.drawingBoardHeight,
       });
     },
@@ -311,6 +509,22 @@
     | "onSaveDrawingBoardHeight"
     | "onCheckAnswer"
   >;
+
+  async function handleRetryProblemResponse() {
+    if (!userId || !problem) {
+      return;
+    }
+    const targetProblemId = problem.id;
+
+    await runRemoteAction({
+      action: () => retryProblemResponse({ problemId: targetProblemId }),
+      errorMessage: "Failed to start response retry.",
+      successMessage: "Retry started",
+      refresh: async () => {
+        await syncNow(userId);
+      },
+    });
+  }
 </script>
 
 {#if !problem && hasLoadedProblem && showProblemUnavailable}
@@ -318,9 +532,13 @@
     Problem is not available offline yet.
   </div>
 {:else if problem}
-  <div class="w-full px-3 py-6 sm:px-4">
-    <div class="mx-auto flex max-w-3xl flex-col gap-6 pb-8">
-      <ProblemStatement statement={problem.statement} />
+  <div class="w-full py-6">
+    <div class="mx-auto flex max-w-3xl flex-col gap-6 px-3 sm:px-4">
+      {#if !hasSubproblemLayout}
+        <ProblemStatement statement={problem.statement} />
+      {:else if subproblemLayout.sharedIntro}
+        <ProblemStatement statement={subproblemLayout.sharedIntro} />
+      {/if}
 
       {#if problemStateChip}
         <Badge class={problemStateChip.className}>
@@ -331,26 +549,93 @@
         </Badge>
       {/if}
 
-      <ProblemSubmission
-        problemId={problem.id}
-        problemState={problem.state}
-        statement={problem.statement}
-        agentSolution={problem.agentSolution}
-        persistedUserSolution={problem.userSolution}
-        persistedUserDrawing={problem.userDrawing}
-        persistedInputMode={problem.lastInputMode}
-        persistedDrawingBoardHeight={problem.drawingBoardHeight}
-        onSaveUserSolution={submissionHandlers.onSaveUserSolution}
-        onSaveUserDrawing={submissionHandlers.onSaveUserDrawing}
-        onSaveInputMode={submissionHandlers.onSaveInputMode}
-        onSaveDrawingBoardHeight={submissionHandlers.onSaveDrawingBoardHeight}
-        onCheckAnswer={submissionHandlers.onCheckAnswer}
-      />
+      {#if problem.state === PROBLEM_STATE.FAILED}
+        <section class="space-y-3 rounded-md border border-destructive/30 bg-destructive/5 p-4">
+          <p class="text-sm font-medium text-destructive">
+            Response generation failed for this problem.
+          </p>
+          {#if problem.errorMessage}
+            <p class="text-sm text-muted-foreground">
+              {problem.errorMessage}
+            </p>
+          {/if}
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={syncState.status === "offline"}
+              onclick={() => {
+                void handleRetryProblemResponse();
+              }}
+            >
+              Retry response
+            </Button>
+          </div>
+        </section>
+      {/if}
 
-      <ProblemHints
-        hintSteps={problem.hintSteps}
-        agentSolution={problem.agentSolution}
-      />
+      {#if !hasSubproblemLayout}
+        <ProblemSubmission
+          problemId={problem.id}
+          problemState={problem.state}
+          statement={problem.statement}
+          agentSolution={problem.agentSolution}
+          persistedUserSolution={problem.userSolution}
+          persistedUserDrawing={problem.userDrawing}
+          persistedInputMode={problem.lastInputMode}
+          persistedDrawingBoardHeight={problem.drawingBoardHeight}
+          onSaveUserSolution={submissionHandlers.onSaveUserSolution}
+          onSaveUserDrawing={submissionHandlers.onSaveUserDrawing}
+          onSaveInputMode={submissionHandlers.onSaveInputMode}
+          onSaveDrawingBoardHeight={submissionHandlers.onSaveDrawingBoardHeight}
+          onCheckAnswer={submissionHandlers.onCheckAnswer}
+        />
+
+        <ProblemHints
+          hintSteps={problem.hintSteps}
+          agentSolution={problem.agentSolution}
+        />
+      {/if}
     </div>
+
+    {#if hasSubproblemLayout}
+      <div class="pb-8 pt-3 sm:pt-4">
+        {#each subproblemLayout.parts as subpart (subpart.label)}
+          {@const scopedId = buildSubproblemScopedId(problem.id, subpart.label)}
+          {@const guidance = subproblemGuidanceByLabel[subpart.label]}
+
+          <section class="w-full border-t border-border/70">
+            <div class="mx-auto flex max-w-3xl flex-col gap-3 px-3 pb-6 pt-5 sm:px-4">
+              <h2 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                Part {subpart.label}
+              </h2>
+              <ProblemStatement statement={subpart.statement} />
+
+              <ProblemSubmission
+                problemId={scopedId}
+                problemState={problem.state}
+                statement={subpart.statement}
+                agentSolution={guidance?.solution ?? null}
+                showSolutionLoadingPlaceholder={false}
+                persistedUserSolution={subproblemAnswersByLabel[subpart.label] ?? ""}
+                persistedUserDrawing={subproblemDrawingsByLabel[subpart.label] ?? []}
+                persistedInputMode={problem.lastInputMode}
+                persistedDrawingBoardHeight={problem.drawingBoardHeight}
+                onSaveUserSolution={submissionHandlers.onSaveUserSolution}
+                onSaveUserDrawing={submissionHandlers.onSaveUserDrawing}
+                onSaveInputMode={submissionHandlers.onSaveInputMode}
+                onSaveDrawingBoardHeight={submissionHandlers.onSaveDrawingBoardHeight}
+                onCheckAnswer={submissionHandlers.onCheckAnswer}
+              />
+
+              <ProblemHints
+                hintSteps={guidance?.hintSteps ?? null}
+                agentSolution={guidance?.solution ?? null}
+              />
+            </div>
+          </section>
+        {/each}
+      </div>
+    {/if}
   </div>
 {/if}

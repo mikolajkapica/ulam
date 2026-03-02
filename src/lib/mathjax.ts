@@ -117,13 +117,13 @@ export function mathjax(node: HTMLElement, content: string) {
   async function render(nextContent: string) {
     const token = ++renderToken;
     const safeContent = nextContent ?? "";
+    node.innerHTML = safeContent;
+
     const mathJax = await ensureMathJax();
 
     if (destroyed || token !== renderToken) {
       return;
     }
-
-    node.innerHTML = safeContent;
 
     if (!mathJax?.typesetPromise) {
       return;

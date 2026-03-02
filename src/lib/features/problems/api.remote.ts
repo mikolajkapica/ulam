@@ -9,6 +9,7 @@ import {
 import {
   checkAnswerForUser,
   extractProblemsForUser,
+  retryProblemResponseForUser,
   retryUploadExtractionForUser,
 } from "$lib/features/problems/server/service";
 
@@ -94,6 +95,23 @@ export const retryUploadExtraction = command(
       sheetId,
       uploadId,
       uploads,
+      runInBackground,
+    });
+  },
+);
+
+export const retryProblemResponse = command(
+  v.object({
+    problemId: v.string(),
+  }),
+  async ({ problemId }) => {
+    const user = getAuthenticatedUserOrThrow();
+
+    const runInBackground = createBackgroundRunner();
+
+    return retryProblemResponseForUser({
+      userId: user.id,
+      problemId,
       runInBackground,
     });
   },

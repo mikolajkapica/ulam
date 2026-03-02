@@ -239,6 +239,7 @@
     persistedUserDrawing,
     persistedInputMode,
     persistedDrawingBoardHeight,
+    showSolutionLoadingPlaceholder = true,
     onSaveUserSolution,
     onSaveUserDrawing,
     onSaveInputMode,
@@ -253,6 +254,7 @@
     persistedUserDrawing: unknown;
     persistedInputMode: unknown;
     persistedDrawingBoardHeight: number | null;
+    showSolutionLoadingPlaceholder?: boolean;
     onSaveUserSolution: ProblemDraftSaveHandlers["onSaveUserSolution"];
     onSaveUserDrawing: ProblemDraftSaveHandlers["onSaveUserDrawing"];
     onSaveInputMode: ProblemDraftSaveHandlers["onSaveInputMode"];
@@ -427,7 +429,7 @@
   </div>
 </section>
 
-{#if !hasAgentSolution}
+{#if showSolutionLoadingPlaceholder && !hasAgentSolution}
   <section class="border-t border-border pb-4" aria-hidden="true">
     <div class="border-b border-border">
       <div class="flex items-center justify-between gap-3 py-4">
