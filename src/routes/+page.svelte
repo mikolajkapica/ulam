@@ -41,33 +41,30 @@
 
   <!-- Hero Section -->
   <main
-    class="relative z-10 mx-auto max-w-6xl px-6 pt-20 pb-32 sm:pt-32 sm:pb-40 text-center lg:text-left flex flex-col lg:flex-row items-center gap-16"
+    class="relative z-10 mx-auto max-w-6xl px-6 pt-8 pb-32 sm:pt-16 sm:pb-40 text-center lg:text-left flex flex-col lg:flex-row items-center gap-16"
   >
-    <div class="flex-1 space-y-8 relative">
-      <div
-        class="inline-flex items-center gap-2 px-3 py-1 bg-muted/30 border border-border/50 text-xs font-semibold uppercase tracking-wider text-muted-foreground rounded-sm"
-      >
-        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-        Ulam v1.0 is now available
-      </div>
-
+    <div class="flex-1 space-y-6 relative">
       <h1
-        class="text-5xl sm:text-7xl font-bold tracking-tighter text-foreground leading-[1.05]"
+        class="text-7xl sm:text-8xl font-bold tracking-tighter text-foreground leading-none"
       >
-        Master math.<br />
-        <span class="text-muted-foreground">All in one place.</span>
+        Ulam
       </h1>
+
+      <p
+        class="max-w-xl text-2xl sm:text-3xl text-foreground leading-tight mx-auto lg:mx-0 font-semibold"
+      >
+        Math workspace for university problem sets.
+      </p>
 
       <p
         class="max-w-xl text-lg text-muted-foreground leading-relaxed mx-auto lg:mx-0 font-medium"
       >
-        The ultimate workspace for students and mathematicians. Practice solving
-        problems, draw solutions by hand, organize your university studies, and
-        get AI-powered hints when you're stuck.
+        Organize courses, solve with typed math or drawing, and get AI hints
+        when you are stuck.
       </p>
 
       <div
-        class="flex flex-col sm:flex-row items-center gap-4 pt-4 justify-center lg:justify-start"
+        class="flex flex-col sm:flex-row items-center gap-4 pt-2 justify-center lg:justify-start"
       >
         <Button
           href="/app"
@@ -304,14 +301,13 @@
         <h2
           class="text-3xl font-bold tracking-tight mb-4 text-foreground text-center sm:text-left"
         >
-          The complete toolkit for students.
+          What Ulam does.
         </h2>
         <p
           class="text-muted-foreground max-w-2xl text-base text-center sm:text-left mx-auto sm:mx-0 font-medium leading-relaxed"
         >
-          From organizing massive collections of lists and lectures to solving
-          complex equations with AI assistance. Ulam replaces your fragmented
-          study tools.
+          Keep course material in one place, solve problems with typed math and
+          drawing tools, and use AI hints when you need help moving forward.
         </p>
       </div>
 
@@ -327,10 +323,10 @@
           >
             <BookOpen class="w-5 h-5" />
           </div>
-          <h3 class="mb-3 text-lg font-bold">University OS</h3>
+          <h3 class="mb-3 text-lg font-bold">Course Organizer</h3>
           <p class="text-sm text-muted-foreground leading-relaxed font-medium">
-            Group your subjects, problem lists, and lectures into nested
-            collections. Keep your semester perfectly structured.
+            Group subjects, problem lists, and lectures into nested collections
+            so you can find what you need quickly.
           </p>
         </div>
 
@@ -343,10 +339,10 @@
           >
             <Zap class="w-5 h-5" />
           </div>
-          <h3 class="mb-3 text-lg font-bold">Perfect Math</h3>
+          <h3 class="mb-3 text-lg font-bold">Math Editor</h3>
           <p class="text-sm text-muted-foreground leading-relaxed font-medium">
-            Flawless rendering of complex formulas. Write equations naturally
-            and see them render beautifully and instantly.
+            Write equations naturally and render them clearly while you work
+            through each step.
           </p>
         </div>
 
@@ -359,10 +355,10 @@
           >
             <Pencil class="w-5 h-5" />
           </div>
-          <h3 class="mb-3 text-lg font-bold">Handwritten Logic</h3>
+          <h3 class="mb-3 text-lg font-bold">Drawing Canvas</h3>
           <p class="text-sm text-muted-foreground leading-relaxed font-medium">
-            Not everything can be typed. Integrated infinite canvases let you
-            sketch out diagrams, graphs, and hand-drawn proofs.
+            Use an integrated canvas for diagrams, graphs, and handwritten
+            derivations that are hard to type.
           </p>
         </div>
 
@@ -375,10 +371,10 @@
           >
             <BrainCircuit class="w-5 h-5" />
           </div>
-          <h3 class="mb-3 text-lg font-bold">AI Tutor</h3>
+          <h3 class="mb-3 text-lg font-bold">AI Hints</h3>
           <p class="text-sm text-muted-foreground leading-relaxed font-medium">
-            Stuck on a tricky integral? Get step-by-step hints, conceptual
-            explanations, or full solutions powered by advanced AI.
+            Get step-by-step hints and explanations when you are blocked on a
+            problem.
           </p>
         </div>
       </div>
@@ -388,13 +384,13 @@
   <!-- CTA Section -->
   <section class="border-t border-border/50 bg-muted/10 py-24 text-center px-6">
     <h2 class="text-3xl font-bold tracking-tight mb-6">
-      Acing your exams starts here.
+      Start your next problem set in Ulam.
     </h2>
     <Button
       href="/app"
       class="bg-foreground text-background hover:bg-foreground/90 font-bold text-sm px-8 h-12 w-full sm:w-auto uppercase tracking-wider"
     >
-      Enter Ulam <ChevronRight class="w-4 h-4 ml-2" />
+      Open Ulam <ChevronRight class="w-4 h-4 ml-2" />
     </Button>
   </section>
 </div>
