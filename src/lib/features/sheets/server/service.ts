@@ -1,12 +1,47 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
 import { type SheetState } from "$lib/domain";
 import { getDb, schema } from "$lib/server/db";
-import { matchSheetCollectionId } from "$lib/server/db/predicates";
-import { slugify } from "$lib/utils";
+import { slugify } from "$lib/utils/path";
+import { deleteSheetDependenciesForUser } from "$lib/features/sheets/server/dependencies";
 
 function getSheetScopeLabel(collectionId: string | null) {
   return collectionId ? `collection ${collectionId}` : "standalone sheets";
+}
+
+async function assertCollectionOwned(input: { userId: string; collectionId: string }) {
+  const db = getDb();
+  const parentCollection = await db
+    .select({ id: schema.collections.id })
+    .from(schema.collections)
+    .where(
+      and(
+        eq(schema.collections.id, input.collectionId),
+        eq(schema.collections.userId, input.userId),
+      ),
+    )
+    .get();
+
+  if (!parentCollection) {
+    throw error(404, "Collection not found");
+  }
+}
+
+async function getOwnedSheetOrThrow(input: { userId: string; id: string }) {
+  const db = getDb();
+  const sheet = await db
+    .select()
+    .from(schema.sheets)
+    .where(
+      and(eq(schema.sheets.id, input.id), eq(schema.sheets.userId, input.userId)),
+    )
+    .get();
+
+  if (!sheet) {
+    throw error(404, "Sheet not found");
+  }
+
+  return sheet;
 }
 
 async function findConflictingSheetId(
@@ -40,21 +75,10 @@ export async function createSheetForUser(input: {
   state: SheetState;
   createdAt: number;
 }) {
-  const db = getDb();
-  const parentCollection = await db
-    .select({ id: schema.collections.id })
-    .from(schema.collections)
-    .where(
-      and(
-        eq(schema.collections.id, input.collectionId),
-        eq(schema.collections.userId, input.userId),
-      ),
-    )
-    .get();
-
-  if (!parentCollection) {
-    throw error(404, "Collection not found");
-  }
+  await assertCollectionOwned({
+    userId: input.userId,
+    collectionId: input.collectionId,
+  });
 
   const conflictingSheetId = await findConflictingSheetId(
     input.userId,
@@ -68,6 +92,7 @@ export async function createSheetForUser(input: {
     );
   }
 
+  const db = getDb();
   await db.insert(schema.sheets).values({
     id: input.id,
     userId: input.userId,
@@ -79,64 +104,22 @@ export async function createSheetForUser(input: {
   });
 }
 
-export function getSheetsByCollectionIdForUser(
-  userId: string,
-  collectionId: string | null,
-) {
-  const db = getDb();
-  return db
-    .select({
-      id: schema.sheets.id,
-      userId: schema.sheets.userId,
-      name: schema.sheets.name,
-      state: schema.sheets.state,
-      errorMessage: schema.sheets.errorMessage,
-      slug: schema.sheets.slug,
-      collectionId: schema.sheets.collectionId,
-      createdAt: schema.sheets.createdAt,
-    })
-    .from(schema.sheets)
-    .where(matchSheetCollectionId(userId, collectionId))
-    .orderBy(desc(schema.sheets.createdAt));
-}
-
 export async function updateSheetForUser(input: {
   userId: string;
   id: string;
   newCollectionId?: string | null;
   newName?: string;
 }) {
-  const db = getDb();
-  const existingSheet = await db
-    .select({ collectionId: schema.sheets.collectionId })
-    .from(schema.sheets)
-    .where(
-      and(
-        eq(schema.sheets.id, input.id),
-        eq(schema.sheets.userId, input.userId),
-      ),
-    )
-    .get();
-
-  if (!existingSheet) {
-    throw error(404, "Sheet not found");
-  }
+  const existingSheet = await getOwnedSheetOrThrow({
+    userId: input.userId,
+    id: input.id,
+  });
 
   if (input.newCollectionId !== undefined && input.newCollectionId !== null) {
-    const targetCollection = await db
-      .select({ id: schema.collections.id })
-      .from(schema.collections)
-      .where(
-        and(
-          eq(schema.collections.id, input.newCollectionId),
-          eq(schema.collections.userId, input.userId),
-        ),
-      )
-      .get();
-
-    if (!targetCollection) {
-      throw error(404, "Target collection not found");
-    }
+    await assertCollectionOwned({
+      userId: input.userId,
+      collectionId: input.newCollectionId,
+    });
   }
 
   const effectiveCollectionId =
@@ -167,33 +150,28 @@ export async function updateSheetForUser(input: {
     patch.collectionId = input.newCollectionId;
   }
 
-  if (Object.keys(patch).length > 0) {
-    await db
-      .update(schema.sheets)
-      .set(patch)
-      .where(
-        and(
-          eq(schema.sheets.id, input.id),
-          eq(schema.sheets.userId, input.userId),
-        ),
-      );
+  if (Object.keys(patch).length === 0) {
+    return;
   }
+
+  const db = getDb();
+  await db
+    .update(schema.sheets)
+    .set(patch)
+    .where(
+      and(eq(schema.sheets.id, input.id), eq(schema.sheets.userId, input.userId)),
+    );
 }
 
 export async function deleteSheetForUser(userId: string, id: string) {
+  await getOwnedSheetOrThrow({ userId, id });
+
+  await deleteSheetDependenciesForUser({
+    userId,
+    sheetIds: [id],
+  });
+
   const db = getDb();
-
-  await db
-    .delete(schema.problems)
-    .where(
-      and(eq(schema.problems.sheetId, id), eq(schema.problems.userId, userId)),
-    );
-  await db
-    .delete(schema.uploads)
-    .where(
-      and(eq(schema.uploads.sheetId, id), eq(schema.uploads.userId, userId)),
-    );
-
   await db
     .delete(schema.sheets)
     .where(and(eq(schema.sheets.id, id), eq(schema.sheets.userId, userId)));
@@ -205,6 +183,8 @@ export async function updateSheetStateForUser(input: {
   state: SheetState;
   errorMessage?: string | null;
 }) {
+  await getOwnedSheetOrThrow({ userId: input.userId, id: input.id });
+
   const db = getDb();
   await db
     .update(schema.sheets)
@@ -215,23 +195,4 @@ export async function updateSheetStateForUser(input: {
         eq(schema.sheets.userId, input.userId),
       ),
     );
-}
-
-export function getSheetUploadsForUser(userId: string, sheetId: string) {
-  const db = getDb();
-  return db
-    .select({
-      id: schema.uploads.id,
-      mimeType: schema.uploads.mimeType,
-      fileName: schema.uploads.fileName,
-      createdAt: schema.uploads.createdAt,
-    })
-    .from(schema.uploads)
-    .where(
-      and(
-        eq(schema.uploads.sheetId, sheetId),
-        eq(schema.uploads.userId, userId),
-      ),
-    )
-    .orderBy(desc(schema.uploads.createdAt));
 }

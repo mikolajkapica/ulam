@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import {
     getSheetPageLocal,
@@ -8,6 +9,11 @@
     syncNow,
     syncState,
   } from "$lib/features/sync/client";
+  import { loadWithSyncFallback } from "$lib/features/sync/client/load-with-sync-fallback";
+  import {
+    getCollectionPathParam,
+    getSheetSlugParam,
+  } from "$lib/features/sync/client/route-params";
   import { ExternalLink, FileText, Plus } from "@lucide/svelte";
 
   const { data } = $props<{
@@ -16,15 +22,9 @@
     };
   }>();
 
-  const userId = $derived.by(() => data.user?.id ?? $rememberedUserId);
-  const collectionPath = $derived(page.params.collectionPath ?? "");
-  const sheetSlug = $derived.by(() => {
-    const slug = page.params.sheetSlug;
-    if (!slug) {
-      throw new Error("Missing sheet slug in URL parameters");
-    }
-    return slug;
-  });
+  const userId = $derived.by(() => data.user?.id ?? rememberedUserId.value);
+  const collectionPath = $derived(getCollectionPathParam(page.params));
+  const sheetSlug = $derived.by(() => getSheetSlugParam(page.params));
 
   let sheetData = $state<
     | {
@@ -78,8 +78,26 @@
 
     const attemptLookup = () =>
       getSheetPageLocal({ userId, collectionPath, sheetSlug });
+    const result = await loadWithSyncFallback({
+      lookup: attemptLookup,
+      sync: async () => {
+        if (!userId) {
+          return;
+        }
 
-    const result = await attemptLookup();
+        isResolvingMissingSheet = true;
+        try {
+          await syncNow(userId);
+        } finally {
+          isResolvingMissingSheet = false;
+        }
+      },
+      canSync:
+        Boolean(userId) &&
+        !isResolvingMissingSheet &&
+        syncState.status !== "offline",
+    });
+
     if (result) {
       sheetData = result;
       showSheetUnavailable = false;
@@ -89,34 +107,12 @@
     }
 
     sheetData = null;
-
-    if (
-      !isResolvingMissingSheet &&
-      userId &&
-      $syncState.status !== "offline"
-    ) {
-      isResolvingMissingSheet = true;
-      try {
-        await syncNow(userId);
-        const retried = await attemptLookup();
-        if (retried) {
-          sheetData = retried;
-          showSheetUnavailable = false;
-          clearSheetUnavailableTimer();
-          hasLoadedSheet = true;
-          return;
-        }
-      } finally {
-        isResolvingMissingSheet = false;
-      }
-    }
-
     scheduleSheetUnavailable();
     hasLoadedSheet = true;
   }
 
   $effect(() => {
-    const _tick = $localChangeTick;
+    const _tick = localChangeTick.value;
     void refresh();
   });
 
@@ -156,7 +152,7 @@
         >
           {#each uploads as upload (upload.id)}
             <a
-              href={`/raw/${upload.id}`}
+              href={resolve(`/raw/${upload.id}`)}
               target="_blank"
               rel="noreferrer"
               class="flex items-center justify-between gap-4 p-4 group hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1"

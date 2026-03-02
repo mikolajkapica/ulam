@@ -1,23 +1,21 @@
-import { writable } from "svelte/store";
+type SyncStatus = "offline" | "idle" | "syncing" | "error";
 
-export type SyncStatus = "offline" | "idle" | "syncing" | "error";
-
-export type SyncState = {
+type SyncState = {
   status: SyncStatus;
   pendingCount: number;
   lastSyncAt: number | null;
   error: string | null;
 };
 
-export const syncState = writable<SyncState>({
+export const syncState = $state<SyncState>({
   status: typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "idle",
   pendingCount: 0,
   lastSyncAt: null,
   error: null,
 });
 
-export const localChangeTick = writable(0);
+export const localChangeTick = $state({ value: 0 });
 
 export function notifyLocalChange() {
-  localChangeTick.update((value) => value + 1);
+  localChangeTick.value += 1;
 }

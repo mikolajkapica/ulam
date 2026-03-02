@@ -4,7 +4,6 @@ import {
   applySyncMutations,
   getSyncSnapshot,
 } from "$lib/features/sync/api.remote";
-import type { OutboxEntry } from "$lib/features/sync/client/db";
 import {
   clearOutboxError,
   findFailedMutationReasons,
@@ -18,8 +17,8 @@ import {
 import {
   clearRememberedUserId,
   rememberUserId,
-} from "$lib/features/sync/client/session";
-import { syncState } from "$lib/features/sync/client/state";
+} from "$lib/features/sync/client/session.svelte";
+import { syncState } from "$lib/features/sync/client/state.svelte";
 
 const SYNC_INTERVAL_MS = 30_000;
 const MAX_BACKOFF_MS = 60_000;
@@ -102,11 +101,8 @@ function getDeviceId() {
 }
 
 function setStatus(status: "offline" | "idle" | "syncing" | "error", error: string | null = null) {
-  syncState.update((state) => ({
-    ...state,
-    status,
-    error,
-  }));
+  syncState.status = status;
+  syncState.error = error;
 }
 
 function clearRetryTimeout() {
@@ -189,11 +185,7 @@ async function flushOutboxForUser(userId: string) {
 async function pullSnapshotForUser(userId: string) {
   const snapshot = await getSyncSnapshot();
   await replaceSnapshotForUser(userId, snapshot);
-
-  syncState.update((state) => ({
-    ...state,
-    lastSyncAt: Date.now(),
-  }));
+  syncState.lastSyncAt = Date.now();
 }
 
 export async function syncNow(userId?: string) {
@@ -310,8 +302,4 @@ export function startSync(userId: string) {
   }, SYNC_INTERVAL_MS);
 
   void syncNow(userId);
-}
-
-export async function getOutboxEntriesForUser(userId: string): Promise<OutboxEntry[]> {
-  return getOutboxBatch(userId, 200);
 }

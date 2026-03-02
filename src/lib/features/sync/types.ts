@@ -1,9 +1,9 @@
 import * as v from "valibot";
 import {
-  DEFAULT_HIGHLIGHTING_MODE,
-  DEFAULT_INPUT_MODE,
-  SHEET_STATE,
-  SUBMISSION_MODE,
+  DEFAULT_HIGHLIGHTING_MODE_VALUES,
+  DEFAULT_INPUT_MODE_VALUES,
+  SHEET_STATE_VALUES,
+  SUBMISSION_MODE_VALUES,
   type DefaultHighlightingMode,
   type DefaultInputMode,
   type ProblemState,
@@ -73,24 +73,7 @@ export type SyncSnapshot = {
   userSettings: SyncSnapshotUserSettings;
 };
 
-const defaultInputModeValues = Object.values(DEFAULT_INPUT_MODE) as [
-  DefaultInputMode,
-  ...DefaultInputMode[],
-];
-const defaultHighlightingValues = Object.values(DEFAULT_HIGHLIGHTING_MODE) as [
-  DefaultHighlightingMode,
-  ...DefaultHighlightingMode[],
-];
-const submissionModeValues = Object.values(SUBMISSION_MODE) as [
-  SubmissionMode,
-  ...SubmissionMode[],
-];
-const sheetStateValues = Object.values(SHEET_STATE) as [
-  SheetState,
-  ...SheetState[],
-];
-
-export const syncMutationSchema = v.variant("type", [
+const syncMutationSchema = v.variant("type", [
   v.object({
     type: v.literal("collection.create"),
     payload: v.object({
@@ -121,7 +104,7 @@ export const syncMutationSchema = v.variant("type", [
       id: v.string(),
       name: v.string(),
       collectionId: v.string(),
-      state: v.picklist(sheetStateValues),
+      state: v.picklist(SHEET_STATE_VALUES),
       createdAt: v.number(),
     }),
   }),
@@ -157,7 +140,7 @@ export const syncMutationSchema = v.variant("type", [
     type: v.literal("problem.updateInputMode"),
     payload: v.object({
       id: v.string(),
-      inputMode: v.picklist(submissionModeValues),
+      inputMode: v.picklist(SUBMISSION_MODE_VALUES),
     }),
   }),
   v.object({
@@ -170,13 +153,13 @@ export const syncMutationSchema = v.variant("type", [
   v.object({
     type: v.literal("settings.update"),
     payload: v.object({
-      defaultInputMode: v.optional(v.picklist(defaultInputModeValues)),
-      defaultHighlighting: v.optional(v.picklist(defaultHighlightingValues)),
+      defaultInputMode: v.optional(v.picklist(DEFAULT_INPUT_MODE_VALUES)),
+      defaultHighlighting: v.optional(
+        v.picklist(DEFAULT_HIGHLIGHTING_MODE_VALUES),
+      ),
     }),
   }),
 ]);
-
-export type SyncMutation = v.InferOutput<typeof syncMutationSchema>;
 
 export const syncMutationEnvelopeSchema = v.object({
   mutationId: v.string(),

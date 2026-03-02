@@ -6,8 +6,10 @@ import { createStripeClient } from "$lib/features/billing/server/stripe";
 import {
   getPayloadDebugInfo,
   getSignatureDebugInfo,
-  processWebhookEvent,
   redactSecret,
+} from "$lib/features/billing/server/webhook-debug";
+import {
+  processWebhookEvent,
 } from "$lib/features/billing/server/webhook";
 
 export const POST: RequestHandler = async ({ request }) => {

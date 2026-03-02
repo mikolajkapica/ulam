@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
   import { authClient } from "$lib/features/auth/client";
   import {
     clearRememberedUserId,
@@ -136,6 +137,20 @@
     toast.error(error instanceof Error ? error.message : fallbackError);
   }
 
+  function extractRedirectUrl(payload: unknown): string | null {
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      !("url" in payload) ||
+      typeof payload.url !== "string" ||
+      payload.url.length === 0
+    ) {
+      return null;
+    }
+
+    return payload.url;
+  }
+
   async function loadBillingSummary() {
     if (billing && !(billingFromOfflineCache && !isOffline())) {
       return billing;
@@ -204,12 +219,13 @@
 
     try {
       const payload = await action({});
-      if (!payload?.url) {
+      const redirectUrl = extractRedirectUrl(payload);
+      if (!redirectUrl) {
         toast.error(fallbackError);
         return;
       }
 
-      window.location.href = payload.url;
+      window.location.href = redirectUrl;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : fallbackError);
     } finally {
@@ -318,7 +334,7 @@
       </p>
     </DropdownMenu.Label>
     <DropdownMenu.Separator />
-    <DropdownMenu.Item onclick={() => goto("/app/settings")}>
+    <DropdownMenu.Item onclick={() => goto(resolve("/app/settings"))}>
       <Settings />
       Settings
     </DropdownMenu.Item>

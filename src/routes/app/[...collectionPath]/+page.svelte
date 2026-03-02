@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { resolve } from "$app/paths";
   import ChangeCollectionColorDialog from "./components/change-collection-color-dialog.svelte";
   import CollectionsSection from "./components/collections-section.svelte";
   import CreateCollectionDialog from "./components/create-collection-dialog.svelte";
@@ -12,7 +13,7 @@
   import SheetsSection from "./components/sheets-section.svelte";
   import WorkspaceHeader from "./components/workspace-header.svelte";
   import type { Collection, Sheet } from "$lib/server/db/schema";
-  import { handleUpload } from "$lib/features/sheets/handle-upload";
+  import { handleUpload } from "$lib/features/sheets/client/handle-upload";
   import { page } from "$app/state";
   import { SHEET_STATE } from "$lib/domain";
   import { hslToHex, runRemoteAction } from "$lib/utils";
@@ -30,6 +31,9 @@
     updateCollectionLocal,
     updateSheetLocal,
   } from "$lib/features/sync/client";
+  import { loadWithSyncFallback } from "$lib/features/sync/client/load-with-sync-fallback";
+  import { mutateLocalThenSync } from "$lib/features/sync/client/mutate-local-then-sync";
+  import { getCollectionPathParam } from "$lib/features/sync/client/route-params";
   import { toast } from "svelte-sonner";
 
   type DialogState =
@@ -62,9 +66,9 @@
     };
   }>();
 
-  const userId = $derived.by(() => data.user?.id ?? $rememberedUserId);
-  const collectionPath = $derived(page.params.collectionPath ?? "");
-  const uploadsDisabled = $derived($syncState.status === "offline");
+  const userId = $derived.by(() => data.user?.id ?? rememberedUserId.value);
+  const collectionPath = $derived(getCollectionPathParam(page.params));
+  const uploadsDisabled = $derived(syncState.status === "offline");
 
   function clearWorkspaceUnavailableTimer() {
     if (workspaceUnavailableTimer) {
@@ -108,7 +112,27 @@
     const lookupKeyAtStart = currentWorkspaceKey;
     const isStaleLookup = () => lastWorkspaceKey !== lookupKeyAtStart;
 
-    const result = await attemptLookup();
+    const result = await loadWithSyncFallback({
+      lookup: attemptLookup,
+      sync: async () => {
+        if (!userId) {
+          return;
+        }
+
+        isResolvingMissingWorkspace = true;
+        try {
+          await syncNow(userId);
+        } finally {
+          isResolvingMissingWorkspace = false;
+        }
+      },
+      canSync:
+        Boolean(userId) &&
+        !isResolvingMissingWorkspace &&
+        syncState.status !== "offline",
+      isStale: isStaleLookup,
+    });
+
     if (isStaleLookup()) {
       return;
     }
@@ -127,41 +151,6 @@
     }
 
     workspace = null;
-
-    if (
-      !isResolvingMissingWorkspace &&
-      userId &&
-      $syncState.status !== "offline"
-    ) {
-      isResolvingMissingWorkspace = true;
-      try {
-        await syncNow(userId);
-        if (isStaleLookup()) {
-          return;
-        }
-
-        const retried = await attemptLookup();
-        if (isStaleLookup()) {
-          return;
-        }
-
-        if (retried) {
-          workspace = retried as
-            | {
-                collection: Collection;
-                directCollections: Collection[];
-                sheets: Sheet[];
-              }
-            | null;
-          showWorkspaceUnavailable = false;
-          clearWorkspaceUnavailableTimer();
-          return;
-        }
-      } finally {
-        isResolvingMissingWorkspace = false;
-      }
-    }
-
     scheduleWorkspaceUnavailable();
   }
 
@@ -185,7 +174,7 @@
   }
 
   $effect(() => {
-    const _tick = $localChangeTick;
+    const _tick = localChangeTick.value;
     if (!userId) {
       workspace = null;
       allCollections = [];
@@ -203,7 +192,7 @@
       Boolean(
         userId &&
           workspace?.sheets.some((sheet) => sheet.state === SHEET_STATE.PROCESSING) &&
-          $syncState.status !== "offline",
+          syncState.status !== "offline",
       ),
     refresh: async () => {
       if (userId) {
@@ -237,92 +226,97 @@
   }
 
   async function handleCreateCollection(name: string) {
-    if (!userId) {
-      return;
-    }
-
     await runRemoteAction({
       errorMessage: "Error creating collection",
       action: async () => {
-        await createCollectionLocal({
+        await mutateLocalThenSync({
           userId,
-          name,
-          parentPath: collectionPath,
-          colorHue: Math.floor(Math.random() * 360),
-          createdAt: Date.now(),
+          mutate: async (activeUserId) => {
+            await createCollectionLocal({
+              userId: activeUserId,
+              name,
+              parentPath: collectionPath,
+              colorHue: Math.floor(Math.random() * 360),
+              createdAt: Date.now(),
+            });
+          },
+          sync: syncNow,
         });
-        await syncNow(userId);
       },
     });
   }
 
   async function handleRenameCollection(collection: Collection, newName: string) {
-    if (!userId) {
-      return;
-    }
-
     await runRemoteAction({
       errorMessage: "Error renaming collection",
       action: async () => {
-        await updateCollectionLocal({
+        await mutateLocalThenSync({
           userId,
-          id: collection.id,
-          newName,
+          mutate: async (activeUserId) => {
+            await updateCollectionLocal({
+              userId: activeUserId,
+              id: collection.id,
+              newName,
+            });
+          },
+          sync: syncNow,
         });
-        await syncNow(userId);
       },
     });
   }
 
   async function handleDeleteCollection(collection: Collection) {
-    if (!userId) {
-      return;
-    }
-
     await runRemoteAction({
       errorMessage: "Error deleting collection",
       action: async () => {
-        await deleteCollectionLocal({
+        await mutateLocalThenSync({
           userId,
-          id: collection.id,
+          mutate: async (activeUserId) => {
+            await deleteCollectionLocal({
+              userId: activeUserId,
+              id: collection.id,
+            });
+          },
+          sync: syncNow,
         });
-        await syncNow(userId);
       },
     });
   }
 
   async function handleChangeCollectionColor(collection: Collection, newColorHue: number) {
-    if (!userId) {
-      return;
-    }
-
     await runRemoteAction({
       errorMessage: "Error changing collection color",
       action: async () => {
-        await updateCollectionLocal({
+        await mutateLocalThenSync({
           userId,
-          id: collection.id,
-          newColorHue,
+          mutate: async (activeUserId) => {
+            await updateCollectionLocal({
+              userId: activeUserId,
+              id: collection.id,
+              newColorHue,
+            });
+          },
+          sync: syncNow,
         });
-        await syncNow(userId);
       },
     });
   }
 
   async function handleRenameSheet(sheet: Sheet, newName: string) {
-    if (!userId) {
-      return;
-    }
-
     await runRemoteAction({
       errorMessage: "Error renaming sheet",
       action: async () => {
-        await updateSheetLocal({
+        await mutateLocalThenSync({
           userId,
-          id: sheet.id,
-          newName,
+          mutate: async (activeUserId) => {
+            await updateSheetLocal({
+              userId: activeUserId,
+              id: sheet.id,
+              newName,
+            });
+          },
+          sync: syncNow,
         });
-        await syncNow(userId);
       },
     });
   }
@@ -343,10 +337,17 @@
           ? "Error deleting sheet"
           : "Error deleting sheets",
       action: async () => {
-        await Promise.all(
-          deletableSheets.map((sheet) => deleteSheetLocal({ userId, id: sheet.id })),
-        );
-        await syncNow(userId);
+        await mutateLocalThenSync({
+          userId,
+          mutate: async (activeUserId) => {
+            await Promise.all(
+              deletableSheets.map((sheet) =>
+                deleteSheetLocal({ userId: activeUserId, id: sheet.id }),
+              ),
+            );
+          },
+          sync: syncNow,
+        });
       },
     });
   }
@@ -367,16 +368,21 @@
       errorMessage:
         sheetsToMove.length === 1 ? "Error moving sheet" : "Error moving sheets",
       action: async () => {
-        await Promise.all(
-          sheetsToMove.map((sheet) =>
-            updateSheetLocal({
-              userId,
-              id: sheet.id,
-              newCollectionId,
-            }),
-          ),
-        );
-        await syncNow(userId);
+        await mutateLocalThenSync({
+          userId,
+          mutate: async (activeUserId) => {
+            await Promise.all(
+              sheetsToMove.map((sheet) =>
+                updateSheetLocal({
+                  userId: activeUserId,
+                  id: sheet.id,
+                  newCollectionId,
+                }),
+              ),
+            );
+          },
+          sync: syncNow,
+        });
       },
     });
   }
@@ -386,7 +392,7 @@
   <div class="mx-auto max-w-7xl px-4 py-12 text-sm text-muted-foreground space-y-3">
     <p>No local workspace is available on this device yet.</p>
     <p>
-      <a href="/auth" class="underline">Sign in</a>
+      <a href={resolve("/auth")} class="underline">Sign in</a>
       to load your workspace and enable offline access.
     </p>
   </div>

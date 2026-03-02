@@ -1,44 +1,55 @@
-import { eq } from "drizzle-orm";
-import {
-  DEFAULT_HIGHLIGHTING_MODE,
-  DEFAULT_INPUT_MODE,
-  type DefaultHighlightingMode,
-  type DefaultInputMode,
-} from "$lib/domain";
 import { getDb, schema } from "$lib/server/db";
+import { eq } from "drizzle-orm";
+import { getDefaultUserSettings } from "$lib/features/settings/shared/defaults";
+import type { UpdateUserSettingsInput } from "$lib/features/settings/server/types";
 
-export async function getUserSettingsByUserId(userId: string) {
-  const db = getDb();
-  const row = await db
-    .select()
-    .from(schema.userSettings)
-    .where(eq(schema.userSettings.userId, userId))
-    .get();
+function buildSettingsPatch(input: UpdateUserSettingsInput) {
+  const patch: UpdateUserSettingsInput = {};
 
-  if (!row) {
-    return {
-      userId,
-      defaultInputMode: DEFAULT_INPUT_MODE.TEXT,
-      defaultHighlighting: DEFAULT_HIGHLIGHTING_MODE.TEXT,
-    };
+  if (input.defaultInputMode !== undefined) {
+    patch.defaultInputMode = input.defaultInputMode;
   }
 
-  return row;
+  if (input.defaultHighlighting !== undefined) {
+    patch.defaultHighlighting = input.defaultHighlighting;
+  }
+
+  return patch;
 }
 
 export async function updateUserSettingsByUserId(
   userId: string,
-  input: {
-    defaultInputMode?: DefaultInputMode;
-    defaultHighlighting?: DefaultHighlightingMode;
-  },
+  input: UpdateUserSettingsInput,
+  db = getDb(),
 ) {
-  const db = getDb();
+  const patch = buildSettingsPatch(input);
+  if (Object.keys(patch).length === 0) {
+    return;
+  }
+
   await db
     .insert(schema.userSettings)
-    .values({ userId, ...input })
+    .values({ userId, ...patch })
     .onConflictDoUpdate({
       target: schema.userSettings.userId,
-      set: input,
+      set: patch,
     });
+}
+
+export async function getUserSettingsByUserId(userId: string, db = getDb()) {
+  return (
+    (await db
+      .select()
+      .from(schema.userSettings)
+      .where(eq(schema.userSettings.userId, userId))
+      .get()) ?? null
+  );
+}
+
+export async function getOrDefaultUserSettingsByUserId(
+  userId: string,
+  db = getDb(),
+) {
+  return (await getUserSettingsByUserId(userId, db)) ??
+    getDefaultUserSettings(userId);
 }

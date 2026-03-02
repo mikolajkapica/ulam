@@ -10,9 +10,9 @@ import type {
 
 export type LocalCollection = SyncSnapshotCollection;
 export type LocalSheet = SyncSnapshotSheet;
-export type LocalProblem = SyncSnapshotProblem;
-export type LocalUpload = SyncSnapshotUpload;
-export type LocalUserSettings = SyncSnapshotUserSettings;
+type LocalProblem = SyncSnapshotProblem;
+type LocalUpload = SyncSnapshotUpload;
+type LocalUserSettings = SyncSnapshotUserSettings;
 
 export type OutboxEntry = {
   id?: number;
@@ -24,7 +24,7 @@ export type OutboxEntry = {
   lastError: string | null;
 };
 
-export type SyncStateEntry = {
+type SyncStateEntry = {
   userId: string;
   lastPulledAt: number;
 };

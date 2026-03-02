@@ -12,13 +12,58 @@ export function usePollingRefresh({
   const isBrowser = typeof window !== "undefined";
   let pollInterval: ReturnType<typeof setInterval> | null = null;
   let isRefreshInFlight = false;
+  let reconcileToken = 0;
 
-  async function runRefresh() {
-    if (!(await shouldPoll()) || isRefreshInFlight) {
+  async function shouldPollNow() {
+    if (typeof document !== "undefined" && document.hidden) {
+      return false;
+    }
+
+    return Boolean(await shouldPoll());
+  }
+
+  function start() {
+    if (!isBrowser || pollInterval) {
       return;
     }
 
-    if (typeof document !== "undefined" && document.hidden) {
+    pollInterval = setInterval(() => {
+      void runRefresh();
+    }, interval);
+  }
+
+  function stop() {
+    if (!pollInterval) {
+      return;
+    }
+
+    clearInterval(pollInterval);
+    pollInterval = null;
+  }
+
+  async function reconcilePolling() {
+    const token = ++reconcileToken;
+    const shouldStart = await shouldPollNow();
+
+    if (token !== reconcileToken) {
+      return;
+    }
+
+    if (shouldStart) {
+      start();
+      return;
+    }
+
+    stop();
+  }
+
+  async function runRefresh() {
+    if (isRefreshInFlight) {
+      return;
+    }
+
+    if (!(await shouldPollNow())) {
+      stop();
       return;
     }
 
@@ -32,47 +77,12 @@ export function usePollingRefresh({
     }
   }
 
-  function start() {
-    if (!isBrowser) {
-      return;
-    }
-
-    if (!pollInterval) {
-      pollInterval = setInterval(() => {
-        void runRefresh();
-      }, interval);
-    }
-  }
-
-  function stop() {
-    if (pollInterval) {
-      clearInterval(pollInterval);
-      pollInterval = null;
-    }
-  }
-
-  // Auto-start/stop based on shouldPoll condition
   $effect(() => {
     if (!isBrowser) {
       return;
     }
 
-    const result = shouldPoll();
-    if (result instanceof Promise) {
-      result.then((shouldStart) => {
-        if (shouldStart) {
-          start();
-        } else {
-          stop();
-        }
-      });
-    } else {
-      if (result) {
-        start();
-      } else {
-        stop();
-      }
-    }
+    void reconcilePolling();
   });
 
   if (isBrowser) {

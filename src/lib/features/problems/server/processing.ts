@@ -1,0 +1,472 @@
+import * as v from "valibot";
+import { and, asc, eq } from "drizzle-orm";
+import { getDb, schema } from "$lib/server/db";
+import { PROBLEM_STATE, SHEET_STATE } from "$lib/domain";
+import { structuredLLMCall } from "$lib/server/llm";
+import { env } from "$env/dynamic/private";
+import { bytesToBase64 } from "$lib/utils/base64";
+import {
+  buildExtractPrompt,
+  buildSolvePrompt,
+} from "$lib/features/problems/server/prompts";
+
+const MAX_RETRIES = 2;
+const D1_MAX_BIND_PARAMETERS = 100;
+// Keep this in sync with generated SQL for `db.insert(schema.problems).values(...)`.
+// D1 rejects statements over 100 bound parameters, and Drizzle currently binds
+// `lastInputMode` as well, so each row uses 13 binds.
+const PROBLEM_INSERT_BIND_PARAMS_PER_ROW = 13;
+const PROBLEM_INSERT_BATCH_SIZE = Math.max(
+  1,
+  Math.floor(D1_MAX_BIND_PARAMETERS / PROBLEM_INSERT_BIND_PARAMS_PER_ROW),
+);
+
+type BackgroundRunner = (task: Promise<void>) => Promise<void>;
+
+type UploadRecord = typeof schema.uploads.$inferSelect;
+
+function buildUploadWhere(input: {
+  userId: string;
+  sheetId: string;
+  uploadId?: string;
+}) {
+  if (input.uploadId) {
+    return and(
+      eq(schema.uploads.userId, input.userId),
+      eq(schema.uploads.sheetId, input.sheetId),
+      eq(schema.uploads.id, input.uploadId),
+    );
+  }
+
+  return and(
+    eq(schema.uploads.userId, input.userId),
+    eq(schema.uploads.sheetId, input.sheetId),
+  );
+}
+
+function buildProblemWhere(input: { userId: string; problemId: string }) {
+  return and(
+    eq(schema.problems.id, input.problemId),
+    eq(schema.problems.userId, input.userId),
+  );
+}
+
+async function markProblemFailed(input: {
+  userId: string;
+  problemId: string;
+  errorMessage: string;
+}) {
+  const db = getDb();
+  await db
+    .update(schema.problems)
+    .set({
+      state: PROBLEM_STATE.FAILED,
+      errorMessage: input.errorMessage,
+    })
+    .where(
+      buildProblemWhere({ userId: input.userId, problemId: input.problemId }),
+    );
+}
+
+async function loadUploadsForExtraction(input: {
+  userId: string;
+  sheetId: string;
+  uploadId?: string;
+}) {
+  const db = getDb();
+  return db
+    .select()
+    .from(schema.uploads)
+    .where(buildUploadWhere(input))
+    .orderBy(asc(schema.uploads.createdAt));
+}
+
+async function setSheetState(input: {
+  userId: string;
+  sheetId: string;
+  state: (typeof SHEET_STATE)[keyof typeof SHEET_STATE];
+  errorMessage?: string | null;
+}) {
+  const db = getDb();
+  await db
+    .update(schema.sheets)
+    .set({
+      state: input.state,
+      errorMessage: input.errorMessage ?? null,
+    })
+    .where(
+      and(eq(schema.sheets.id, input.sheetId), eq(schema.sheets.userId, input.userId)),
+    );
+}
+
+async function setUploadRetryCount(input: {
+  userId: string;
+  sheetId: string;
+  uploadId: string;
+  retryCount: number;
+}) {
+  const db = getDb();
+  await db
+    .update(schema.uploads)
+    .set({ retryCount: input.retryCount })
+    .where(
+      buildUploadWhere({
+        userId: input.userId,
+        sheetId: input.sheetId,
+        uploadId: input.uploadId,
+      }),
+    );
+}
+
+async function generateProblemsForUpload(input: {
+  upload: UploadRecord;
+  uploads: R2Bucket;
+  userId: string;
+  sheetId: string;
+}) {
+  const object = await input.uploads.get(input.upload.r2Key);
+  if (!object) {
+    throw new Error(`File data not found in R2 for key: ${input.upload.r2Key}`);
+  }
+
+  const base64Data = bytesToBase64(new Uint8Array(await object.arrayBuffer()));
+
+  if (env.MOCK_AI === "true") {
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+
+    return [
+      {
+        id: `mock-${crypto.randomUUID()}`,
+        statement: "What is $2+2$?",
+      },
+      {
+        id: `mock-${crypto.randomUUID()}`,
+        statement: "Solve for $x$: $x^2 - 4 = 0$",
+      },
+    ];
+  }
+
+  const validated = await structuredLLMCall({
+    prompt: buildExtractPrompt(input.upload.fileName || "document"),
+    imageData: base64Data,
+    mimeType: input.upload.mimeType,
+    schema: v.array(v.object({ statement: v.string() })),
+    traceFeature: "sheet_extraction",
+    traceUserId: input.userId,
+    traceMeta: {
+      sheetId: input.sheetId,
+      uploadId: input.upload.id,
+      fileName: input.upload.fileName || null,
+      mimeType: input.upload.mimeType,
+    },
+  });
+
+  return validated.map((problem) => ({
+    id: crypto.randomUUID(),
+    statement: problem.statement,
+  }));
+}
+
+async function insertExtractedProblems(input: {
+  userId: string;
+  sheetId: string;
+  upload: UploadRecord;
+  problems: Array<{ id: string; statement: string }>;
+}) {
+  if (input.problems.length === 0) {
+    return [] as string[];
+  }
+
+  const db = getDb();
+  const existingForUpload = await db
+    .select({ id: schema.problems.id })
+    .from(schema.problems)
+    .where(
+      and(
+        eq(schema.problems.userId, input.userId),
+        eq(schema.problems.sourceUploadId, input.upload.id),
+      ),
+    )
+    .get();
+
+  if (existingForUpload) {
+    return [] as string[];
+  }
+
+  for (let i = 0; i < input.problems.length; i += PROBLEM_INSERT_BATCH_SIZE) {
+    await db.insert(schema.problems).values(
+      input.problems.slice(i, i + PROBLEM_INSERT_BATCH_SIZE).map((problem) => ({
+        id: problem.id,
+        userId: input.userId,
+        sheetId: input.sheetId,
+        sourceUploadId: input.upload.id,
+        sourceFileName: input.upload.fileName,
+        statement: problem.statement,
+        state: PROBLEM_STATE.PENDING,
+        errorMessage: null,
+        userSolution: null,
+        agentSolution: null,
+        hintSteps: null,
+        createdAt: Date.now(),
+      })),
+    );
+  }
+
+  return input.problems.map((problem) => problem.id);
+}
+
+async function hasExtractedProblemsForUpload(input: {
+  userId: string;
+  uploadId: string;
+}) {
+  const db = getDb();
+  const existing = await db
+    .select({ id: schema.problems.id })
+    .from(schema.problems)
+    .where(
+      and(
+        eq(schema.problems.userId, input.userId),
+        eq(schema.problems.sourceUploadId, input.uploadId),
+      ),
+    )
+    .get();
+
+  return Boolean(existing);
+}
+
+async function scheduleProblemSolvingTasks(input: {
+  userId: string;
+  problemIdsWithStatements: Array<{ id: string; statement: string }>;
+  scheduleTask: BackgroundRunner;
+}) {
+  for (const problem of input.problemIdsWithStatements) {
+    try {
+      await input.scheduleTask(
+        processProblemSolving(problem.id, problem.statement, input.userId),
+      );
+    } catch (taskError) {
+      const message =
+        taskError instanceof Error
+          ? taskError.message
+          : "Failed to schedule solving task";
+      await markProblemFailed({
+        userId: input.userId,
+        problemId: problem.id,
+        errorMessage: message,
+      });
+    }
+  }
+}
+
+async function processSingleUploadExtraction(input: {
+  userId: string;
+  sheetId: string;
+  upload: UploadRecord;
+  uploads: R2Bucket;
+  scheduleTask: BackgroundRunner;
+}) {
+  let retryCount = input.upload.retryCount;
+
+  while (true) {
+    try {
+      if (
+        await hasExtractedProblemsForUpload({
+          userId: input.userId,
+          uploadId: input.upload.id,
+        })
+      ) {
+        await setUploadRetryCount({
+          userId: input.userId,
+          sheetId: input.sheetId,
+          uploadId: input.upload.id,
+          retryCount: 0,
+        });
+        return;
+      }
+
+      const extracted = await generateProblemsForUpload({
+        upload: input.upload,
+        uploads: input.uploads,
+        userId: input.userId,
+        sheetId: input.sheetId,
+      });
+
+      const insertedProblemIds = await insertExtractedProblems({
+        userId: input.userId,
+        sheetId: input.sheetId,
+        upload: input.upload,
+        problems: extracted,
+      });
+
+      await scheduleProblemSolvingTasks({
+        userId: input.userId,
+        problemIdsWithStatements: extracted.filter((problem) =>
+          insertedProblemIds.includes(problem.id),
+        ),
+        scheduleTask: input.scheduleTask,
+      });
+
+      await setUploadRetryCount({
+        userId: input.userId,
+        sheetId: input.sheetId,
+        uploadId: input.upload.id,
+        retryCount: 0,
+      });
+
+      return;
+    } catch (err) {
+      if (retryCount < MAX_RETRIES) {
+        retryCount += 1;
+        await setUploadRetryCount({
+          userId: input.userId,
+          sheetId: input.sheetId,
+          uploadId: input.upload.id,
+          retryCount,
+        });
+        await delayWithBackoff(retryCount - 1);
+        continue;
+      }
+
+      const errorMessage = err instanceof Error ? err.message : "Unknown error";
+      await setUploadRetryCount({
+        userId: input.userId,
+        sheetId: input.sheetId,
+        uploadId: input.upload.id,
+        retryCount: 0,
+      });
+
+      throw new Error(errorMessage);
+    }
+  }
+}
+
+export async function processSheetExtraction(
+  sheetId: string,
+  uploads: R2Bucket,
+  userId: string,
+  uploadId?: string,
+  runInBackground?: BackgroundRunner,
+) {
+  const scheduleTask: BackgroundRunner =
+    runInBackground ??
+    (async (task: Promise<void>) => {
+      await task;
+    });
+
+  try {
+    const uploadRecords = await loadUploadsForExtraction({
+      userId,
+      sheetId,
+      uploadId,
+    });
+
+    if (uploadRecords.length === 0) {
+      throw new Error(`Upload record not found for sheet: ${sheetId}`);
+    }
+
+    for (const uploadRecord of uploadRecords) {
+      await processSingleUploadExtraction({
+        userId,
+        sheetId,
+        upload: uploadRecord,
+        uploads,
+        scheduleTask,
+      });
+    }
+
+    await setSheetState({
+      userId,
+      sheetId,
+      state: SHEET_STATE.READY,
+      errorMessage: null,
+    });
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : "Unknown error";
+    await setSheetState({
+      userId,
+      sheetId,
+      state: SHEET_STATE.FAILED,
+      errorMessage,
+    });
+  }
+}
+
+async function processProblemSolving(
+  problemId: string,
+  statement: string,
+  userId: string,
+) {
+  const db = getDb();
+
+  try {
+    const existing = await db
+      .select({ state: schema.problems.state })
+      .from(schema.problems)
+      .where(buildProblemWhere({ userId, problemId }))
+      .get();
+
+    if (!existing || existing.state !== PROBLEM_STATE.PENDING) {
+      return;
+    }
+
+    await db
+      .update(schema.problems)
+      .set({ state: PROBLEM_STATE.SOLVING, errorMessage: null })
+      .where(
+        and(
+          buildProblemWhere({ userId, problemId }),
+          eq(schema.problems.state, PROBLEM_STATE.PENDING),
+        ),
+      );
+
+    let solution: string;
+    let hintSteps: string[];
+
+    if (env.MOCK_AI === "true") {
+      solution = `Mock solution for: ${statement.slice(0, 50)}${statement.length > 50 ? "..." : ""}`;
+      hintSteps = [
+        "First, consider the basic principles involved.",
+        "Then, apply the relevant formulas.",
+        "Finally, verify your result.",
+      ];
+    } else {
+      const validated = await structuredLLMCall({
+        prompt: buildSolvePrompt(statement),
+        schema: v.object({
+          solution: v.string(),
+          hintSteps: v.array(v.string()),
+        }),
+        traceFeature: "problem_solving",
+        traceUserId: userId,
+        traceMeta: {
+          problemId,
+        },
+      });
+
+      solution = validated.solution;
+      hintSteps = validated.hintSteps;
+    }
+
+    await db
+      .update(schema.problems)
+      .set({
+        agentSolution: solution,
+        hintSteps,
+        state: PROBLEM_STATE.SOLVED,
+        errorMessage: null,
+      })
+      .where(
+        and(
+          buildProblemWhere({ userId, problemId }),
+          eq(schema.problems.state, PROBLEM_STATE.SOLVING),
+        ),
+      );
+  } catch (err) {
+    const errorMessage = err instanceof Error ? err.message : "Unknown error";
+    await markProblemFailed({ userId, problemId, errorMessage });
+  }
+}
+
+async function delayWithBackoff(retryCount: number) {
+  await new Promise((resolve) => setTimeout(resolve, 1000 * (retryCount + 1)));
+}

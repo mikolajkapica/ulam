@@ -1,7 +1,5 @@
-export function isMissingSubscriptionTableError(err: unknown) {
-  if (!(err instanceof Error)) {
-    return false;
-  }
-
-  return err.message.includes("no such table: subscription");
-}
+export {
+  BILLING_NOT_INITIALIZED_MESSAGE,
+  isMissingSubscriptionTableError,
+  throwIfBillingNotInitialized,
+} from "$lib/features/billing/server/billing-errors";

@@ -1,10 +1,9 @@
 import { browser } from "$app/environment";
-import { get, writable } from "svelte/store";
 
 const LAST_USER_ID_KEY = "ulam:last-user-id";
 const LAST_USER_PROFILE_KEY = "ulam:last-user-profile";
 
-export type RememberedUserProfile = {
+type RememberedUserProfile = {
   id: string | null;
   name: string | null;
   email: string | null;
@@ -19,14 +18,14 @@ function readRememberedUserIdFromStorage() {
   return localStorage.getItem(LAST_USER_ID_KEY);
 }
 
-export const rememberedUserId = writable<string | null>(
-  readRememberedUserIdFromStorage(),
-);
+export const rememberedUserId = $state({
+  value: readRememberedUserIdFromStorage() as string | null,
+});
 
 if (browser) {
   window.addEventListener("storage", (event) => {
     if (event.key === LAST_USER_ID_KEY) {
-      rememberedUserId.set(readRememberedUserIdFromStorage());
+      rememberedUserId.value = readRememberedUserIdFromStorage();
     }
   });
 }
@@ -37,7 +36,7 @@ export function rememberUserId(userId: string) {
   }
 
   localStorage.setItem(LAST_USER_ID_KEY, userId);
-  rememberedUserId.set(userId);
+  rememberedUserId.value = userId;
 }
 
 export function getRememberedUserId() {
@@ -45,7 +44,7 @@ export function getRememberedUserId() {
     return null;
   }
 
-  return get(rememberedUserId);
+  return rememberedUserId.value;
 }
 
 export function clearRememberedUserId() {
@@ -54,7 +53,7 @@ export function clearRememberedUserId() {
   }
 
   localStorage.removeItem(LAST_USER_ID_KEY);
-  rememberedUserId.set(null);
+  rememberedUserId.value = null;
 }
 
 export function rememberUserProfile(input: {

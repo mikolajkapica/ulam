@@ -1,27 +1,14 @@
 import { env } from "$env/dynamic/private";
 import { error } from "@sveltejs/kit";
-import { eq } from "drizzle-orm";
-import { getDb, schema } from "$lib/server/db";
 import { createStripeClient } from "$lib/features/billing/server/stripe";
-import { isMissingSubscriptionTableError } from "$lib/features/billing/server/billing";
-
-const BILLING_NOT_INITIALIZED_MESSAGE =
-  "Billing is not initialized. Run the latest migrations.";
-
-const ACTIVE_SUBSCRIPTION_STATUSES = new Set([
-  "active",
-  "trialing",
-  "past_due",
-  "unpaid",
-]);
-
-const DEFAULT_BILLING = {
-  status: null,
-  currentPeriodEnd: null,
-  isActiveSubscription: false,
-};
-
-type SubscriptionRow = typeof schema.subscription.$inferSelect;
+import {
+  getSubscriptionByUserId,
+  upsertSubscription,
+} from "$lib/features/billing/server/subscription-repository";
+import {
+  hasOngoingSubscriptionStatus,
+  isActiveSubscriptionStatus,
+} from "$lib/features/billing/server/subscription-status";
 
 type BillingAuthUser = {
   id: string;
@@ -30,35 +17,53 @@ type BillingAuthUser = {
   origin: string;
 };
 
-function hasOngoingSubscription(status: string | null | undefined) {
-  return (
-    status != null && status !== "canceled" && status !== "incomplete_expired"
-  );
+const DEFAULT_BILLING = {
+  status: null,
+  currentPeriodEnd: null,
+  isActiveSubscription: false,
+};
+
+function getStripePriceId() {
+  const priceId = env.STRIPE_SUBSCRIPTION_PRICE_ID;
+
+  if (typeof priceId !== "string" || priceId.length === 0) {
+    throw error(500, "Missing STRIPE_SUBSCRIPTION_PRICE_ID");
+  }
+
+  return priceId;
 }
 
-async function getSubscriptionByUserId(
-  userId: string,
-  options?: { allowMissingTable?: boolean },
-): Promise<SubscriptionRow | null> {
-  const db = getDb();
+function buildCheckoutUrls(origin: string) {
+  const successUrl = new URL("/app", origin);
+  successUrl.searchParams.set("billing", "success");
 
-  try {
-    return (
-      (await db.query.subscription.findFirst({
-        where: eq(schema.subscription.userId, userId),
-      })) ?? null
-    );
-  } catch (err) {
-    if (isMissingSubscriptionTableError(err)) {
-      if (options?.allowMissingTable) {
-        return null;
-      }
+  const cancelUrl = new URL("/app", origin);
+  cancelUrl.searchParams.set("billing", "canceled");
 
-      throw error(503, BILLING_NOT_INITIALIZED_MESSAGE);
-    }
+  return {
+    successUrl: successUrl.toString(),
+    cancelUrl: cancelUrl.toString(),
+  };
+}
 
-    throw err;
+async function resolveStripeCustomerId(input: {
+  existingStripeCustomerId: string | null;
+  user: BillingAuthUser;
+}) {
+  if (input.existingStripeCustomerId) {
+    return input.existingStripeCustomerId;
   }
+
+  const stripe = createStripeClient();
+  const customer = await stripe.customers.create({
+    email: input.user.email,
+    name: input.user.name ?? undefined,
+    metadata: {
+      userId: input.user.id,
+    },
+  });
+
+  return customer.id;
 }
 
 export async function getBillingSummaryForUser(userId: string) {
@@ -66,62 +71,40 @@ export async function getBillingSummaryForUser(userId: string) {
     allowMissingTable: true,
   });
 
-  const isActiveSubscription = subscription
-    ? ACTIVE_SUBSCRIPTION_STATUSES.has(subscription.status)
-    : false;
-
   return {
     ...DEFAULT_BILLING,
     status: subscription?.status ?? null,
     currentPeriodEnd: subscription?.currentPeriodEnd ?? null,
-    isActiveSubscription,
+    isActiveSubscription: isActiveSubscriptionStatus(subscription?.status),
   };
 }
 
 export async function createStripeCheckoutSessionForUser(
   user: BillingAuthUser,
 ) {
-  const db = getDb();
-  const stripe = createStripeClient();
-  const priceId = env.STRIPE_SUBSCRIPTION_PRICE_ID;
-
-  if (typeof priceId !== "string" || priceId.length === 0) {
-    throw error(500, "Missing STRIPE_SUBSCRIPTION_PRICE_ID");
-  }
-
   const existing = await getSubscriptionByUserId(user.id);
-
-  if (hasOngoingSubscription(existing?.status)) {
+  if (hasOngoingSubscriptionStatus(existing?.status)) {
     throw error(
       409,
       "Subscription already exists. Open the billing portal to manage it.",
     );
   }
 
-  const customerId =
-    existing?.stripeCustomerId ??
-    (
-      await stripe.customers.create({
-        email: user.email,
-        name: user.name ?? undefined,
-        metadata: {
-          userId: user.id,
-        },
-      })
-    ).id;
+  const stripe = createStripeClient();
+  const priceId = getStripePriceId();
+  const customerId = await resolveStripeCustomerId({
+    existingStripeCustomerId: existing?.stripeCustomerId ?? null,
+    user,
+  });
 
-  const successUrl = new URL("/app", user.origin);
-  successUrl.searchParams.set("billing", "success");
-
-  const cancelUrl = new URL("/app", user.origin);
-  cancelUrl.searchParams.set("billing", "canceled");
+  const checkoutUrls = buildCheckoutUrls(user.origin);
 
   const checkoutSession = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer: customerId,
     client_reference_id: user.id,
-    success_url: successUrl.toString(),
-    cancel_url: cancelUrl.toString(),
+    success_url: checkoutUrls.successUrl,
+    cancel_url: checkoutUrls.cancelUrl,
     allow_promotion_codes: true,
     line_items: [
       {
@@ -143,36 +126,15 @@ export async function createStripeCheckoutSessionForUser(
     throw error(500, "Unable to create Stripe Checkout session");
   }
 
-  const now = Date.now();
-  try {
-    if (existing) {
-      await db
-        .update(schema.subscription)
-        .set({
-          stripeCustomerId: customerId,
-          stripePriceId: priceId,
-          status: "pending_checkout",
-          updatedAt: now,
-        })
-        .where(eq(schema.subscription.id, existing.id));
-    } else {
-      await db.insert(schema.subscription).values({
-        id: crypto.randomUUID(),
-        userId: user.id,
-        stripeCustomerId: customerId,
-        stripePriceId: priceId,
-        status: "pending_checkout",
-        cancelAtPeriodEnd: false,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-  } catch (err) {
-    if (isMissingSubscriptionTableError(err)) {
-      throw error(503, BILLING_NOT_INITIALIZED_MESSAGE);
-    }
-    throw err;
-  }
+  await upsertSubscription({
+    userId: user.id,
+    stripeCustomerId: customerId,
+    stripeSubscriptionId: existing?.stripeSubscriptionId ?? null,
+    stripePriceId: priceId,
+    status: "pending_checkout",
+    currentPeriodEnd: existing?.currentPeriodEnd ?? null,
+    cancelAtPeriodEnd: existing?.cancelAtPeriodEnd ?? false,
+  });
 
   return { url: checkoutSession.url };
 }

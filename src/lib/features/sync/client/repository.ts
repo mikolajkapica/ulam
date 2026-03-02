@@ -1,12 +1,18 @@
 import { slugify } from "$lib/utils";
 import {
-  DEFAULT_HIGHLIGHTING_MODE,
-  DEFAULT_INPUT_MODE,
+  SHEET_STATE,
+  type SheetState,
   type DefaultHighlightingMode,
   type DefaultInputMode,
   type ProblemState,
   type SubmissionMode,
 } from "$lib/domain";
+import {
+  buildCollectionPath,
+  isDescendantPath,
+  replaceLeafSlug,
+  replacePathPrefix,
+} from "$lib/features/collections/shared/path";
 import type {
   SyncMutationEnvelope,
   SyncMutationResult,
@@ -18,7 +24,11 @@ import {
   type OutboxEntry,
   offlineDb,
 } from "$lib/features/sync/client/db";
-import { notifyLocalChange, syncState } from "$lib/features/sync/client/state";
+import {
+  notifyLocalChange,
+  syncState,
+} from "$lib/features/sync/client/state.svelte";
+import { getDefaultUserSettings } from "$lib/features/settings/shared/defaults";
 
 const PROBLEM_TITLE_LENGTH = 120;
 
@@ -70,27 +80,33 @@ function getSheetByPath(
 function buildProblemGroups(input: {
   problems: {
     id: string;
+    sourceUploadId: string | null;
     sourceFileName: string;
     statement: string;
     state: ProblemState;
     createdAt: number;
   }[];
-  uploads: { fileName: string }[];
+  uploads: { id: string; fileName: string }[];
+  sheetState: SheetState;
 }) {
   const sortedProblems = [...input.problems].sort((a, b) => a.createdAt - b.createdAt);
+  const isSheetProcessing = input.sheetState === SHEET_STATE.PROCESSING;
+  const isSheetFailed = input.sheetState === SHEET_STATE.FAILED;
 
   const groups = new Map<
     string,
     {
       key: string;
       label: string;
+      uploadId: string | null;
       pending: boolean;
+      failed: boolean;
       items: { id: string; title: string; state: ProblemState }[];
     }
   >();
 
   for (const problem of sortedProblems) {
-    const key = problem.sourceFileName;
+    const key = problem.sourceUploadId ?? problem.sourceFileName;
     const existing = groups.get(key);
     const item = {
       id: problem.id,
@@ -105,18 +121,30 @@ function buildProblemGroups(input: {
 
     groups.set(key, {
       key,
-      label: key,
+      label: problem.sourceFileName,
+      uploadId: problem.sourceUploadId,
       pending: false,
+      failed: false,
       items: [item],
     });
   }
 
   for (const upload of input.uploads) {
-    if (!groups.has(upload.fileName)) {
-      groups.set(upload.fileName, {
-        key: upload.fileName,
+    if (groups.has(upload.fileName)) {
+      const existingByFileName = groups.get(upload.fileName);
+      if (existingByFileName && !existingByFileName.uploadId) {
+        existingByFileName.uploadId = upload.id;
+      }
+      continue;
+    }
+
+    if (!groups.has(upload.id)) {
+      groups.set(upload.id, {
+        key: upload.id,
         label: upload.fileName,
-        pending: true,
+        uploadId: upload.id,
+        pending: isSheetProcessing,
+        failed: isSheetFailed,
         items: [],
       });
     }
@@ -140,10 +168,7 @@ async function queueMutation(
   });
 
   const pendingCount = await offlineDb.outbox.where("userId").equals(userId).count();
-  syncState.update((state) => ({
-    ...state,
-    pendingCount,
-  }));
+  syncState.pendingCount = pendingCount;
 
   notifyLocalChange();
 
@@ -251,6 +276,7 @@ export async function getSheetLayoutLocal(input: {
     .filter((problem) => problem.sheetId === sheet.id)
     .map((problem) => ({
       id: problem.id,
+      sourceUploadId: problem.sourceUploadId,
       sourceFileName: problem.sourceFileName,
       statement: problem.statement,
       state: problem.state,
@@ -259,13 +285,14 @@ export async function getSheetLayoutLocal(input: {
 
   const sheetUploads = uploads
     .filter((upload) => upload.sheetId === sheet.id)
-    .map((upload) => ({ fileName: upload.fileName }));
+    .map((upload) => ({ id: upload.id, fileName: upload.fileName }));
 
   return {
     sheet,
     groups: buildProblemGroups({
       problems: sheetProblems,
       uploads: sheetUploads,
+      sheetState: sheet.state,
     }),
   };
 }
@@ -335,11 +362,7 @@ export async function getUserSettingsLocal(userId: string) {
     return row;
   }
 
-  return {
-    userId,
-    defaultInputMode: DEFAULT_INPUT_MODE.TEXT,
-    defaultHighlighting: DEFAULT_HIGHLIGHTING_MODE.TEXT,
-  };
+  return getDefaultUserSettings(userId);
 }
 
 export async function createCollectionLocal(input: {
@@ -350,8 +373,7 @@ export async function createCollectionLocal(input: {
   createdAt: number;
 }) {
   const id = crypto.randomUUID();
-  const slug = slugify(input.name);
-  const path = input.parentPath ? `${input.parentPath}/${slug}` : slug;
+  const path = buildCollectionPath(input.parentPath, input.name);
 
   await offlineDb.collections.put({
     id,
@@ -383,11 +405,19 @@ export async function updateCollectionLocal(input: {
   const existing = await offlineDb.collections.get(input.id);
 
   if (existing && existing.userId === input.userId) {
+    if (input.newName && existing.path === "") {
+      throw new Error("Root collection cannot be renamed");
+    }
+
     const patch: Partial<LocalCollection> = {};
+    let oldPath: string | null = null;
+    let newPath: string | null = null;
 
     if (input.newName) {
       patch.name = input.newName;
-      patch.path = existing.path.replace(/[^/]+$/, slugify(input.newName));
+      oldPath = existing.path;
+      newPath = replaceLeafSlug(existing.path, input.newName);
+      patch.path = newPath;
     }
     if (input.newColorHue !== undefined) {
       patch.colorHue = input.newColorHue;
@@ -395,7 +425,23 @@ export async function updateCollectionLocal(input: {
 
     if (Object.keys(patch).length > 0) {
       await offlineDb.collections.update(existing.id, patch);
-      notifyLocalChange();
+
+      if (oldPath && newPath && oldPath !== newPath) {
+        const descendants = await offlineDb.collections
+          .where("userId")
+          .equals(input.userId)
+          .filter((collection) =>
+            collection.id !== existing.id &&
+            isDescendantPath(collection.path, oldPath),
+          )
+          .toArray();
+
+        for (const descendant of descendants) {
+          await offlineDb.collections.update(descendant.id, {
+            path: replacePathPrefix(descendant.path, oldPath, newPath),
+          });
+        }
+      }
     }
   }
 
@@ -410,11 +456,34 @@ export async function updateCollectionLocal(input: {
 }
 
 export async function deleteCollectionLocal(input: { userId: string; id: string }) {
-  const sheetIds = await offlineDb.sheets
-    .where("collectionId")
-    .equals(input.id)
-    .and((sheet) => sheet.userId === input.userId)
-    .primaryKeys();
+  const targetCollection = await offlineDb.collections.get(input.id);
+  if (!targetCollection || targetCollection.userId !== input.userId) {
+    return;
+  }
+  if (targetCollection.path === "") {
+    throw new Error("Root collection cannot be deleted");
+  }
+
+  const subtreeCollections = await offlineDb.collections
+    .where("userId")
+    .equals(input.userId)
+    .filter(
+      (collection) =>
+        collection.path === targetCollection.path ||
+        isDescendantPath(collection.path, targetCollection.path),
+    )
+    .toArray();
+
+  const subtreeCollectionIds = subtreeCollections.map((collection) => collection.id);
+
+  const sheetIds =
+    subtreeCollectionIds.length > 0
+      ? ((await offlineDb.sheets
+          .where("collectionId")
+          .anyOf(subtreeCollectionIds)
+          .and((sheet) => sheet.userId === input.userId)
+          .primaryKeys()) as string[])
+      : [];
 
   await offlineDb.transaction(
     "rw",
@@ -439,15 +508,17 @@ export async function deleteCollectionLocal(input: { userId: string; id: string 
 
       await offlineDb.sheets
         .where("collectionId")
-        .equals(input.id)
+        .anyOf(subtreeCollectionIds)
         .and((sheet) => sheet.userId === input.userId)
         .delete();
 
-      await offlineDb.collections
-        .where("id")
-        .equals(input.id)
-        .and((collection) => collection.userId === input.userId)
-        .delete();
+      if (subtreeCollectionIds.length > 0) {
+        await offlineDb.collections
+          .where("id")
+          .anyOf(subtreeCollectionIds)
+          .and((collection) => collection.userId === input.userId)
+          .delete();
+      }
     },
   );
 
@@ -478,7 +549,6 @@ export async function updateSheetLocal(input: {
 
     if (Object.keys(patch).length > 0) {
       await offlineDb.sheets.update(existing.id, patch);
-      notifyLocalChange();
     }
   }
 
@@ -533,7 +603,6 @@ export async function updateProblemUserSolutionLocal(input: {
   await offlineDb.problems.update(input.id, {
     userSolution: input.userSolution,
   });
-  notifyLocalChange();
 
   await queueMutation(input.userId, {
     type: "problem.updateUserSolution",
@@ -552,7 +621,6 @@ export async function updateProblemUserDrawingLocal(input: {
   await offlineDb.problems.update(input.id, {
     userDrawing: input.userDrawing,
   });
-  notifyLocalChange();
 
   await queueMutation(input.userId, {
     type: "problem.updateUserDrawing",
@@ -571,7 +639,6 @@ export async function updateProblemInputModeLocal(input: {
   await offlineDb.problems.update(input.id, {
     lastInputMode: input.inputMode,
   });
-  notifyLocalChange();
 
   await queueMutation(input.userId, {
     type: "problem.updateInputMode",
@@ -590,7 +657,6 @@ export async function updateProblemDrawingBoardHeightLocal(input: {
   await offlineDb.problems.update(input.id, {
     drawingBoardHeight: input.drawingBoardHeight,
   });
-  notifyLocalChange();
 
   await queueMutation(input.userId, {
     type: "problem.updateDrawingBoardHeight",
@@ -614,7 +680,6 @@ export async function updateUserSettingsLocal(input: {
     defaultHighlighting:
       input.defaultHighlighting ?? existing.defaultHighlighting,
   });
-  notifyLocalChange();
 
   await queueMutation(input.userId, {
     type: "settings.update",
@@ -683,8 +748,5 @@ export function findFailedMutationReasons(results: SyncMutationResult[]) {
 
 export async function updatePendingCount(userId: string) {
   const pendingCount = await offlineDb.outbox.where("userId").equals(userId).count();
-  syncState.update((state) => ({
-    ...state,
-    pendingCount,
-  }));
+  syncState.pendingCount = pendingCount;
 }

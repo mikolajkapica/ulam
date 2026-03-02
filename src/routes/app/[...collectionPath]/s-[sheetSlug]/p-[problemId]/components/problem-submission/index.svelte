@@ -1,7 +1,12 @@
 <script lang="ts">
   import { Button } from "$lib/components/ui/button";
   import * as Tooltip from "$lib/components/ui/tooltip";
-  import { SUBMISSION_MODE, type ProblemState, type SubmissionMode } from "$lib/domain";
+  import {
+    SUBMISSION_MODE,
+    parseSubmissionMode,
+    type ProblemState,
+    type SubmissionMode,
+  } from "$lib/domain";
   import { renderMarkdown } from "$lib/utils";
   import ProblemInput from "./problem-input.svelte";
 
@@ -39,12 +44,6 @@
 
   const DRAW_SUBMISSION_PLACEHOLDER =
     "Student submission is attached as an image. Grade from the image only.";
-
-  function normalizeSubmissionMode(raw: unknown): SubmissionMode {
-    return raw === SUBMISSION_MODE.DRAW
-      ? SUBMISSION_MODE.DRAW
-      : SUBMISSION_MODE.TEXT;
-  }
 
   function getSubmissionForFeedback(
     mode: SubmissionMode,
@@ -273,7 +272,7 @@
     const draft = $state<ProblemDraftState>({
       userSolution: initialSource.userSolution ?? "",
       drawingStrokes: parseStoredStrokes(initialSource.userDrawing),
-      inputMode: normalizeSubmissionMode(initialSource.lastInputMode),
+      inputMode: parseSubmissionMode(initialSource.lastInputMode),
     });
 
     let activeProblemId = $state(initialSource.id);
@@ -286,7 +285,7 @@
       drawingFingerprint(persistedDrawingStrokes),
     );
     const persistedInputMode = $derived(
-      normalizeSubmissionMode(source().lastInputMode),
+      parseSubmissionMode(source().lastInputMode),
     );
     const isActiveProblem = $derived(activeProblemId === source().id);
 
@@ -315,7 +314,7 @@
       activeProblemId = currentSource.id;
       draft.userSolution = currentSource.userSolution ?? "";
       draft.drawingStrokes = parseStoredStrokes(currentSource.userDrawing);
-      draft.inputMode = normalizeSubmissionMode(currentSource.lastInputMode);
+      draft.inputMode = parseSubmissionMode(currentSource.lastInputMode);
     });
 
     $effect(() => {

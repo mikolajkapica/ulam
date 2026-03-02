@@ -1,0 +1,13 @@
+1. Create a shared `subscription-repository` module inside billing and move all subscription DB access there. This removes duplicated query/update/insert + missing-table handling from [service.ts#L39](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/service.ts#L39) and [webhook.ts#L95](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/webhook.ts#L95), and lets both flows call the same primitives.
+
+2. Centralize subscription status logic into one `subscription-status` module (typed union + predicates). Replace scattered string checks in [service.ts#L11](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/service.ts#L11), [service.ts#L33](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/service.ts#L33), [service.ts#L154](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/service.ts#L154), and [webhook.ts#L226](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/webhook.ts#L226).
+
+3. Split `createStripeCheckoutSessionForUser` into focused helpers: customer resolution, URL building, Stripe session creation, and subscription state persistence. The current function in [service.ts#L81](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/service.ts#L81) mixes too many concerns.
+
+4. Simplify webhook upsert matching to one repository call with deterministic key precedence, instead of 3 sequential lookups in [webhook.ts#L100](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/webhook.ts#L100), [webhook.ts#L106](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/webhook.ts#L106), and [webhook.ts#L115](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/webhook.ts#L115).
+
+5. Move webhook debug/inspection helpers out of core state-transition logic into a dedicated billing debug file (`webhook-debug.ts`). `redactSecret`/payload/signature parsing currently lives beside business logic in [webhook.ts#L34](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/webhook.ts#L34).
+
+6. Replace the generic single-function [billing.ts#L1](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/server/billing.ts#L1) with a clearer shared error utility (for example `billing-errors.ts`) and keep `BILLING_NOT_INITIALIZED_MESSAGE` there to remove repeated error translation patterns.
+
+7. Remove small command boilerplate duplication in [api.remote.ts#L20](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/api.remote.ts#L20) and [api.remote.ts#L26](/C:/Users/mkapica/Desktop/ulam/src/lib/features/billing/api.remote.ts#L26) by introducing a tiny authenticated-command wrapper inside billing API remote layer.

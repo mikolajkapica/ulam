@@ -1,7 +1,7 @@
 import type { Handle } from "@sveltejs/kit";
 import { building } from "$app/environment";
 import { initDb } from "$lib/server/db";
-import { createAuthInitializer as createAuth } from "$lib/features/auth/server/initializer";
+import { createAuth } from "$lib/features/auth/server/create-auth";
 import { svelteKitHandler } from "better-auth/svelte-kit";
 
 export const handle: Handle = async ({ event, resolve }) => {
@@ -10,9 +10,9 @@ export const handle: Handle = async ({ event, resolve }) => {
     throw new Error("Database not found in environment variables");
   }
 
-  await initDb(db);
+  initDb(db);
 
-  const auth = createAuth();
+  const auth = createAuth(event);
 
   const session = await auth.api.getSession({
     headers: event.request.headers,

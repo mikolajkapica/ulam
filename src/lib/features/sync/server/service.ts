@@ -5,7 +5,7 @@ import type {
   SyncSnapshot,
 } from "$lib/features/sync/types";
 import { getDb, schema } from "$lib/server/db";
-import { ensureRootCollectionForUser } from "$lib/server/db/bootstrap";
+import { ensureRootCollectionForUser } from "$lib/features/sync/server/root-collection";
 import {
   createCollectionForUser,
   deleteCollectionForUser,
@@ -22,16 +22,37 @@ import {
   updateProblemUserDrawingForUser,
   updateProblemUserSolutionForUser,
 } from "$lib/features/problems/server/service";
-import { updateUserSettingsByUserId } from "$lib/features/settings/server/service";
+import {
+  getOrDefaultUserSettingsByUserId,
+  updateUserSettingsByUserId,
+} from "$lib/features/settings/server/service";
 
-async function hasAppliedMutation(input: {
+async function tryMarkMutationApplied(input: {
   userId: string;
   deviceId: string;
   mutationId: string;
 }) {
   const db = getDb();
+  const appliedAt = Date.now();
+
+  await db
+    .insert(schema.appliedMutations)
+    .values({
+      userId: input.userId,
+      deviceId: input.deviceId,
+      mutationId: input.mutationId,
+      appliedAt,
+    })
+    .onConflictDoNothing({
+      target: [
+        schema.appliedMutations.userId,
+        schema.appliedMutations.deviceId,
+        schema.appliedMutations.mutationId,
+      ],
+    });
+
   const row = await db
-    .select({ mutationId: schema.appliedMutations.mutationId })
+    .select({ appliedAt: schema.appliedMutations.appliedAt })
     .from(schema.appliedMutations)
     .where(
       and(
@@ -42,21 +63,24 @@ async function hasAppliedMutation(input: {
     )
     .get();
 
-  return Boolean(row);
+  return row?.appliedAt === appliedAt;
 }
 
-async function markMutationApplied(input: {
+async function clearMutationMarker(input: {
   userId: string;
   deviceId: string;
   mutationId: string;
 }) {
   const db = getDb();
-  await db.insert(schema.appliedMutations).values({
-    userId: input.userId,
-    deviceId: input.deviceId,
-    mutationId: input.mutationId,
-    appliedAt: Date.now(),
-  });
+  await db
+    .delete(schema.appliedMutations)
+    .where(
+      and(
+        eq(schema.appliedMutations.userId, input.userId),
+        eq(schema.appliedMutations.deviceId, input.deviceId),
+        eq(schema.appliedMutations.mutationId, input.mutationId),
+      ),
+    );
 }
 
 export async function getSyncSnapshotForUser(userId: string): Promise<SyncSnapshot> {
@@ -82,11 +106,7 @@ export async function getSyncSnapshotForUser(userId: string): Promise<SyncSnapsh
       })
       .from(schema.uploads)
       .where(eq(schema.uploads.userId, userId)),
-    db
-      .select()
-      .from(schema.userSettings)
-      .where(eq(schema.userSettings.userId, userId))
-      .get(),
+    getOrDefaultUserSettingsByUserId(userId, db),
   ]);
 
   return {
@@ -95,11 +115,7 @@ export async function getSyncSnapshotForUser(userId: string): Promise<SyncSnapsh
     sheets,
     problems,
     uploads,
-    userSettings: settings ?? {
-      userId,
-      defaultInputMode: "text",
-      defaultHighlighting: "text",
-    },
+    userSettings: settings,
   };
 }
 
@@ -201,10 +217,14 @@ async function applyMutation(input: {
     }
 
     case "settings.update": {
-      await updateUserSettingsByUserId(userId, {
-        defaultInputMode: mutation.payload.defaultInputMode,
-        defaultHighlighting: mutation.payload.defaultHighlighting,
-      });
+      await updateUserSettingsByUserId(
+        userId,
+        {
+          defaultInputMode: mutation.payload.defaultInputMode,
+          defaultHighlighting: mutation.payload.defaultHighlighting,
+        },
+        getDb(),
+      );
       return;
     }
 
@@ -244,13 +264,13 @@ export async function applySyncMutationsForUser(input: {
   const results: SyncMutationResult[] = [];
 
   for (const envelope of input.mutations) {
-    const alreadyApplied = await hasAppliedMutation({
+    const accepted = await tryMarkMutationApplied({
       userId: input.userId,
       deviceId: input.deviceId,
       mutationId: envelope.mutationId,
     });
 
-    if (alreadyApplied) {
+    if (!accepted) {
       results.push({
         mutationId: envelope.mutationId,
         status: "duplicate",
@@ -260,7 +280,12 @@ export async function applySyncMutationsForUser(input: {
 
     try {
       await applyMutation({ userId: input.userId, mutation: envelope.mutation });
-      await markMutationApplied({
+      results.push({
+        mutationId: envelope.mutationId,
+        status: "applied",
+      });
+    } catch (err) {
+      await clearMutationMarker({
         userId: input.userId,
         deviceId: input.deviceId,
         mutationId: envelope.mutationId,
@@ -268,13 +293,8 @@ export async function applySyncMutationsForUser(input: {
 
       results.push({
         mutationId: envelope.mutationId,
-        status: "applied",
-      });
-    } catch (error) {
-      results.push({
-        mutationId: envelope.mutationId,
         status: "rejected",
-        reason: getErrorMessage(error),
+        reason: getErrorMessage(err),
       });
     }
   }

@@ -1,10 +1,10 @@
-export function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve((reader.result as string).split(",")[1]);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
+export function extractBase64FromDataUrl(dataUrl: string): string {
+  const separatorIndex = dataUrl.indexOf(",");
+  if (separatorIndex < 0 || separatorIndex === dataUrl.length - 1) {
+    throw new Error("Malformed data URL");
+  }
+
+  return dataUrl.slice(separatorIndex + 1);
 }
 
 export function base64ToBytes(base64: string): Uint8Array {

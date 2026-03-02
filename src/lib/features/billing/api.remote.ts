@@ -8,6 +8,17 @@ import {
 } from "$lib/features/billing/server/service";
 import { getAuthenticatedUserOrThrow, getUser } from "$lib/server/context";
 
+function billingCommand(
+  action: (
+    user: ReturnType<typeof getAuthenticatedUserOrThrow>,
+  ) => Promise<unknown>,
+) {
+  return command(v.object({}), async () => {
+    const user = getAuthenticatedUserOrThrow();
+    return action(user);
+  });
+}
+
 export const getBillingSummary = query(async () => {
   const user = getUser();
   if (!user) {
@@ -17,14 +28,10 @@ export const getBillingSummary = query(async () => {
   return getBillingSummaryForUser(user.id);
 });
 
-export const createStripeCheckoutSession = command(v.object({}), async () => {
-  const user = getAuthenticatedUserOrThrow();
+export const createStripeCheckoutSession = billingCommand((user) =>
+  createStripeCheckoutSessionForUser(user),
+);
 
-  return createStripeCheckoutSessionForUser(user);
-});
-
-export const createStripePortalSession = command(v.object({}), async () => {
-  const user = getAuthenticatedUserOrThrow();
-
-  return createStripePortalSessionForUser(user);
-});
+export const createStripePortalSession = billingCommand((user) =>
+  createStripePortalSessionForUser(user),
+);

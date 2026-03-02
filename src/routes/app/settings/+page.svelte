@@ -12,7 +12,13 @@
     syncState,
     updateUserSettingsLocal,
   } from "$lib/features/sync/client";
-  import { DEFAULT_HIGHLIGHTING_MODE, DEFAULT_INPUT_MODE } from "$lib/domain";
+  import { mutateLocalThenSync } from "$lib/features/sync/client/mutate-local-then-sync";
+  import {
+    DEFAULT_HIGHLIGHTING_MODE,
+    DEFAULT_HIGHLIGHTING_MODE_VALUES,
+    DEFAULT_INPUT_MODE,
+    DEFAULT_INPUT_MODE_VALUES,
+  } from "$lib/domain";
   import * as v from "valibot";
   import { toast } from "svelte-sonner";
 
@@ -22,7 +28,7 @@
     };
   }>();
 
-  const userId = $derived.by(() => data.user?.id ?? $rememberedUserId);
+  const userId = $derived.by(() => data.user?.id ?? rememberedUserId.value);
 
   let settings = $state<{
     defaultInputMode: string;
@@ -41,17 +47,13 @@
   }
 
   $effect(() => {
-    const _tick = $localChangeTick;
+    const _tick = localChangeTick.value;
     void refreshSettings();
   });
 
   async function updateDefaultInputMode(value: string) {
-    if (!userId) {
-      return;
-    }
-
     const parsed = v.safeParse(
-      v.picklist(Object.values(DEFAULT_INPUT_MODE)),
+      v.picklist(DEFAULT_INPUT_MODE_VALUES),
       value,
     );
     if (!parsed.success) {
@@ -60,16 +62,23 @@
     }
 
     try {
-      await updateUserSettingsLocal({
+      await mutateLocalThenSync({
         userId,
-        defaultInputMode: parsed.output,
-      });
+        mutate: async (activeUserId) => {
+          await updateUserSettingsLocal({
+            userId: activeUserId,
+            defaultInputMode: parsed.output,
+          });
+        },
+        sync: async (activeUserId) => {
+          if (syncState.status === "offline") {
+            toast("Saved offline. Changes will sync when online.");
+            return;
+          }
 
-      if ($syncState.status === "offline") {
-        toast("Saved offline. Changes will sync when online.");
-      } else {
-        await syncNow(userId);
-      }
+          await syncNow(activeUserId);
+        },
+      });
     } catch (error) {
       console.error("Failed to save setting defaultInputMode:", error);
       toast("Couldn't save settings. Please try again.");
@@ -77,12 +86,8 @@
   }
 
   async function updateDefaultHighlighting(value: string) {
-    if (!userId) {
-      return;
-    }
-
     const parsed = v.safeParse(
-      v.picklist(Object.values(DEFAULT_HIGHLIGHTING_MODE)),
+      v.picklist(DEFAULT_HIGHLIGHTING_MODE_VALUES),
       value,
     );
     if (!parsed.success) {
@@ -91,16 +96,23 @@
     }
 
     try {
-      await updateUserSettingsLocal({
+      await mutateLocalThenSync({
         userId,
-        defaultHighlighting: parsed.output,
-      });
+        mutate: async (activeUserId) => {
+          await updateUserSettingsLocal({
+            userId: activeUserId,
+            defaultHighlighting: parsed.output,
+          });
+        },
+        sync: async (activeUserId) => {
+          if (syncState.status === "offline") {
+            toast("Saved offline. Changes will sync when online.");
+            return;
+          }
 
-      if ($syncState.status === "offline") {
-        toast("Saved offline. Changes will sync when online.");
-      } else {
-        await syncNow(userId);
-      }
+          await syncNow(activeUserId);
+        },
+      });
     } catch (error) {
       console.error("Failed to save setting defaultHighlighting:", error);
       toast("Couldn't save settings. Please try again.");

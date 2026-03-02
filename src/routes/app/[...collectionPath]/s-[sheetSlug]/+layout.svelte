@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import type { Snippet } from "svelte";
+  import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
+  import { retryUploadExtraction } from "$lib/features/problems/api.remote";
   import * as Drawer from "$lib/components/ui/drawer";
   import * as Resizable from "$lib/components/ui/resizable";
   import { Button, buttonVariants } from "$lib/components/ui/button";
-  import { PROBLEM_STATE, type ProblemState } from "$lib/domain";
+  import { isProblemInFlight, type ProblemState } from "$lib/domain";
   import {
     ChevronDown,
     ChevronLeft,
@@ -23,6 +25,12 @@
     syncNow,
     syncState,
   } from "$lib/features/sync/client";
+  import { runRemoteAction } from "$lib/utils";
+  import { loadWithSyncFallback } from "$lib/features/sync/client/load-with-sync-fallback";
+  import {
+    getCollectionPathParam,
+    getSheetSlugParam,
+  } from "$lib/features/sync/client/route-params";
 
   const { children, data } = $props<{
     children: Snippet;
@@ -31,33 +39,37 @@
     };
   }>();
 
-  const collectionPath = $derived(page.params.collectionPath ?? "");
-  const sheetSlug = $derived.by(() => {
-    const slug = page.params.sheetSlug;
-    if (!slug) {
-      throw new Error("Missing sheet slug in URL parameters");
-    }
-    return slug;
-  });
-  const userId = $derived.by(() => data.user?.id ?? $rememberedUserId);
+  const collectionPath = $derived(getCollectionPathParam(page.params));
+  const sheetSlug = $derived.by(() => getSheetSlugParam(page.params));
+  const userId = $derived.by(() => data.user?.id ?? rememberedUserId.value);
 
   const problemId = $derived(page.params.problemId ?? null);
 
-  const collectionHref = $derived(
-    collectionPath ? `/app/${collectionPath}` : "/app",
+  const resolvedCollectionHref = $derived(
+    collectionPath
+      ? resolve("/app/[...collectionPath]", { collectionPath })
+      : resolve("/app"),
   );
-  const sheetHref = $derived(`${collectionHref}/s-${sheetSlug}`);
+  const resolvedSheetHref = $derived(
+    resolve("/app/[...collectionPath]/s-[sheetSlug]", {
+      collectionPath,
+      sheetSlug,
+    }),
+  );
 
   let sheetWithProblems = $state<{
     sheet: {
       id: string;
       name: string;
       state: string;
+      errorMessage: string | null;
     };
     groups: {
       key: string;
       label: string;
+      uploadId: string | null;
       pending: boolean;
+      failed: boolean;
       items: { id: string; title: string; state: ProblemState }[];
     }[];
   } | null>(null);
@@ -113,7 +125,27 @@
     const lookupKeyAtStart = currentSheetLookupKey;
     const isStaleLookup = () => lastSheetLookupKey !== lookupKeyAtStart;
 
-    const result = await attemptLookup();
+    const result = await loadWithSyncFallback({
+      lookup: attemptLookup,
+      sync: async () => {
+        if (!userId) {
+          return;
+        }
+
+        isResolvingMissingSheet = true;
+        try {
+          await syncNow(userId);
+        } finally {
+          isResolvingMissingSheet = false;
+        }
+      },
+      canSync:
+        Boolean(userId) &&
+        !isResolvingMissingSheet &&
+        syncState.status !== "offline",
+      isStale: isStaleLookup,
+    });
+
     if (isStaleLookup()) {
       return;
     }
@@ -127,32 +159,6 @@
     }
 
     sheetWithProblems = null;
-
-    if (!isResolvingMissingSheet && userId && $syncState.status !== "offline") {
-      isResolvingMissingSheet = true;
-      try {
-        await syncNow(userId);
-        if (isStaleLookup()) {
-          return;
-        }
-
-        const retried = await attemptLookup();
-        if (isStaleLookup()) {
-          return;
-        }
-
-        if (retried) {
-          sheetWithProblems = retried;
-          showSheetUnavailable = false;
-          clearSheetUnavailableTimer();
-          hasLoadedSheet = true;
-          return;
-        }
-      } finally {
-        isResolvingMissingSheet = false;
-      }
-    }
-
     scheduleSheetUnavailable();
     hasLoadedSheet = true;
   }
@@ -162,7 +168,7 @@
   });
 
   $effect(() => {
-    const _tick = $localChangeTick;
+    const _tick = localChangeTick.value;
     void refreshLocalSheetData();
   });
 
@@ -174,7 +180,7 @@
           group.pending ||
           group.items.some((problem) => isProblemStillProcessing(problem.state)),
         ) &&
-        $syncState.status !== "offline",
+        syncState.status !== "offline",
       ),
     refresh: async () => {
       if (userId) {
@@ -207,11 +213,30 @@
   }
 
   function isProblemStillProcessing(problemState: ProblemState) {
-    return (
-      problemState === PROBLEM_STATE.PENDING ||
-      problemState === PROBLEM_STATE.PROCESSING ||
-      problemState === PROBLEM_STATE.SOLVING
-    );
+    return isProblemInFlight(problemState);
+  }
+
+  async function handleRetryExtraction(group: {
+    uploadId: string | null;
+  }) {
+    if (!userId || !group.uploadId || !sheetWithProblems?.sheet.id) {
+      return;
+    }
+    const sheetId = sheetWithProblems.sheet.id;
+    const uploadId = group.uploadId;
+
+    await runRemoteAction({
+      errorMessage: "Failed to start extraction retry",
+      successMessage: "Retry started",
+      action: () =>
+        retryUploadExtraction({
+          sheetId,
+          uploadId,
+        }),
+      refresh: async () => {
+        await syncNow(userId);
+      },
+    });
   }
 
 </script>
@@ -240,16 +265,29 @@
                 <ChevronDown class="h-3 w-3 shrink-0" />
               {/if}
               <span class="truncate text-left">{group.label}</span>
-              <span class="ml-auto shrink-0 text-[10px]">
-                {group.pending ? "Pending" : ""}
-              </span>
+              {#if group.pending}
+                <span class="ml-auto shrink-0 text-[10px]">
+                  Pending
+                </span>
+              {:else if group.failed}
+                <span class="ml-auto shrink-0 text-[10px] text-destructive">
+                  Failed
+                </span>
+              {/if}
             </button>
 
             {#if !isGroupCollapsed(group.key)}
               {#if group.items.length > 0}
                 {#each group.items as problem (problem.id)}
                   <a
-                    href={`${sheetHref}/p-${problem.id}`}
+                    href={resolve(
+                      "/app/[...collectionPath]/s-[sheetSlug]/p-[problemId]",
+                      {
+                        collectionPath,
+                        sheetSlug,
+                        problemId: problem.id,
+                      },
+                    )}
                     onclick={closeDrawer}
                     class={cn(
                       "block w-full text-left p-4 pr-0 hover:bg-accent/50",
@@ -272,6 +310,30 @@
                     ></div>
                   </div>
                 {/each}
+              {:else if group.failed}
+                <div class="px-4 py-3 space-y-2">
+                  <p class="text-xs text-destructive">
+                    Extraction failed for this upload.
+                  </p>
+                  {#if sheet.errorMessage}
+                    <p class="text-xs text-muted-foreground line-clamp-2">
+                      {sheet.errorMessage}
+                    </p>
+                  {/if}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    class="h-7"
+                    disabled={syncState.status === "offline" || !group.uploadId}
+                    onclick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      void handleRetryExtraction(group);
+                    }}
+                  >
+                    Retry
+                  </Button>
+                </div>
               {/if}
             {/if}
           {/each}
@@ -299,7 +361,7 @@
             class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
           >
             <Button
-              href={collectionHref}
+              href={resolvedCollectionHref}
               variant="ghost"
               size="icon"
               class="size-10 rounded-full"
@@ -325,7 +387,7 @@
               <ListTree class="h-4 w-4" />
             </Button>
             <Button
-              href={sheetHref}
+              href={resolvedSheetHref}
               variant="ghost"
               size="icon"
               class="size-10 rounded-full"
@@ -351,13 +413,20 @@
         >
           <aside class="sticky top-0 h-screen flex flex-col border-r">
             <header class="flex shrink-0 items-center border-b p-2">
-              <a href={collectionHref}>
+              <a
+                href={resolve("/app/[...collectionPath]", {
+                  collectionPath,
+                })}
+              >
                 <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0">
                   <ChevronLeft class="h-4 w-4" />
                 </Button>
               </a>
               <a
-                href={sheetHref}
+                href={resolve("/app/[...collectionPath]/s-[sheetSlug]", {
+                  collectionPath,
+                  sheetSlug,
+                })}
                 class="ml-2 truncate text-sm font-semibold hover:underline"
               >
                 {sheet.name}
@@ -399,7 +468,7 @@
             class="pointer-events-auto flex w-auto items-center gap-2 rounded-full border border-border/70 bg-background/92 px-2 py-1.5 shadow-[0_18px_36px_-18px_hsl(var(--foreground)/0.45)] backdrop-blur-xl"
           >
             <Button
-              href={collectionHref}
+              href={resolvedCollectionHref}
               variant="ghost"
               size="icon"
               class="size-10 rounded-full"
@@ -425,7 +494,7 @@
               <ListTree class="h-4 w-4" />
             </Button>
             <Button
-              href={sheetHref}
+              href={resolvedSheetHref}
               variant="ghost"
               size="icon"
               class="size-10 rounded-full"

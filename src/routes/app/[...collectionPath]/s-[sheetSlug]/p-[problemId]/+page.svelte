@@ -3,11 +3,8 @@
   import { page } from "$app/state";
   import { Badge } from "$lib/components/ui/badge";
   import { Spinner } from "$lib/components/ui/spinner";
-  import { PROBLEM_STATE, type ProblemState } from "$lib/domain";
-  import {
-    checkAnswer,
-    retryProblemSolving,
-  } from "$lib/features/problems/api.remote";
+  import { PROBLEM_STATE, isProblemInFlight, type ProblemState } from "$lib/domain";
+  import { checkAnswer } from "$lib/features/problems/api.remote";
   import {
     getProblemPageLocal,
     localChangeTick,
@@ -19,13 +16,19 @@
     updateProblemUserDrawingLocal,
     updateProblemUserSolutionLocal,
   } from "$lib/features/sync/client";
+  import { loadWithSyncFallback } from "$lib/features/sync/client/load-with-sync-fallback";
+  import { mutateLocalThenSync } from "$lib/features/sync/client/mutate-local-then-sync";
+  import {
+    getCollectionPathParam,
+    getProblemIdParam,
+    getSheetSlugParam,
+  } from "$lib/features/sync/client/route-params";
   import { runRemoteAction } from "$lib/utils";
   import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import type { ComponentProps } from "svelte";
   import { toast } from "svelte-sonner";
   import ProblemHints from "./components/problem-hints.svelte";
   import ProblemStatement from "./components/problem-statement.svelte";
-  import ProblemStatus from "./components/problem-status.svelte";
   import ProblemSubmission from "./components/problem-submission/index.svelte";
 
   const { data } = $props<{
@@ -34,24 +37,11 @@
     };
   }>();
 
-  const userId = $derived.by(() => data.user?.id ?? $rememberedUserId);
+  const userId = $derived.by(() => data.user?.id ?? rememberedUserId.value);
 
-  const collectionPath = $derived(page.params.collectionPath ?? "");
-  const sheetSlug = $derived.by(() => {
-    const slug = page.params.sheetSlug;
-    if (!slug) {
-      throw new Error("Missing sheet slug in URL parameters");
-    }
-    return slug;
-  });
-
-  const problemId = $derived.by(() => {
-    const id = page.params.problemId;
-    if (!id) {
-      throw new Error("Missing problem id in URL parameters");
-    }
-    return id;
-  });
+  const collectionPath = $derived(getCollectionPathParam(page.params));
+  const sheetSlug = $derived.by(() => getSheetSlugParam(page.params));
+  const problemId = $derived.by(() => getProblemIdParam(page.params));
 
   let problem = $state<
     | {
@@ -121,7 +111,27 @@
     const lookupKeyAtStart = currentProblemLookupKey;
     const isStaleLookup = () => lastProblemLookupKey !== lookupKeyAtStart;
 
-    const result = await attemptLookup();
+    const result = await loadWithSyncFallback({
+      lookup: attemptLookup,
+      sync: async () => {
+        if (!userId) {
+          return;
+        }
+
+        isResolvingMissingProblem = true;
+        try {
+          await syncNow(userId);
+        } finally {
+          isResolvingMissingProblem = false;
+        }
+      },
+      canSync:
+        Boolean(userId) &&
+        !isResolvingMissingProblem &&
+        syncState.status !== "offline",
+      isStale: isStaleLookup,
+    });
+
     if (isStaleLookup()) {
       return;
     }
@@ -135,42 +145,12 @@
     }
 
     problem = null;
-
-    if (
-      !isResolvingMissingProblem &&
-      userId &&
-      $syncState.status !== "offline"
-    ) {
-      isResolvingMissingProblem = true;
-      try {
-        await syncNow(userId);
-        if (isStaleLookup()) {
-          return;
-        }
-
-        const retried = await attemptLookup();
-        if (isStaleLookup()) {
-          return;
-        }
-
-        if (retried) {
-          problem = retried;
-          showProblemUnavailable = false;
-          clearProblemUnavailableTimer();
-          hasLoadedProblem = true;
-          return;
-        }
-      } finally {
-        isResolvingMissingProblem = false;
-      }
-    }
-
     scheduleProblemUnavailable();
     hasLoadedProblem = true;
   }
 
   $effect(() => {
-    const _tick = $localChangeTick;
+    const _tick = localChangeTick.value;
     void refreshLocalProblem();
   });
 
@@ -180,8 +160,9 @@
 
   const isProblemPending = $derived(problem?.state === PROBLEM_STATE.PENDING);
   const isProblemGenerating = $derived(
-    problem?.state === PROBLEM_STATE.SOLVING ||
-      problem?.state === PROBLEM_STATE.PROCESSING,
+    problem?.state
+      ? isProblemInFlight(problem.state) && problem.state !== PROBLEM_STATE.PENDING
+      : false,
   );
   const problemStateChip = $derived.by(() => {
     if (!problem) {
@@ -196,10 +177,7 @@
       };
     }
 
-    if (
-      problem.state === PROBLEM_STATE.SOLVING ||
-      problem.state === PROBLEM_STATE.PROCESSING
-    ) {
+    if (isProblemInFlight(problem.state)) {
       return {
         label: "Solving",
         showSpinner: true,
@@ -231,7 +209,7 @@
       Boolean(
         userId &&
           (isProblemPending || isProblemGenerating) &&
-          $syncState.status !== "offline",
+          syncState.status !== "offline",
       ),
     refresh: async () => {
       if (userId) {
@@ -243,64 +221,68 @@
 
   const submissionHandlers = {
     onSaveUserSolution: (payload) => {
-      if (!userId) {
-        return;
-      }
-
-      void updateProblemUserSolutionLocal({
+      void mutateLocalThenSync({
         userId,
-        id: payload.id,
-        userSolution: payload.userSolution,
+        mutate: async (activeUserId) => {
+          await updateProblemUserSolutionLocal({
+            userId: activeUserId,
+            id: payload.id,
+            userSolution: payload.userSolution,
+          });
+        },
+        sync: syncNow,
       });
-      void syncNow(userId);
     },
     onSaveUserDrawing: ({ id, drawingStrokes }) => {
-      if (!userId) {
-        return;
-      }
-
-      void updateProblemUserDrawingLocal({
+      void mutateLocalThenSync({
         userId,
-        id,
-        userDrawing: drawingStrokes.map((stroke) => ({
-          id: stroke.id,
-          points: stroke.points.map((point) => ({
-            x: point.x,
-            y: point.y,
-            pressure: point.pressure,
-          })),
-          color: stroke.color,
-          size: stroke.size,
-        })),
+        mutate: async (activeUserId) => {
+          await updateProblemUserDrawingLocal({
+            userId: activeUserId,
+            id,
+            userDrawing: drawingStrokes.map((stroke) => ({
+              id: stroke.id,
+              points: stroke.points.map((point) => ({
+                x: point.x,
+                y: point.y,
+                pressure: point.pressure,
+              })),
+              color: stroke.color,
+              size: stroke.size,
+            })),
+          });
+        },
+        sync: syncNow,
       });
-      void syncNow(userId);
     },
     onSaveInputMode: (payload) => {
-      if (!userId) {
-        return;
-      }
-
-      void updateProblemInputModeLocal({
+      void mutateLocalThenSync({
         userId,
-        id: payload.id,
-        inputMode: payload.inputMode,
+        mutate: async (activeUserId) => {
+          await updateProblemInputModeLocal({
+            userId: activeUserId,
+            id: payload.id,
+            inputMode: payload.inputMode,
+          });
+        },
+        sync: syncNow,
       });
-      void syncNow(userId);
     },
     onSaveDrawingBoardHeight: (payload) => {
-      if (!userId) {
-        return;
-      }
-
-      void updateProblemDrawingBoardHeightLocal({
+      void mutateLocalThenSync({
         userId,
-        id: payload.id,
-        drawingBoardHeight: payload.drawingBoardHeight,
+        mutate: async (activeUserId) => {
+          await updateProblemDrawingBoardHeightLocal({
+            userId: activeUserId,
+            id: payload.id,
+            drawingBoardHeight: payload.drawingBoardHeight,
+          });
+        },
+        sync: syncNow,
       });
-      void syncNow(userId);
     },
     onCheckAnswer: async (payload) => {
-      if ($syncState.status === "offline") {
+      if (syncState.status === "offline") {
         toast.error("Answer checking requires internet connection.");
         return null;
       }
@@ -318,33 +300,6 @@
     | "onSaveDrawingBoardHeight"
     | "onCheckAnswer"
   >;
-
-  async function handleRetry() {
-    const currentProblem = problem;
-    if (!currentProblem) {
-      return false;
-    }
-
-    if ($syncState.status === "offline") {
-      toast.error("Retry requires internet connection.");
-      return false;
-    }
-
-    const result = await runRemoteAction({
-      action: () =>
-        retryProblemSolving({
-          problemId: currentProblem.id,
-        }),
-      errorMessage: "Failed to retry problem solving.",
-    });
-
-    if (result && userId) {
-      await syncNow(userId);
-      return true;
-    }
-
-    return false;
-  }
 </script>
 
 {#if !problem && hasLoadedProblem && showProblemUnavailable}
