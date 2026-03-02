@@ -1,7 +1,8 @@
 <script lang="ts">
   import { GripHorizontal } from "@lucide/svelte";
   import * as Select from "$lib/components/ui/select";
-  import HandwritingInput from "../handwriting-input.svelte";
+  import HandwritingInput from "./handwriting-input.svelte";
+  import type { Stroke } from "./drawing-core";
   import TextareaWithLineNumbers from "./textarea-with-line-numbers.svelte";
   import { SUBMISSION_MODE, type SubmissionMode } from "$lib/domain";
   import {
@@ -10,17 +11,6 @@
     TabsList,
     TabsTrigger,
   } from "$lib/components/ui/tabs";
-
-  type Point = { x: number; y: number; pressure: number };
-
-  type Stroke = {
-    id: string;
-    points: Point[];
-    color: string;
-    size: number;
-    pathData?: string;
-    maxY?: number;
-  };
 
   let {
     inputMode = $bindable<SubmissionMode>(SUBMISSION_MODE.TEXT),
