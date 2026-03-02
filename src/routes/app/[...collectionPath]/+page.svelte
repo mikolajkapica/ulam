@@ -58,7 +58,7 @@
 
   type DialogConfig = {
     component: DialogComponent;
-    props: Record<string, unknown>;
+    props: any;
   };
 
   let dialog = $state<DialogState>({ kind: null });
@@ -609,5 +609,6 @@
 {/if}
 
 {#if activeDialog}
-  <svelte:component this={activeDialog.component} {...activeDialog.props} />
+  {@const ActiveDialogComponent = activeDialog.component}
+  <ActiveDialogComponent {...activeDialog.props} />
 {/if}

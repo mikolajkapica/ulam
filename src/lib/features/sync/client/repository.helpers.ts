@@ -1,7 +1,7 @@
 import type {
-  LocalCollection,
-  LocalSheet,
-} from "$lib/features/sync/client/db";
+  CollectionRecord as LocalCollection,
+  SheetRecord as LocalSheet,
+} from "$lib/mutators";
 
 export type CollectionPathCache = Map<string, string>;
 

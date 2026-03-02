@@ -1,19 +1,12 @@
 import { browser } from "$app/environment";
-import { toast } from "svelte-sonner";
+import { Replicache } from "replicache";
 import {
-  applySyncMutations,
-  getSyncSnapshot,
-} from "$lib/features/sync/api.remote";
-import {
-  clearOutboxError,
-  findFailedMutationReasons,
-  getOutboxBatch,
-  mapOutboxToMutationEnvelopes,
-  markOutboxError,
-  removeOutboxEntries,
-  replaceSnapshotForUser,
-  updatePendingCount,
-} from "$lib/features/sync/client/repository";
+  REPLICACHE_META_LOCAL_VERSION_KEY,
+  REPLICACHE_META_SERVER_VERSION_KEY,
+  REPLICACHE_SCHEMA_VERSION,
+  ulamMutators,
+  type UlamMutators,
+} from "$lib/mutators";
 import {
   clearRememberedUserId,
   rememberUserId,
@@ -26,28 +19,14 @@ import {
   type SyncStatus,
 } from "$lib/features/sync/client/state.svelte";
 
-const SYNC_INTERVAL_MS = 30_000;
-const MAX_BACKOFF_MS = 60_000;
+const REPLICACHE_PULL_INTERVAL_MS = 30_000;
+const REPLICACHE_PUSH_DELAY_MS = 500;
 
 let activeUserId: string | null = null;
-let started = false;
-let syncInterval: ReturnType<typeof setInterval> | null = null;
-let syncInFlight = false;
-let retryBackoffMs = 1_000;
-let retryTimeout: ReturnType<typeof setTimeout> | null = null;
-
-type SyncPhase = "flushOutbox" | "pullSnapshot";
-
-type RejectedMutationInfo = {
-  mutationId: string;
-  reason: string;
-};
+let rep: Replicache<UlamMutators> | null = null;
+let metaSubscriptionStop: (() => void) | null = null;
 
 export type SyncRunnerCallbacks = {
-  onRejectedMutations?: (input: {
-    userId: string;
-    rejected: RejectedMutationInfo[];
-  }) => void | Promise<void>;
   onAuthExpired?: (input: {
     userId: string;
     error: unknown;
@@ -68,26 +47,7 @@ export function clearSyncRunnerCallbacks() {
   runnerCallbacks = {};
 }
 
-function getErrorDetails(error: unknown) {
-  if (error instanceof Error) {
-    return {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
-      cause: error.cause,
-    };
-  }
-
-  return {
-    name: "UnknownError",
-    message: String(error),
-    stack: undefined as string | undefined,
-    cause: undefined as unknown,
-  };
-}
-
 async function runCallback<T>(input: {
-  name: string;
   callback: ((payload: T) => void | Promise<void>) | undefined;
   payload: T;
 }) {
@@ -98,174 +58,145 @@ async function runCallback<T>(input: {
   try {
     await input.callback(input.payload);
   } catch (callbackError) {
-    console.error("[sync] Runner callback failed", {
-      callbackName: input.name,
-      ...getErrorDetails(callbackError),
-    });
+    console.error("[replicache] runner callback failed", callbackError);
   }
-}
-
-function isAuthRequiredError(error: unknown) {
-  const details = getErrorDetails(error);
-  const message = details.message ?? "";
-  if (message.includes("Authentication required")) {
-    return true;
-  }
-
-  // Some errors are serialized JSON strings: {"message":"Authentication required"}
-  try {
-    const parsed = JSON.parse(message) as { message?: unknown } | null;
-    return typeof parsed?.message === "string"
-      ? parsed.message.includes("Authentication required")
-      : false;
-  } catch {
-    return false;
-  }
-}
-
-function logSyncFailure(input: {
-  userId: string;
-  phase: SyncPhase;
-  retryInMs: number;
-  error: unknown;
-}) {
-  const details = getErrorDetails(input.error);
-  console.error("[sync] Sync failed", {
-    userId: input.userId,
-    phase: input.phase,
-    retryInMs: input.retryInMs,
-    online: navigator.onLine,
-    ...details,
-  });
-}
-
-function getDeviceId() {
-  if (!browser) {
-    return "server";
-  }
-
-  const key = "ulam-device-id";
-  const existing = localStorage.getItem(key);
-  if (existing) {
-    return existing;
-  }
-
-  const next = crypto.randomUUID();
-  localStorage.setItem(key, next);
-  return next;
 }
 
 async function setStatus(status: SyncStatus, error: string | null = null) {
   setSyncStatus(status, error);
   await runCallback({
-    name: "onStatusChange",
     callback: runnerCallbacks.onStatusChange,
     payload: { status, error },
   });
 }
 
-async function refreshPendingCount(userId: string) {
-  const pendingCount = await updatePendingCount(userId);
-  setPendingCount(pendingCount);
+export function getReplicache() {
+  return rep;
 }
 
-function clearRetryTimeout() {
-  if (retryTimeout) {
-    clearTimeout(retryTimeout);
-    retryTimeout = null;
-  }
-}
-
-function scheduleRetry(userId: string) {
-  clearRetryTimeout();
-  const delay = retryBackoffMs;
-  retryBackoffMs = Math.min(MAX_BACKOFF_MS, retryBackoffMs * 2);
-  console.info("[sync] Scheduling retry", {
-    userId,
-    delayMs: delay,
-    nextBackoffMs: retryBackoffMs,
-  });
-
-  retryTimeout = setTimeout(() => {
-    void syncNow(userId);
-  }, delay);
-}
-
-async function handleRejectedMutations(input: {
-  userId: string;
-  rejected: RejectedMutationInfo[];
-}) {
-  if (input.rejected.length === 0) {
+async function refreshPendingMutationCount() {
+  if (!rep) {
+    setPendingCount(0);
     return;
   }
 
-  console.warn("[sync] Rejected outbox mutations", input);
+  try {
+    const pending = await rep.experimentalPendingMutations();
+    setPendingCount(pending.length);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("Missing head main")) {
+      setPendingCount(0);
+      return;
+    }
 
-  const firstError = input.rejected[0]?.reason;
-  if (firstError) {
-    toast.error(firstError);
+    console.error("[replicache] Failed to refresh pending mutation count", error);
+  }
+}
+
+export async function updatePendingMutationCount() {
+  await refreshPendingMutationCount();
+}
+
+function stopMetaSubscription() {
+  if (!metaSubscriptionStop) {
+    return;
   }
 
+  metaSubscriptionStop();
+  metaSubscriptionStop = null;
+}
+
+function attachMetaSubscription(instance: Replicache<UlamMutators>) {
+  stopMetaSubscription();
+
+  metaSubscriptionStop = instance.subscribe(
+    async (tx) => ({
+      localVersion: await tx.get<number>(REPLICACHE_META_LOCAL_VERSION_KEY),
+      serverVersion: await tx.get<number>(REPLICACHE_META_SERVER_VERSION_KEY),
+    }),
+    {
+      onData: () => {
+        notifyLocalChange();
+        void refreshPendingMutationCount();
+      },
+      onError: (error) => {
+        console.error("[replicache] meta subscription failed", error);
+      },
+    },
+  );
+}
+
+async function closeReplicache() {
+  stopMetaSubscription();
+
+  if (!rep) {
+    return;
+  }
+
+  const closing = rep;
+  rep = null;
+  await closing.close();
+}
+
+async function handleAuthExpired(userId: string, error: unknown) {
+  clearRememberedUserId();
   await runCallback({
-    name: "onRejectedMutations",
-    callback: runnerCallbacks.onRejectedMutations,
-    payload: input,
+    callback: runnerCallbacks.onAuthExpired,
+    payload: { userId, error },
   });
+  await stopSync();
 }
 
-async function flushOutboxForUser(userId: string) {
-  while (true) {
-    const batch = await getOutboxBatch(userId, 20, { includeErrored: false });
-    if (batch.length === 0) {
-      break;
+async function createReplicacheForUser(userId: string) {
+  const instance = new Replicache({
+    name: `ulam-${userId}`,
+    schemaVersion: REPLICACHE_SCHEMA_VERSION,
+    pushURL: "/api/replicache/push",
+    pullURL: "/api/replicache/pull",
+    pullInterval: REPLICACHE_PULL_INTERVAL_MS,
+    pushDelay: REPLICACHE_PUSH_DELAY_MS,
+    mutators: ulamMutators,
+  });
+
+  instance.onSync = (syncing: boolean) => {
+    void setStatus(syncing ? "syncing" : navigator.onLine ? "idle" : "offline");
+    if (!syncing) {
+      setLastSyncAt(Date.now());
+      void refreshPendingMutationCount();
     }
+  };
 
-    const deviceId = getDeviceId();
-    const envelopes = mapOutboxToMutationEnvelopes(batch);
-    const response = await applySyncMutations({
-      deviceId,
-      mutations: envelopes,
-    });
+  instance.onOnlineChange = (online: boolean) => {
+    void setStatus(online ? "idle" : "offline");
+  };
 
-    const byMutationId = new Map(batch.map((entry) => [entry.mutationId, entry]));
-    const doneIds: number[] = [];
+  instance.onClientStateNotFound = () => {
+    void syncNow(userId);
+  };
 
-    for (const result of response.results) {
-      const source = byMutationId.get(result.mutationId);
-      if (!source || !source.id) {
-        continue;
-      }
+  instance.getAuth = async () => {
+    await handleAuthExpired(userId, new Error("Authentication required"));
+    return null;
+  };
 
-      if (result.status === "applied" || result.status === "duplicate") {
-        doneIds.push(source.id);
-        await clearOutboxError(source);
-        continue;
-      }
+  attachMetaSubscription(instance);
 
-      const reason = result.reason ?? "Mutation rejected";
-      await markOutboxError(source, reason);
-    }
+  return instance;
+}
 
-    await removeOutboxEntries(doneIds);
-
-    const failed = findFailedMutationReasons(response.results);
-    await handleRejectedMutations({
-      userId,
-      rejected: failed.map((item) => ({
-        mutationId: item.mutationId,
-        reason: item.reason ?? "Mutation rejected",
-      })),
-    });
+async function ensureReplicache(userId: string) {
+  if (rep && activeUserId === userId) {
+    return rep;
   }
 
-  await refreshPendingCount(userId);
-}
+  await closeReplicache();
 
-async function pullSnapshotForUser(userId: string) {
-  const snapshot = await getSyncSnapshot();
-  await replaceSnapshotForUser(userId, snapshot);
-  notifyLocalChange();
-  setLastSyncAt(Date.now());
+  const instance = await createReplicacheForUser(userId);
+  rep = instance;
+  activeUserId = userId;
+
+  return instance;
 }
 
 export async function syncNow(userId?: string) {
@@ -274,53 +205,31 @@ export async function syncNow(userId?: string) {
     return;
   }
 
+  const instance = await ensureReplicache(effectiveUserId);
+
   if (!navigator.onLine) {
     await setStatus("offline");
     return;
   }
 
-  if (syncInFlight) {
-    return;
-  }
-
-  syncInFlight = true;
   await setStatus("syncing");
 
-  let phase: SyncPhase = "flushOutbox";
   try {
-    await flushOutboxForUser(effectiveUserId);
-    phase = "pullSnapshot";
-    await pullSnapshotForUser(effectiveUserId);
-    retryBackoffMs = 1_000;
+    await instance.push({ now: true });
+    await instance.pull({ now: true });
+    await refreshPendingMutationCount();
+    setLastSyncAt(Date.now());
     await setStatus("idle");
   } catch (error) {
-    if (isAuthRequiredError(error)) {
-      clearRememberedUserId();
-      stopSync();
-      await runCallback({
-        name: "onAuthExpired",
-        callback: runnerCallbacks.onAuthExpired,
-        payload: {
-          userId: effectiveUserId,
-          error,
-        },
-      });
-      await setStatus("idle", null);
+    const message = error instanceof Error ? error.message : String(error);
+
+    if (message.includes("Authentication required") || message.includes("401")) {
+      await handleAuthExpired(effectiveUserId, error);
       return;
     }
 
-    const details = getErrorDetails(error);
-    const message = details.message || "Sync failed";
     await setStatus("error", message);
-    logSyncFailure({
-      userId: effectiveUserId,
-      phase,
-      retryInMs: retryBackoffMs,
-      error,
-    });
-    scheduleRetry(effectiveUserId);
-  } finally {
-    syncInFlight = false;
+    console.error("[replicache] syncNow failed", error);
   }
 }
 
@@ -332,6 +241,10 @@ function handleOnline() {
   void syncNow(activeUserId);
 }
 
+function handleOffline() {
+  void setStatus("offline");
+}
+
 function handleVisibilityChange() {
   if (!activeUserId || document.hidden) {
     return;
@@ -340,26 +253,28 @@ function handleVisibilityChange() {
   void syncNow(activeUserId);
 }
 
-function stopSyncInternal() {
-  if (!browser) {
+let listenersAttached = false;
+
+function attachListeners() {
+  if (!browser || listenersAttached) {
+    return;
+  }
+
+  window.addEventListener("online", handleOnline);
+  window.addEventListener("offline", handleOffline);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+  listenersAttached = true;
+}
+
+function detachListeners() {
+  if (!browser || !listenersAttached) {
     return;
   }
 
   window.removeEventListener("online", handleOnline);
+  window.removeEventListener("offline", handleOffline);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
-
-  if (syncInterval) {
-    clearInterval(syncInterval);
-    syncInterval = null;
-  }
-
-  clearRetryTimeout();
-  started = false;
-}
-
-export function stopSync() {
-  stopSyncInternal();
-  activeUserId = null;
+  listenersAttached = false;
 }
 
 export function startSync(userId: string) {
@@ -368,27 +283,30 @@ export function startSync(userId: string) {
   }
 
   rememberUserId(userId);
+  attachListeners();
 
-  if (started && activeUserId === userId) {
-    return;
+  void (async () => {
+    await ensureReplicache(userId);
+    await syncNow(userId);
+  })();
+}
+
+export async function stopSync() {
+  detachListeners();
+  activeUserId = null;
+  await closeReplicache();
+  setPendingCount(0);
+  await setStatus(navigator.onLine ? "idle" : "offline", null);
+}
+
+export async function mutateWithReplicache(
+  mutate: (replicache: Replicache<UlamMutators>) => Promise<void>,
+) {
+  if (!activeUserId) {
+    throw new Error("Cannot mutate before sync is started");
   }
 
-  stopSyncInternal();
-
-  activeUserId = userId;
-  started = true;
-
-  window.addEventListener("online", handleOnline);
-  document.addEventListener("visibilitychange", handleVisibilityChange);
-
-  syncInterval = setInterval(() => {
-    if (!activeUserId) {
-      return;
-    }
-
-    void syncNow(activeUserId);
-  }, SYNC_INTERVAL_MS);
-
-  void refreshPendingCount(userId);
-  void syncNow(userId);
+  const instance = await ensureReplicache(activeUserId);
+  await mutate(instance);
+  await refreshPendingMutationCount();
 }
