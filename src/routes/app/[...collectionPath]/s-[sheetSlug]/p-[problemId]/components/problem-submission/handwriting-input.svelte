@@ -24,6 +24,7 @@
     type Point,
     type Stroke,
   } from "./drawing-core";
+  import { SvelteMap } from "svelte/reactivity";
 
   const grayscale = [
     "#ffffff",
@@ -105,6 +106,15 @@
     panX: number;
     panY: number;
   } | null = $state(null);
+  type ScreenPoint = { x: number; y: number };
+  type PinchGesture = {
+    startDistance: number;
+    startScale: number;
+    startPan: ScreenPoint;
+    startCenter: ScreenPoint;
+  };
+  const activeTouchPoints = new SvelteMap<number, ScreenPoint>();
+  let pinchGesture: PinchGesture | null = null;
 
   let svgElement: SVGSVGElement | null = $state(null);
 
@@ -114,6 +124,8 @@
     return () => {
       if (svgElement === element) {
         svgElement = null;
+        activeTouchPoints.clear();
+        pinchGesture = null;
       }
     };
   }
@@ -205,13 +217,23 @@
     scale = newScale;
   }
 
+  function getLocalPointerCoordinates(
+    e: PointerEvent | MouseEvent | { clientX: number; clientY: number },
+  ) {
+    if (!svgElement) {
+      return { x: 0, y: 0 };
+    }
+    const rect = svgElement.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
+  }
+
   function getDrawingCoordinates(
     e: PointerEvent | MouseEvent | { clientX: number; clientY: number },
   ) {
-    if (!svgElement) return { x: 0, y: 0 };
-    const rect = svgElement.getBoundingClientRect();
-    const rawX = e.clientX - rect.left;
-    const rawY = e.clientY - rect.top;
+    const { x: rawX, y: rawY } = getLocalPointerCoordinates(e);
     return {
       x: (rawX - pan.x) / scale,
       y: (rawY - pan.y) / scale,
@@ -255,6 +277,107 @@
     return true;
   }
 
+  function updateTouchPoint(e: PointerEvent) {
+    if (e.pointerType !== "touch") {
+      return;
+    }
+    activeTouchPoints.set(e.pointerId, getLocalPointerCoordinates(e));
+  }
+
+  function clearTouchPoint(pointerId: number) {
+    if (!activeTouchPoints.has(pointerId)) {
+      return;
+    }
+    activeTouchPoints.delete(pointerId);
+    if (activeTouchPoints.size < 2) {
+      pinchGesture = null;
+    }
+  }
+
+  function getActivePinchPoints(): [ScreenPoint, ScreenPoint] | null {
+    if (activeTouchPoints.size < 2) {
+      return null;
+    }
+    const iterator = activeTouchPoints.values();
+    const first = iterator.next().value;
+    const second = iterator.next().value;
+    if (!first || !second) {
+      return null;
+    }
+    return [first, second];
+  }
+
+  function distanceBetweenPoints(a: ScreenPoint, b: ScreenPoint): number {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  function midpointBetweenPoints(a: ScreenPoint, b: ScreenPoint): ScreenPoint {
+    return {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+    };
+  }
+
+  function startPinchGesture() {
+    const points = getActivePinchPoints();
+    if (!points) {
+      return;
+    }
+    const [first, second] = points;
+    const startDistance = distanceBetweenPoints(first, second);
+    if (startDistance === 0) {
+      return;
+    }
+    pinchGesture = {
+      startDistance,
+      startScale: scale,
+      startPan: { ...pan },
+      startCenter: midpointBetweenPoints(first, second),
+    };
+    currentStroke = null;
+    handPanStart = null;
+    endEraserGesture();
+  }
+
+  function continuePinchGesture(): boolean {
+    if (!pinchGesture) {
+      return false;
+    }
+    const points = getActivePinchPoints();
+    if (!points) {
+      return false;
+    }
+    const [first, second] = points;
+    const distance = distanceBetweenPoints(first, second);
+    if (distance === 0) {
+      return true;
+    }
+
+    const center = midpointBetweenPoints(first, second);
+    const nextScale = Math.max(
+      MIN_SCALE,
+      Math.min(
+        MAX_SCALE,
+        (pinchGesture.startScale * distance) / pinchGesture.startDistance,
+      ),
+    );
+    const scaleFactor = nextScale / pinchGesture.startScale;
+
+    pan.x =
+      center.x - (pinchGesture.startCenter.x - pinchGesture.startPan.x) * scaleFactor;
+    pan.y =
+      center.y - (pinchGesture.startCenter.y - pinchGesture.startPan.y) * scaleFactor;
+    scale = nextScale;
+    return true;
+  }
+
+  function releaseCapturedPointer(pointerId: number) {
+    if (!svgElement?.hasPointerCapture(pointerId)) {
+      return;
+    }
+    svgElement.releasePointerCapture(pointerId);
+  }
+
   function startEraserGesture(pointerId: number) {
     activeEraserPointerId = pointerId;
     eraserSessionHasHistory = false;
@@ -295,6 +418,14 @@
       return;
     }
 
+    if (e.pointerType === "touch") {
+      updateTouchPoint(e);
+      if (activeTouchPoints.size >= 2) {
+        startPinchGesture();
+        return;
+      }
+    }
+
     svgElement.setPointerCapture(e.pointerId);
     const { x, y } = getDrawingCoordinates(e);
     const point = { x, y, pressure: getPointerPressure(e) };
@@ -312,6 +443,13 @@
   function handlePointerMove(e: PointerEvent) {
     if (!svgElement) {
       return;
+    }
+
+    if (e.pointerType === "touch" && activeTouchPoints.has(e.pointerId)) {
+      updateTouchPoint(e);
+      if (continuePinchGesture()) {
+        return;
+      }
     }
 
     if (continueHandPan(e)) {
@@ -337,7 +475,8 @@
       return;
     }
 
-    svgElement.releasePointerCapture(e.pointerId);
+    clearTouchPoint(e.pointerId);
+    releaseCapturedPointer(e.pointerId);
 
     if (drawMode === "pen" && currentStroke) {
       pushState();
@@ -361,7 +500,8 @@
       return;
     }
 
-    svgElement.releasePointerCapture(e.pointerId);
+    clearTouchPoint(e.pointerId);
+    releaseCapturedPointer(e.pointerId);
     currentStroke = null;
     handPanStart = null;
     endEraserGesture(e.pointerId);
