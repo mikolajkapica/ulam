@@ -15,9 +15,9 @@ import {
 import {
   buildCollectionPath,
   isDescendantPath,
-  replaceLeafSlug,
   replacePathPrefix,
 } from "$lib/features/collections/shared/path";
+import { planCollectionPathUpdate } from "$lib/features/collections/shared/update-plan";
 import {
   getDefaultUserSettings,
   mergeUserSettings,
@@ -146,6 +146,7 @@ export const collectionUpdateArgsSchema = v.object({
   userId: v.string(),
   id: v.string(),
   newName: v.optional(v.string()),
+  newParentPath: v.optional(v.string()),
   newColorHue: v.optional(v.number()),
 });
 
@@ -501,27 +502,42 @@ async function collectionUpdate(tx: WriteTransaction, raw: unknown) {
   const patch: Partial<CollectionRecord> = {};
   let fromPath: string | null = null;
   let toPath: string | null = null;
+  const pathUpdatePlan = planCollectionPathUpdate({
+    existingName: existing.name,
+    existingPath: existing.path,
+    newName: args.newName,
+    newParentPath: args.newParentPath,
+  });
 
-  if (args.newName !== undefined) {
-    if (existing.path === "") {
-      throw new Error("Root collection cannot be renamed");
+  if (pathUpdatePlan.hasPathUpdateInput) {
+    if (args.newParentPath !== undefined && args.newParentPath !== "") {
+      const parent = await findCollectionByPathForUser(tx, {
+        userId,
+        path: args.newParentPath,
+      });
+
+      if (!parent) {
+        throw new Error("Parent collection not found");
+      }
     }
 
-    patch.name = args.newName;
-    const nextPath = replaceLeafSlug(existing.path, args.newName);
-    if (nextPath !== existing.path) {
+    if (args.newName !== undefined) {
+      patch.name = args.newName;
+    }
+
+    if (pathUpdatePlan.pathChanged) {
       const conflicting = await findCollectionByPathForUser(tx, {
         userId,
-        path: nextPath,
+        path: pathUpdatePlan.nextPath,
       });
 
       if (conflicting && conflicting.id !== existing.id) {
-        throw new Error(`Collection path "${nextPath}" already exists`);
+        throw new Error(`Collection path "${pathUpdatePlan.nextPath}" already exists`);
       }
 
       fromPath = existing.path;
-      toPath = nextPath;
-      patch.path = nextPath;
+      toPath = pathUpdatePlan.nextPath;
+      patch.path = pathUpdatePlan.nextPath;
     }
   }
 

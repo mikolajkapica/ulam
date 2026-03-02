@@ -112,6 +112,7 @@ export async function applyReplicacheMutationForUser(input: {
         userId,
         id: args.id,
         newName: args.newName,
+        newParentPath: args.newParentPath,
         newColorHue: args.newColorHue,
       });
       return;

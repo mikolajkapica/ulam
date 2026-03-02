@@ -3,9 +3,9 @@ import { error } from "@sveltejs/kit";
 import { getDb, schema } from "$lib/server/db";
 import {
   buildCollectionPath,
-  replaceLeafSlug,
   replacePathPrefix,
 } from "$lib/features/collections/shared/path";
+import { planCollectionPathUpdate } from "$lib/features/collections/shared/update-plan";
 import { deleteSheetDependenciesForUser } from "$lib/features/sheets/server/dependencies";
 
 function isCollectionPathConflictError(err: unknown) {
@@ -105,6 +105,7 @@ export async function updateCollectionForUser(input: {
   userId: string;
   id: string;
   newName?: string;
+  newParentPath?: string;
   newColorHue?: number;
 }) {
   const collection = await getCollectionByIdForUser({
@@ -123,21 +124,44 @@ export async function updateCollectionForUser(input: {
   } = {};
 
   let descendantPathPatches: Array<{ id: string; path: string }> = [];
+  let pathUpdatePlan;
+  try {
+    pathUpdatePlan = planCollectionPathUpdate({
+      existingName: collection.name,
+      existingPath: collection.path,
+      newName: input.newName,
+      newParentPath: input.newParentPath,
+    });
+  } catch (err) {
+    throw error(
+      400,
+      err instanceof Error ? err.message : "Invalid collection update",
+    );
+  }
 
-  if (input.newName) {
-    assertMutableCollection(collection.path);
+  if (pathUpdatePlan.hasPathUpdateInput) {
+    if (input.newParentPath !== undefined && input.newParentPath !== "") {
+      const parent = await getCollectionByPathForUser({
+        userId: input.userId,
+        path: input.newParentPath,
+      });
+      if (!parent) {
+        throw error(404, "Parent collection not found");
+      }
+    }
 
-    const nextPath = replaceLeafSlug(collection.path, input.newName);
-    patch.name = input.newName;
+    if (input.newName !== undefined) {
+      patch.name = input.newName;
+    }
 
-    if (nextPath !== collection.path) {
+    if (pathUpdatePlan.pathChanged) {
       const conflicting = await getCollectionByPathForUser({
         userId: input.userId,
-        path: nextPath,
+        path: pathUpdatePlan.nextPath,
       });
 
       if (conflicting && conflicting.id !== collection.id) {
-        throw error(409, `Collection path "${nextPath}" already exists`);
+        throw error(409, `Collection path "${pathUpdatePlan.nextPath}" already exists`);
       }
 
       const db = getDb();
@@ -153,9 +177,13 @@ export async function updateCollectionForUser(input: {
 
       descendantPathPatches = descendants.map((item) => ({
         id: item.id,
-        path: replacePathPrefix(item.path, collection.path, nextPath),
+        path: replacePathPrefix(
+          item.path,
+          collection.path,
+          pathUpdatePlan.nextPath,
+        ),
       }));
-      patch.path = nextPath;
+      patch.path = pathUpdatePlan.nextPath;
     }
   }
 
