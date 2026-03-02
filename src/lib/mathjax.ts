@@ -64,13 +64,7 @@ async function ensureMathJax(): Promise<MathJaxApi | null> {
 
   if (!mathJaxReadyPromise) {
     mathJaxWindow.MathJax = {
-      loader: {
-        load: ["[tex]/noerrors", "[tex]/noundefined"],
-      },
       tex: {
-        packages: {
-          "[+]": ["noerrors", "noundefined"],
-        },
         inlineMath: [
           ["$", "$"],
           ["\\(", "\\)"],
