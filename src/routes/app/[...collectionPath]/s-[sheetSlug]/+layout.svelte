@@ -3,7 +3,6 @@
   import type { Snippet } from "svelte";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
   import { retryUploadExtraction } from "$lib/features/problems/api.remote";
   import * as Drawer from "$lib/components/ui/drawer";
   import * as Resizable from "$lib/components/ui/resizable";
@@ -24,8 +23,9 @@
     rememberedUserId,
     syncNow,
     syncState,
+    usePollingRefresh,
   } from "$lib/features/sync/client";
-  import { runRemoteAction } from "$lib/utils";
+  import { runRemoteAction } from "$lib/utils/remote-action";
   import { loadWithSyncFallback } from "$lib/features/sync/client/load-with-sync-fallback";
   import {
     getCollectionPathParam,

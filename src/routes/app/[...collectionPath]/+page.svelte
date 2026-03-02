@@ -16,8 +16,8 @@
   import { handleUpload } from "$lib/features/sheets/client/handle-upload";
   import { page } from "$app/state";
   import { SHEET_STATE } from "$lib/domain";
-  import { hslToHex, runRemoteAction } from "$lib/utils";
-  import { usePollingRefresh } from "$lib/utils/polling.svelte";
+  import { hslToHex } from "$lib/utils/colors";
+  import { runRemoteAction } from "$lib/utils/remote-action";
   import {
     createCollectionLocal,
     deleteCollectionLocal,
@@ -28,6 +28,7 @@
     rememberedUserId,
     syncNow,
     syncState,
+    usePollingRefresh,
     updateCollectionLocal,
     updateSheetLocal,
   } from "$lib/features/sync/client";
@@ -45,6 +46,20 @@
     | { kind: "renameSheet"; sheet: Sheet }
     | { kind: "deleteSheets"; sheets: Sheet[] }
     | { kind: "moveSheets"; sheets: Sheet[] };
+
+  type DialogComponent =
+    | typeof ChangeCollectionColorDialog
+    | typeof CreateCollectionDialog
+    | typeof DeleteCollectionDialog
+    | typeof DeleteSheetDialog
+    | typeof MoveSheetDialog
+    | typeof RenameCollectionDialog
+    | typeof RenameSheetDialog;
+
+  type DialogConfig = {
+    component: DialogComponent;
+    props: Record<string, unknown>;
+  };
 
   let dialog = $state<DialogState>({ kind: null });
   let uploading = $state(false);
@@ -69,6 +84,35 @@
   const userId = $derived.by(() => data.user?.id ?? rememberedUserId.value);
   const collectionPath = $derived(getCollectionPathParam(page.params));
   const uploadsDisabled = $derived(syncState.status === "offline");
+
+  function closeDialog() {
+    dialog = { kind: null };
+  }
+
+  const dialogController = {
+    close: closeDialog,
+    openCreateCollection: () => {
+      dialog = { kind: "createCollection" };
+    },
+    openRenameCollection: (collection: Collection) => {
+      dialog = { kind: "renameCollection", collection };
+    },
+    openDeleteCollection: (collection: Collection) => {
+      dialog = { kind: "deleteCollection", collection };
+    },
+    openChangeCollectionColor: (collection: Collection) => {
+      dialog = { kind: "changeCollectionColor", collection };
+    },
+    openRenameSheet: (sheet: Sheet) => {
+      dialog = { kind: "renameSheet", sheet };
+    },
+    openDeleteSheets: (sheets: Sheet[]) => {
+      dialog = { kind: "deleteSheets", sheets };
+    },
+    openMoveSheets: (sheets: Sheet[]) => {
+      dialog = { kind: "moveSheets", sheets };
+    },
+  };
 
   function clearWorkspaceUnavailableTimer() {
     if (workspaceUnavailableTimer) {
@@ -386,6 +430,122 @@
       },
     });
   }
+
+  const activeDialog = $derived.by<DialogConfig | null>(() => {
+    const onOpenChange = (isOpen: boolean) => {
+      if (!isOpen) {
+        closeDialog();
+      }
+    };
+
+    switch (dialog.kind) {
+      case "createCollection":
+        return {
+          component: CreateCollectionDialog,
+          props: {
+            isOpen: true,
+            onOpenChange,
+            onConfirm: handleCreateCollection,
+            onCancel: closeDialog,
+          },
+        };
+      case "renameCollection": {
+        const collection = dialog.collection;
+        return {
+          component: RenameCollectionDialog,
+          props: {
+            collection,
+            isOpen: true,
+            onOpenChange,
+            onConfirm: (newName: string) => {
+              void handleRenameCollection(collection, newName);
+            },
+            onCancel: closeDialog,
+          },
+        };
+      }
+      case "deleteCollection": {
+        const collection = dialog.collection;
+        return {
+          component: DeleteCollectionDialog,
+          props: {
+            collection,
+            isOpen: true,
+            onOpenChange,
+            onConfirm: () => {
+              void handleDeleteCollection(collection);
+            },
+            onCancel: closeDialog,
+          },
+        };
+      }
+      case "changeCollectionColor": {
+        const collection = dialog.collection;
+        return {
+          component: ChangeCollectionColorDialog,
+          props: {
+            collection,
+            isOpen: true,
+            onOpenChange,
+            onConfirm: (newColorHue: number) => {
+              void handleChangeCollectionColor(collection, newColorHue);
+            },
+            onCancel: closeDialog,
+          },
+        };
+      }
+      case "renameSheet": {
+        const sheet = dialog.sheet;
+        return {
+          component: RenameSheetDialog,
+          props: {
+            sheet,
+            isOpen: true,
+            onOpenChange,
+            onConfirm: (newName: string) => {
+              void handleRenameSheet(sheet, newName);
+            },
+            onCancel: closeDialog,
+          },
+        };
+      }
+      case "deleteSheets": {
+        const sheets = dialog.sheets;
+        return {
+          component: DeleteSheetDialog,
+          props: {
+            sheets,
+            isOpen: true,
+            onOpenChange,
+            onConfirm: () => {
+              void handleDeleteSheets(sheets);
+            },
+            onCancel: closeDialog,
+          },
+        };
+      }
+      case "moveSheets": {
+        const sheets = dialog.sheets;
+        return {
+          component: MoveSheetDialog,
+          props: {
+            sheets,
+            collections: allCollections,
+            isOpen: true,
+            onOpenChange,
+            onConfirm: (newCollectionId: string) => {
+              void handleMoveSheets(sheets, newCollectionId);
+            },
+            onCancel: closeDialog,
+          },
+        };
+      }
+      case null:
+        return null;
+      default:
+        return null;
+    }
+  });
 </script>
 
 {#if !userId}
@@ -426,13 +586,10 @@
 
       <CollectionsSection
         collections={workspace.directCollections}
-        onCreate={() => (dialog = { kind: "createCollection" })}
-        onRenameRequest={(collection) =>
-          (dialog = { kind: "renameCollection", collection })}
-        onDeleteRequest={(collection) =>
-          (dialog = { kind: "deleteCollection", collection })}
-        onChangeColorRequest={(collection) =>
-          (dialog = { kind: "changeCollectionColor", collection })}
+        onCreate={dialogController.openCreateCollection}
+        onRenameRequest={dialogController.openRenameCollection}
+        onDeleteRequest={dialogController.openDeleteCollection}
+        onChangeColorRequest={dialogController.openChangeCollectionColor}
       />
 
       <SheetsSection
@@ -441,104 +598,16 @@
         {uploading}
         uploadsDisabled={uploadsDisabled}
         onUpload={handleSheetUpload}
-        onRenameRequest={(sheet) => (dialog = { kind: "renameSheet", sheet })}
-        onDeleteRequest={(sheet) => (dialog = { kind: "deleteSheets", sheets: [sheet] })}
-        onMoveRequest={(sheet) => (dialog = { kind: "moveSheets", sheets: [sheet] })}
-        onBulkDeleteRequest={(sheets) => (dialog = { kind: "deleteSheets", sheets })}
-        onBulkMoveRequest={(sheets) => (dialog = { kind: "moveSheets", sheets })}
+        onRenameRequest={dialogController.openRenameSheet}
+        onDeleteRequest={(sheet) => dialogController.openDeleteSheets([sheet])}
+        onMoveRequest={(sheet) => dialogController.openMoveSheets([sheet])}
+        onBulkDeleteRequest={dialogController.openDeleteSheets}
+        onBulkMoveRequest={dialogController.openMoveSheets}
       />
     </div>
   </DropZone>
 {/if}
 
-<CreateCollectionDialog
-  isOpen={dialog.kind === "createCollection"}
-  onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-  onConfirm={handleCreateCollection}
-  onCancel={() => (dialog = { kind: null })}
-/>
-
-{#if dialog.kind === "renameCollection"}
-  <RenameCollectionDialog
-    collection={dialog.collection}
-    isOpen={true}
-    onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-    onConfirm={(newName) => {
-      if (dialog.kind === "renameCollection") {
-        handleRenameCollection(dialog.collection, newName);
-      }
-    }}
-    onCancel={() => (dialog = { kind: null })}
-  />
-{/if}
-
-{#if dialog.kind === "deleteCollection"}
-  <DeleteCollectionDialog
-    collection={dialog.collection}
-    isOpen={true}
-    onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-    onConfirm={() => {
-      if (dialog.kind === "deleteCollection") {
-        handleDeleteCollection(dialog.collection);
-      }
-    }}
-    onCancel={() => (dialog = { kind: null })}
-  />
-{/if}
-
-{#if dialog.kind === "changeCollectionColor"}
-  <ChangeCollectionColorDialog
-    collection={dialog.collection}
-    isOpen={true}
-    onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-    onConfirm={(newColorHue) => {
-      if (dialog.kind === "changeCollectionColor") {
-        handleChangeCollectionColor(dialog.collection!, newColorHue);
-      }
-    }}
-    onCancel={() => (dialog = { kind: null })}
-  />
-{/if}
-
-{#if dialog.kind === "renameSheet"}
-  <RenameSheetDialog
-    sheet={dialog.sheet}
-    isOpen={true}
-    onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-    onConfirm={(newName) => {
-      if (dialog.kind === "renameSheet") {
-        handleRenameSheet(dialog.sheet, newName);
-      }
-    }}
-    onCancel={() => (dialog = { kind: null })}
-  />
-{/if}
-
-{#if dialog.kind === "deleteSheets"}
-  <DeleteSheetDialog
-    sheets={dialog.sheets}
-    isOpen={true}
-    onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-    onConfirm={() => {
-      if (dialog.kind === "deleteSheets") {
-        handleDeleteSheets(dialog.sheets);
-      }
-    }}
-    onCancel={() => (dialog = { kind: null })}
-  />
-{/if}
-
-{#if dialog.kind === "moveSheets"}
-  <MoveSheetDialog
-    sheets={dialog.sheets}
-    collections={allCollections}
-    isOpen={true}
-    onOpenChange={(isOpen) => !isOpen && (dialog = { kind: null })}
-    onConfirm={(newId) => {
-      if (dialog.kind === "moveSheets") {
-        handleMoveSheets(dialog.sheets, newId);
-      }
-    }}
-    onCancel={() => (dialog = { kind: null })}
-  />
+{#if activeDialog}
+  <svelte:component this={activeDialog.component} {...activeDialog.props} />
 {/if}

@@ -18,7 +18,13 @@ import {
   clearRememberedUserId,
   rememberUserId,
 } from "$lib/features/sync/client/session.svelte";
-import { syncState } from "$lib/features/sync/client/state.svelte";
+import {
+  notifyLocalChange,
+  setLastSyncAt,
+  setPendingCount,
+  setSyncStatus,
+  type SyncStatus,
+} from "$lib/features/sync/client/state.svelte";
 
 const SYNC_INTERVAL_MS = 30_000;
 const MAX_BACKOFF_MS = 60_000;
@@ -31,6 +37,36 @@ let retryBackoffMs = 1_000;
 let retryTimeout: ReturnType<typeof setTimeout> | null = null;
 
 type SyncPhase = "flushOutbox" | "pullSnapshot";
+
+type RejectedMutationInfo = {
+  mutationId: string;
+  reason: string;
+};
+
+export type SyncRunnerCallbacks = {
+  onRejectedMutations?: (input: {
+    userId: string;
+    rejected: RejectedMutationInfo[];
+  }) => void | Promise<void>;
+  onAuthExpired?: (input: {
+    userId: string;
+    error: unknown;
+  }) => void | Promise<void>;
+  onStatusChange?: (input: {
+    status: SyncStatus;
+    error: string | null;
+  }) => void | Promise<void>;
+};
+
+let runnerCallbacks: SyncRunnerCallbacks = {};
+
+export function setSyncRunnerCallbacks(callbacks: SyncRunnerCallbacks = {}) {
+  runnerCallbacks = callbacks;
+}
+
+export function clearSyncRunnerCallbacks() {
+  runnerCallbacks = {};
+}
 
 function getErrorDetails(error: unknown) {
   if (error instanceof Error) {
@@ -48,6 +84,25 @@ function getErrorDetails(error: unknown) {
     stack: undefined as string | undefined,
     cause: undefined as unknown,
   };
+}
+
+async function runCallback<T>(input: {
+  name: string;
+  callback: ((payload: T) => void | Promise<void>) | undefined;
+  payload: T;
+}) {
+  if (!input.callback) {
+    return;
+  }
+
+  try {
+    await input.callback(input.payload);
+  } catch (callbackError) {
+    console.error("[sync] Runner callback failed", {
+      callbackName: input.name,
+      ...getErrorDetails(callbackError),
+    });
+  }
 }
 
 function isAuthRequiredError(error: unknown) {
@@ -100,9 +155,18 @@ function getDeviceId() {
   return next;
 }
 
-function setStatus(status: "offline" | "idle" | "syncing" | "error", error: string | null = null) {
-  syncState.status = status;
-  syncState.error = error;
+async function setStatus(status: SyncStatus, error: string | null = null) {
+  setSyncStatus(status, error);
+  await runCallback({
+    name: "onStatusChange",
+    callback: runnerCallbacks.onStatusChange,
+    payload: { status, error },
+  });
+}
+
+async function refreshPendingCount(userId: string) {
+  const pendingCount = await updatePendingCount(userId);
+  setPendingCount(pendingCount);
 }
 
 function clearRetryTimeout() {
@@ -125,6 +189,28 @@ function scheduleRetry(userId: string) {
   retryTimeout = setTimeout(() => {
     void syncNow(userId);
   }, delay);
+}
+
+async function handleRejectedMutations(input: {
+  userId: string;
+  rejected: RejectedMutationInfo[];
+}) {
+  if (input.rejected.length === 0) {
+    return;
+  }
+
+  console.warn("[sync] Rejected outbox mutations", input);
+
+  const firstError = input.rejected[0]?.reason;
+  if (firstError) {
+    toast.error(firstError);
+  }
+
+  await runCallback({
+    name: "onRejectedMutations",
+    callback: runnerCallbacks.onRejectedMutations,
+    payload: input,
+  });
 }
 
 async function flushOutboxForUser(userId: string) {
@@ -163,29 +249,23 @@ async function flushOutboxForUser(userId: string) {
     await removeOutboxEntries(doneIds);
 
     const failed = findFailedMutationReasons(response.results);
-    if (failed.length > 0) {
-      console.warn("[sync] Rejected outbox mutations", {
-        userId,
-        rejected: failed.map((item) => ({
-          mutationId: item.mutationId,
-          reason: item.reason ?? "Mutation rejected",
-        })),
-      });
-
-      const firstError = failed[0]?.reason;
-      if (firstError) {
-        toast.error(firstError);
-      }
-    }
+    await handleRejectedMutations({
+      userId,
+      rejected: failed.map((item) => ({
+        mutationId: item.mutationId,
+        reason: item.reason ?? "Mutation rejected",
+      })),
+    });
   }
 
-  await updatePendingCount(userId);
+  await refreshPendingCount(userId);
 }
 
 async function pullSnapshotForUser(userId: string) {
   const snapshot = await getSyncSnapshot();
   await replaceSnapshotForUser(userId, snapshot);
-  syncState.lastSyncAt = Date.now();
+  notifyLocalChange();
+  setLastSyncAt(Date.now());
 }
 
 export async function syncNow(userId?: string) {
@@ -195,7 +275,7 @@ export async function syncNow(userId?: string) {
   }
 
   if (!navigator.onLine) {
-    setStatus("offline");
+    await setStatus("offline");
     return;
   }
 
@@ -204,7 +284,7 @@ export async function syncNow(userId?: string) {
   }
 
   syncInFlight = true;
-  setStatus("syncing");
+  await setStatus("syncing");
 
   let phase: SyncPhase = "flushOutbox";
   try {
@@ -212,18 +292,26 @@ export async function syncNow(userId?: string) {
     phase = "pullSnapshot";
     await pullSnapshotForUser(effectiveUserId);
     retryBackoffMs = 1_000;
-    setStatus("idle");
+    await setStatus("idle");
   } catch (error) {
     if (isAuthRequiredError(error)) {
       clearRememberedUserId();
       stopSync();
-      setStatus("idle", null);
+      await runCallback({
+        name: "onAuthExpired",
+        callback: runnerCallbacks.onAuthExpired,
+        payload: {
+          userId: effectiveUserId,
+          error,
+        },
+      });
+      await setStatus("idle", null);
       return;
     }
 
     const details = getErrorDetails(error);
     const message = details.message || "Sync failed";
-    setStatus("error", message);
+    await setStatus("error", message);
     logSyncFailure({
       userId: effectiveUserId,
       phase,
@@ -301,5 +389,6 @@ export function startSync(userId: string) {
     void syncNow(activeUserId);
   }, SYNC_INTERVAL_MS);
 
+  void refreshPendingCount(userId);
   void syncNow(userId);
 }

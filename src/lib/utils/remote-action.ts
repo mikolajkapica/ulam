@@ -1,4 +1,26 @@
-import { toast } from "svelte-sonner";
+type ToastApi = {
+  success: (message: string) => void;
+  error: (message: string) => void;
+};
+
+let toastPromise: Promise<ToastApi | null> | null = null;
+
+async function getToastApi(): Promise<ToastApi | null> {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  if (!toastPromise) {
+    toastPromise = import("svelte-sonner")
+      .then((module) => module.toast)
+      .catch((error) => {
+        console.error("Failed to load toast module", error);
+        return null;
+      });
+  }
+
+  return toastPromise;
+}
 
 export async function runRemoteAction<T>({
   action,
@@ -16,7 +38,8 @@ export async function runRemoteAction<T>({
   try {
     const result = await action();
     if (successMessage) {
-      toast.success(successMessage);
+      const toast = await getToastApi();
+      toast?.success(successMessage);
     }
     if (refresh) {
       await refresh();
@@ -25,7 +48,8 @@ export async function runRemoteAction<T>({
   } catch (error) {
     console.error(errorMessage, error);
     onError?.(error);
-    toast.error(errorMessage);
+    const toast = await getToastApi();
+    toast?.error(errorMessage);
     return null;
   }
 }

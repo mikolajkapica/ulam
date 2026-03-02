@@ -1,11 +1,31 @@
 import * as v from "valibot";
 import { command } from "$app/server";
-import { getAuthenticatedUserOrThrow } from "$lib/server/context";
 import {
+  createBackgroundRunner,
+  getAuthenticatedUserOrThrow,
+  getUploadsBucketOrThrow,
+} from "$lib/server/context";
+import {
+  createSheetAndExtractProblemsForUser,
   createSheetForUser,
   updateSheetStateForUser,
 } from "$lib/features/sheets/server/service";
 import { SHEET_STATE_VALUES } from "$lib/domain";
+
+const uploadSheetFileSchema = v.object({
+  fileData: v.string(),
+  mimeType: v.string(),
+  fileName: v.string(),
+});
+
+function withAuthenticatedUser<TInput extends Record<string, unknown>, TResult>(
+  handler: (input: TInput & { userId: string }) => Promise<TResult>,
+) {
+  return async (input: TInput) => {
+    const user = getAuthenticatedUserOrThrow();
+    return handler({ ...input, userId: user.id });
+  };
+}
 
 export const createSheet = command(
   v.object({
@@ -15,18 +35,16 @@ export const createSheet = command(
     state: v.picklist(SHEET_STATE_VALUES),
     createdAt: v.number(),
   }),
-  async ({ id, name, collectionId, state, createdAt }) => {
-    const user = getAuthenticatedUserOrThrow();
-
+  withAuthenticatedUser(async ({ id, name, collectionId, state, createdAt, userId }) => {
     await createSheetForUser({
-      userId: user.id,
+      userId,
       id,
       name,
       collectionId,
       state,
       createdAt,
     });
-  },
+  }),
 );
 
 export const updateSheetState = command(
@@ -35,14 +53,31 @@ export const updateSheetState = command(
     state: v.picklist(SHEET_STATE_VALUES),
     errorMessage: v.optional(v.nullable(v.string())),
   }),
-  async ({ id, state, errorMessage }) => {
-    const user = getAuthenticatedUserOrThrow();
-
+  withAuthenticatedUser(async ({ id, state, errorMessage, userId }) => {
     await updateSheetStateForUser({
-      userId: user.id,
+      userId,
       id,
       state,
       errorMessage,
     });
-  },
+  }),
+);
+
+export const uploadSheet = command(
+  v.object({
+    collectionId: v.string(),
+    files: v.array(uploadSheetFileSchema),
+  }),
+  withAuthenticatedUser(async ({ collectionId, files, userId }) => {
+    const uploads = getUploadsBucketOrThrow();
+    const runInBackground = createBackgroundRunner();
+
+    return createSheetAndExtractProblemsForUser({
+      userId,
+      collectionId,
+      files,
+      uploads,
+      runInBackground,
+    });
+  }),
 );

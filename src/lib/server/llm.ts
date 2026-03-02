@@ -5,6 +5,9 @@ import * as v from "valibot";
 
 const GEMINI_API_URL =
   "https://generativelanguage.googleapis.com/v1beta/openai/";
+const DEFAULT_MODEL = "gemini-2.0-flash";
+const DEFAULT_TEMPERATURE = 0.2;
+const JSON_RESPONSE_MIME_TYPE = "application/json" as const;
 
 const openai = new OpenAI({
   apiKey: env.API_KEY,
@@ -24,6 +27,23 @@ type LLMImageTrace = {
   sha256Base64: string | null;
   base64Preview: string | null;
 };
+
+type LLMTraceContext = {
+  id: string;
+  userId?: string;
+  feature: string;
+  temperature: number;
+  hasImage: boolean;
+  prompt: string;
+  traceMeta?: LLMTraceMeta;
+  requestId?: string;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  startTime: number;
+  imageTrace?: LLMImageTrace | null;
+};
+
 const LLM_TRACE_MAX_CHARS = 24000;
 const LLM_TRACE_IMAGE_PREVIEW_MAX_CHARS = 1200;
 
@@ -83,80 +103,64 @@ async function createImageTrace(
   };
 }
 
-function logLLMTrace({
-  id,
-  userId,
-  feature,
-  model,
-  responseMimeType,
-  temperature,
-  hasImage,
-  prompt,
-  rawResponse,
-  parsedResponse,
-  status,
-  errorMessage,
-  traceMeta,
-  requestId,
-  promptTokens,
-  completionTokens,
-  totalTokens,
-  latencyMs,
-  imageTrace,
-}: {
-  id: string;
-  userId?: string;
-  feature: string;
-  model: string;
-  responseMimeType: "application/json" | "text/plain";
-  temperature: number;
-  hasImage: boolean;
-  prompt: string;
-  rawResponse?: string;
-  parsedResponse?: unknown;
-  status: LLMTraceStatus;
-  errorMessage?: string;
-  traceMeta?: LLMTraceMeta;
-  requestId?: string;
-  promptTokens?: number;
-  completionTokens?: number;
-  totalTokens?: number;
-  latencyMs: number;
-  imageTrace?: LLMImageTrace | null;
-}) {
-  const promptText = truncateText(prompt, LLM_TRACE_MAX_CHARS);
-  const rawResponseText = truncateText(rawResponse, LLM_TRACE_MAX_CHARS);
-  const parsedResponseText = toTraceText(parsedResponse, LLM_TRACE_MAX_CHARS);
+function emitTrace(
+  context: LLMTraceContext,
+  input: {
+    model: string;
+    status: LLMTraceStatus;
+    rawResponse?: string;
+    parsedResponse?: unknown;
+    errorMessage?: string;
+  },
+) {
+  const promptText = truncateText(context.prompt, LLM_TRACE_MAX_CHARS);
+  const rawResponseText = truncateText(input.rawResponse, LLM_TRACE_MAX_CHARS);
+  const parsedResponseText = toTraceText(
+    input.parsedResponse,
+    LLM_TRACE_MAX_CHARS,
+  );
 
   const tracePayload = {
-    traceId: id,
+    traceId: context.id,
     timestamp: new Date().toISOString(),
-    userId: userId ?? null,
-    feature,
-    model,
-    responseMimeType,
-    temperature,
-    hasImage,
-    status,
-    errorMessage: truncateText(errorMessage, LLM_TRACE_MAX_CHARS),
-    traceMeta: traceMeta ?? null,
-    requestId: requestId ?? null,
-    promptTokens: promptTokens ?? null,
-    completionTokens: completionTokens ?? null,
-    totalTokens: totalTokens ?? null,
-    latencyMs,
-    imageTrace: imageTrace ?? null,
+    userId: context.userId ?? null,
+    feature: context.feature,
+    model: input.model,
+    responseMimeType: JSON_RESPONSE_MIME_TYPE,
+    temperature: context.temperature,
+    hasImage: context.hasImage,
+    status: input.status,
+    errorMessage: truncateText(input.errorMessage, LLM_TRACE_MAX_CHARS),
+    traceMeta: context.traceMeta ?? null,
+    requestId: context.requestId ?? null,
+    promptTokens: context.promptTokens ?? null,
+    completionTokens: context.completionTokens ?? null,
+    totalTokens: context.totalTokens ?? null,
+    latencyMs: Date.now() - context.startTime,
+    imageTrace: context.imageTrace ?? null,
     prompt: promptText,
     rawResponse: rawResponseText,
     parsedResponse: parsedResponseText,
   };
 
-  if (status === "success") {
+  if (input.status === "success") {
     console.log("[LLM_TRACE]", tracePayload);
     return;
   }
 
   console.error("[LLM_TRACE]", tracePayload);
+}
+
+function buildPrompt<
+  TSchema extends v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>,
+>(prompt: string, schema: TSchema) {
+  const wrappedSchema = v.object({ result: schema as TSchema });
+  const jsonSchema = JSON.stringify(toJsonSchema(wrappedSchema));
+
+  return {
+    wrappedSchema,
+    prompt: `${prompt}\n\nReturn JSON matching this schema: ${jsonSchema}`,
+  };
 }
 
 /**
@@ -238,6 +242,55 @@ function fixBackslashesInJsonStrings(raw: string): string {
   return result.join("");
 }
 
+function parseJsonResponse(text: string): unknown {
+  const stripped = text
+    .replace(/```json|```/gi, "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFEFF]/g, "")
+    .trim();
+
+  try {
+    return JSON.parse(stripped);
+  } catch {
+    const fixed = fixBackslashesInJsonStrings(stripped);
+    return JSON.parse(fixed);
+  }
+}
+
+function validateSchema<
+  TSchema extends v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>,
+>(
+  schema: TSchema,
+  wrappedSchema: v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>,
+  rawJson: unknown,
+):
+  | { success: true; result: v.InferOutput<TSchema> }
+  | { success: false; issues: v.BaseIssue<unknown>[] } {
+  const wrappedValidation = v.safeParse(wrappedSchema, rawJson);
+
+  if (wrappedValidation.success) {
+    return {
+      success: true,
+      result: (wrappedValidation.output as { result: v.InferOutput<TSchema> })
+        .result,
+    };
+  }
+
+  // Compatibility path: some models return the inner payload directly.
+  const unwrappedValidation = v.safeParse(schema, rawJson);
+  if (unwrappedValidation.success) {
+    return {
+      success: true,
+      result: unwrappedValidation.output as v.InferOutput<TSchema>,
+    };
+  }
+
+  return {
+    success: false,
+    issues: wrappedValidation.issues,
+  };
+}
+
 export async function structuredLLMCall<
   TSchema extends v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>,
 >({
@@ -263,14 +316,12 @@ export async function structuredLLMCall<
 }) {
   const traceId = crypto.randomUUID();
   const startTime = Date.now();
-  const wrappedSchema = v.object({ result: schema as TSchema });
-  const jsonSchema = JSON.stringify(toJsonSchema(wrappedSchema));
-  const jsonPrompt = `${prompt}\n\nReturn JSON matching this schema: ${jsonSchema}`;
-  const responseMimeType = "application/json" as const;
-  const resolvedModel = model || "gemini-2.0-flash";
-  const resolvedTemperature = temperature ?? 0.2;
+  const { wrappedSchema, prompt: jsonPrompt } = buildPrompt(prompt, schema);
+  const resolvedModel = model ?? DEFAULT_MODEL;
+  const resolvedTemperature = temperature ?? DEFAULT_TEMPERATURE;
   const hasImage = Boolean(imageData && mimeType);
   const imageTrace = await createImageTrace(imageData, mimeType);
+
   let requestId: string | undefined;
   let promptTokens: number | undefined;
   let completionTokens: number | undefined;
@@ -278,12 +329,23 @@ export async function structuredLLMCall<
   let responseModel = resolvedModel;
   let text: string;
 
+  const traceContext: LLMTraceContext = {
+    id: traceId,
+    userId: traceUserId,
+    feature: traceFeature,
+    temperature: resolvedTemperature,
+    hasImage,
+    prompt: jsonPrompt,
+    traceMeta,
+    startTime,
+    imageTrace,
+  };
+
   try {
     const response = await callLLM({
       prompt: jsonPrompt,
       model: resolvedModel,
       temperature: resolvedTemperature,
-      responseMimeType,
       imageData,
       mimeType,
     });
@@ -295,140 +357,95 @@ export async function structuredLLMCall<
     totalTokens = response.totalTokens;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    logLLMTrace({
-      id: traceId,
-      userId: traceUserId,
-      feature: traceFeature,
-      model: responseModel,
-      responseMimeType,
-      temperature: resolvedTemperature,
-      hasImage,
-      prompt: jsonPrompt,
-      status: "api_error",
-      errorMessage: message,
-      traceMeta,
-      latencyMs: Date.now() - startTime,
-      imageTrace,
-    });
-    throw error;
-  }
-
-  let rawJson;
-  try {
-    const stripped = text
-      .replace(/```json|```/gi, "")
-      // eslint-disable-next-line no-control-regex
-      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F\uFEFF]/g, "")
-      .trim();
-
-    // Try parsing as-is first
-    try {
-      rawJson = JSON.parse(stripped);
-    } catch {
-      // If parsing fails, fix backslashes in string values (e.g. LaTeX).
-      // Process the JSON string character by character, only modifying
-      // content inside quoted strings: escape every backslash that isn't
-      // already forming a valid JSON escape sequence.
-      const fixed = fixBackslashesInJsonStrings(stripped);
-      rawJson = JSON.parse(fixed);
-    }
-  } catch (_e) {
-    logLLMTrace({
-      id: traceId,
-      userId: traceUserId,
-      feature: traceFeature,
-      model: responseModel,
-      responseMimeType,
-      temperature: resolvedTemperature,
-      hasImage,
-      prompt: jsonPrompt,
-      rawResponse: text,
-      status: "json_parse_error",
-      errorMessage: "Failed to parse AI response as JSON",
-      traceMeta,
-      requestId,
-      promptTokens,
-      completionTokens,
-      totalTokens,
-      latencyMs: Date.now() - startTime,
-      imageTrace,
-    });
-    throw new Error("Failed to parse AI response as JSON. Got: " + text);
-  }
-
-  const wrappedValidation = v.safeParse(wrappedSchema, rawJson);
-  let result: v.InferOutput<TSchema>;
-
-  if (wrappedValidation.success) {
-    result = wrappedValidation.output.result as v.InferOutput<TSchema>;
-  } else {
-    // Compatibility path: some models return the inner payload directly.
-    const unwrappedValidation = v.safeParse(schema, rawJson);
-    if (!unwrappedValidation.success) {
-      console.error("LLM validation failed:", wrappedValidation.issues);
-      logLLMTrace({
-        id: traceId,
-        userId: traceUserId,
-        feature: traceFeature,
-        model: responseModel,
-        responseMimeType,
-        temperature: resolvedTemperature,
-        hasImage,
-        prompt: jsonPrompt,
-        rawResponse: text,
-        parsedResponse: rawJson,
-        status: "schema_validation_error",
-        errorMessage: JSON.stringify(wrappedValidation.issues),
-        traceMeta,
+    emitTrace(
+      {
+        ...traceContext,
         requestId,
         promptTokens,
         completionTokens,
         totalTokens,
-        latencyMs: Date.now() - startTime,
-        imageTrace,
-      });
-      throw new Error("Invalid data structure from AI");
-    }
-
-    result = unwrappedValidation.output as v.InferOutput<TSchema>;
+      },
+      {
+        model: responseModel,
+        status: "api_error",
+        errorMessage: message,
+      },
+    );
+    throw error;
   }
 
-  logLLMTrace({
-    id: traceId,
-    userId: traceUserId,
-    feature: traceFeature,
-    model: responseModel,
-    responseMimeType,
-    temperature: resolvedTemperature,
-    hasImage,
-    prompt: jsonPrompt,
-    rawResponse: text,
-    parsedResponse: rawJson,
-    status: "success",
-    traceMeta,
-    requestId,
-    promptTokens,
-    completionTokens,
-    totalTokens,
-    latencyMs: Date.now() - startTime,
-    imageTrace,
-  });
+  let rawJson: unknown;
+  try {
+    rawJson = parseJsonResponse(text);
+  } catch {
+    emitTrace(
+      {
+        ...traceContext,
+        requestId,
+        promptTokens,
+        completionTokens,
+        totalTokens,
+      },
+      {
+        model: responseModel,
+        status: "json_parse_error",
+        rawResponse: text,
+        errorMessage: "Failed to parse AI response as JSON",
+      },
+    );
+    throw new Error("Failed to parse AI response as JSON. Got: " + text);
+  }
 
-  return result;
+  const validation = validateSchema(schema, wrappedSchema, rawJson);
+  if (validation.success === false) {
+    emitTrace(
+      {
+        ...traceContext,
+        requestId,
+        promptTokens,
+        completionTokens,
+        totalTokens,
+      },
+      {
+        model: responseModel,
+        status: "schema_validation_error",
+        rawResponse: text,
+        parsedResponse: rawJson,
+        errorMessage: JSON.stringify(validation.issues),
+      },
+    );
+    throw new Error("Invalid data structure from AI");
+  }
+
+  emitTrace(
+    {
+      ...traceContext,
+      requestId,
+      promptTokens,
+      completionTokens,
+      totalTokens,
+    },
+    {
+      model: responseModel,
+      status: "success",
+      rawResponse: text,
+      parsedResponse: rawJson,
+    },
+  );
+
+  return validation.result;
 }
 
 async function callLLM({
   prompt,
-  model = "gemini-2.0-flash",
-  temperature = 0.2,
-  responseMimeType = "text/plain",
+  model = DEFAULT_MODEL,
+  temperature = DEFAULT_TEMPERATURE,
   imageData,
   mimeType,
 }: {
   prompt: string;
   model?: string;
   temperature?: number;
-  responseMimeType?: "application/json" | "text/plain";
   imageData?: string;
   mimeType?: string;
 }) {
@@ -447,10 +464,7 @@ async function callLLM({
     model,
     messages: [{ role: "user", content }],
     temperature,
-    response_format:
-      responseMimeType === "application/json"
-        ? { type: "json_object" }
-        : undefined,
+    response_format: { type: "json_object" },
   });
 
   return {

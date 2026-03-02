@@ -1,13 +1,18 @@
-1. In [`index.ts`](C:/Users/mkapica/Desktop/ulam/src/lib/utils/index.ts#L1), split exports by runtime (`shared` vs `client`) so server-safe imports donÔÇÖt pull in client-only modules like [`remote-action.ts`](C:/Users/mkapica/Desktop/ulam/src/lib/utils/remote-action.ts#L1).
+1. **Data models currently being synced (in `src/lib/utils`)**
+- None explicitly defined in this folder.
+- `runRemoteAction<T>` is generic/model-agnostic and accepts an injected `action` callback, so model identity is outside this folder ([remote-action.ts:25](C:/Users/mkapica/Desktop/ulam/src/lib/utils/remote-action.ts:25)).
 
-2. Move [`polling.svelte.ts`](C:/Users/mkapica/Desktop/ulam/src/lib/utils/polling.svelte.ts#L3) out of generic `utils` into a feature/client location (it is sync-specific in practice), and keep `utils` focused on cross-feature pure helpers.
+2. **Mutations / Actions found**
+- `runRemoteAction` (wrapper action): executes async `action`, handles toast/error, and optionally calls `refresh` ([remote-action.ts:25](C:/Users/mkapica/Desktop/ulam/src/lib/utils/remote-action.ts:25)).
+- `action` callback (injected): the actual mutation/action implementation is passed in from callers ([remote-action.ts:32](C:/Users/mkapica/Desktop/ulam/src/lib/utils/remote-action.ts:32)).
+- No concrete named mutations like `createTask` / `updateProfile` are declared in this folder.
 
-3. Refactor [`polling.svelte.ts`](C:/Users/mkapica/Desktop/ulam/src/lib/utils/polling.svelte.ts#L55) to remove async start/stop race (`result.then(...)` without staleness guard) and centralize poll gating (currently duplicated in both `$effect` and `runRefresh`).
+3. **How UI subscribes to changes**
+- In this folder, subscription is only exposed via re-export: `usePollingRefresh` ([polling.svelte.ts:1](C:/Users/mkapica/Desktop/ulam/src/lib/utils/polling.svelte.ts:1)).
+- Actual behavior (outside this folder) is polling-based, not push/subscription-based: `$effect`-driven reconcile + `setTimeout` loop + `visibilitychange` listener ([features/sync/client/polling.svelte.ts:3](C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/polling.svelte.ts:3)).
 
-4. In [`colors.ts`](C:/Users/mkapica/Desktop/ulam/src/lib/utils/colors.ts#L1), remove duplicated color-conversion logic by making `hueToHex` a thin wrapper over `hslToHex(h, 100, 50)` (single source of truth).
-
-5. In [`types.ts`](C:/Users/mkapica/Desktop/ulam/src/lib/utils/types.ts#L1), replace repetitive conditional aliases with a single distributive omit helper; keep `WithoutChild/WithoutChildren/WithoutChildrenOrChild` as thin aliases.
-
-6. In [`markdown.ts`](C:/Users/mkapica/Desktop/ulam/src/lib/utils/markdown.ts#L15), simplify the render pipeline by removing redundant preprocessing passes (`normalizeDisplayMath` + `renderDisplayMath` overlap), and isolate cache behavior into a small helper for clearer responsibilities.
-
-7. In [`base64.ts`](C:/Users/mkapica/Desktop/ulam/src/lib/utils/base64.ts#L1), separate browser-only `fileToBase64` from byte/base64 transforms, and harden data-url parsing (`split(",")[1]` assumption) to avoid silent malformed input handling.
+4. **Concise Replicache Migration Target list (for this folder)**
+- Replace `usePollingRefresh` export with Replicache subscription/query helper export.
+- Replace `runRemoteAction`ÔÇÖs `action + refresh` pattern with Replicache mutator invocation (`rep.mutate.*`) and remove manual refresh coupling.
+- Keep toast/error UX, but source completion from mutator/query outcomes instead of polling refresh.
+- Update barrel exports (`client.ts`, `index.ts`) to expose Replicache-first utilities only ([client.ts:1](C:/Users/mkapica/Desktop/ulam/src/lib/utils/client.ts:1)).

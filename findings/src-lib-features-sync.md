@@ -1,26 +1,30 @@
-1. Split `client/repository.ts` into focused modules: read queries, write commands, and outbox helpers to reduce cross-concern coupling and simplify test scope.  
-Refs: [repository.ts#L73](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L73), [repository.ts#L345](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L345), [repository.ts#L628](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L628)
+1. Data models currently being synced (`src/lib/features/sync`)
+- `SyncSnapshotCollection`, `SyncSnapshotSheet`, `SyncSnapshotProblem`, `SyncSnapshotUpload`, `SyncSnapshotUserSettings`, wrapped in `SyncSnapshot` ([types.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/types.ts:14), [types.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/types.ts:67)).
+- Sync protocol envelope/result: `SyncMutationEnvelope`, `SyncMutationResult` ([types.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/types.ts:164), [types.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/types.ts:173)).
+- Client sync metadata tables (engine internals): `outbox` (`OutboxEntry`), `syncState` (`lastPulledAt`) ([db.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/db.ts:17), [db.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/db.ts:29)).
+- Server dedupe metadata: `appliedMutations` table usage ([service.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts:39)).
 
-2. Remove redundant local-change signaling by ensuring `notifyLocalChange()` is triggered once per user action (not both in mutators and `queueMutation`).  
-Refs: [repository.ts#L131](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L131), [repository.ts#L398](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L398)
+2. Every Mutation / Action
+- Wire mutation types (11): `collection.create`, `collection.update`, `collection.delete`, `sheet.create`, `sheet.update`, `sheet.delete`, `problem.updateUserSolution`, `problem.updateUserDrawing`, `problem.updateInputMode`, `problem.updateDrawingBoardHeight`, `settings.update` ([types.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/types.ts:76)).
+- Client write actions that enqueue mutations: `createCollectionLocal`, `updateCollectionLocal`, `deleteCollectionLocal`, `updateSheetLocal`, `deleteSheetLocal`, `updateProblemUserSolutionLocal`, `updateProblemUserDrawingLocal`, `updateProblemInputModeLocal`, `updateProblemDrawingBoardHeightLocal`, `updateUserSettingsLocal` ([repository.write.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.write.ts:81)).
+- Snapshot/action helpers: `replaceSnapshotForUser`, `mutateLocalThenSync`, `loadWithSyncFallback` ([repository.write.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.write.ts:43), [mutate-local-then-sync.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/mutate-local-then-sync.ts:7), [load-with-sync-fallback.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/load-with-sync-fallback.ts:1)).
+- Outbox engine actions: `enqueueMutation`, `getOutboxBatch`, `removeOutboxEntries`, `markOutboxError`, `clearOutboxError` ([repository.outbox.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.outbox.ts:10)).
+- Server sync actions: `getSyncSnapshotForUser`, `applySyncMutationsForUser`, internal `applyMutation` switch ([service.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts:86), [service.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts:259), [service.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts:122)).
+- Transport is `query`/`command` RPC style, not `api.post` ([api.remote.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/api.remote.ts:10), [api.remote.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/api.remote.ts:16)).
 
-3. Decouple repository from Svelte runtime state (`syncState`); return domain results/events and let orchestration/UI apply state updates.  
-Refs: [repository.ts#L23](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L23), [state.svelte.ts#L10](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/state.svelte.ts#L10)
+3. How UI subscribes to changes
+- Reactive sync state via Svelte runes: `syncState` and `localChangeTick` are `$state`; UI reacts when these mutate ([state.svelte.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/state.svelte.ts:10), [state.svelte.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/state.svelte.ts:17)).
+- Manual invalidation pattern: mutations call `notifyLocalChange()` after local writes (`localChangeTick.value += 1`) ([mutate-local-then-sync.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/mutate-local-then-sync.ts:18), [state.svelte.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/state.svelte.ts:19)).
+- Session subscription: `rememberedUserId` is `$state` plus cross-tab `storage` listener ([session.svelte.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/session.svelte.ts:21), [session.svelte.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/session.svelte.ts:26)).
+- Polling hook subscription: `usePollingRefresh` uses `$effect` + visibility events to schedule refreshes ([polling.svelte.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/polling.svelte.ts:3), [polling.svelte.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/polling.svelte.ts:102)).
+- In UI routes, these are consumed with `$derived` + `_tick = localChangeTick.value` refresh triggers ([+page.svelte](/C:/Users/mkapica/Desktop/ulam/src/routes/app/[...collectionPath]/+page.svelte:69), [+page.svelte](/C:/Users/mkapica/Desktop/ulam/src/routes/app/[...collectionPath]/+page.svelte:177), [+page.svelte](/C:/Users/mkapica/Desktop/ulam/src/routes/app/settings/+page.svelte:50)).
 
-4. Replace repeated problem-field mutation methods with one helper like `updateProblemLocalAndQueue({ userId, id, patch, mutation })`.  
-Refs: [repository.ts#L528](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L528), [repository.ts#L585](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L585)
-
-5. Extract shared sheet/context resolution logic used by multiple read methods into a single resolver function (with cached `collectionId -> path`).  
-Refs: [repository.ts#L229](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L229), [repository.ts#L303](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L303)
-
-6. Move presentation logic (title truncation/group label formatting) out of repository into a selector/view-model layer.  
-Refs: [repository.ts#L26](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L26), [repository.ts#L73](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L73)
-
-7. Remove UI/session side effects from `runner.ts` by injecting callbacks (`onRejectedMutations`, `onAuthExpired`, `onStatusChange`) from callers.  
-Refs: [runner.ts#L2](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/runner.ts#L2), [runner.ts#L282](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/runner.ts#L282)
-
-8. Make server dedupe atomic: replace `hasAppliedMutation` + `markMutationApplied` split flow with single `insert ... on conflict do nothing` transaction logic.  
-Refs: [service.ts#L27](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts#L27), [service.ts#L48](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts#L48), [service.ts#L246](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts#L246)
-
-9. Eliminate duplicated default-settings fallbacks by introducing one shared `getDefaultUserSettings(userId)` used on both client and server paths.  
-Refs: [service.ts#L98](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts#L98), [repository.ts#L338](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L338)
+4. Replicache Migration Target list (for this folder)
+- Replace Dexie local DB/outbox/sync state with Replicache local store + subscriptions ([db.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/db.ts:44), [repository.outbox.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.outbox.ts:10)).
+- Convert each mutation type to Replicache mutators (same 11 operation names) ([types.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/types.ts:76), [repository.write.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.write.ts:81)).
+- Replace manual `enqueueMutation`/retry/error handling with Replicache push pipeline ([repository.outbox.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.outbox.ts:10)).
+- Replace snapshot pull + apply-mutations RPC with Replicache `pull`/`push` endpoints ([api.remote.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/api.remote.ts:10), [service.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts:259)).
+- Remove custom dedupe (`appliedMutations`, `mutationId` duplicate checks) in favor of Replicache mutationID/client tracking ([service.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts:30)).
+- Replace `localChangeTick`/manual refresh triggers with Replicache `subscribe`-driven reads ([state.svelte.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/state.svelte.ts:17), [repository.read.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.read.ts:35)).
+- Keep domain read helpers/selectors/path logic largely reusable (`repository.read.ts`, `repository.helpers.ts`, `repository.selectors.ts`) while changing backing query source.
+- Clean up stale export: `client/index.ts` exports `runner` but no `runner.ts` exists in this folder ([index.ts](/C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/index.ts:3)).

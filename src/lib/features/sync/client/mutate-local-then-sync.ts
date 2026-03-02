@@ -1,3 +1,9 @@
+import { updatePendingCount } from "$lib/features/sync/client/repository";
+import {
+  notifyLocalChange,
+  setPendingCount,
+} from "$lib/features/sync/client/state.svelte";
+
 export async function mutateLocalThenSync(input: {
   userId: string | null;
   mutate: (userId: string) => Promise<void>;
@@ -8,5 +14,7 @@ export async function mutateLocalThenSync(input: {
   }
 
   await input.mutate(input.userId);
+  setPendingCount(await updatePendingCount(input.userId));
+  notifyLocalChange();
   await input.sync(input.userId);
 }

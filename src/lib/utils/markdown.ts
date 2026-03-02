@@ -12,15 +12,24 @@ const markedWithoutKatex = new Marked();
 const MARKDOWN_CACHE_MAX_SIZE = 200;
 const markdownRenderCache = new Map<string, string>();
 
-function normalizeDisplayMath(markdown: string): string {
-  // marked-katex-extension requires $$ delimiters to be on separate lines.
-  return markdown.replace(/\$\$([\s\S]*?)\$\$/g, (_, rawContent: string) => {
-    const content = rawContent
-      .replace(/^\r?\n/, "")
-      .replace(/\r?\n$/, "")
-      .trim();
-    return `$$\n${content}\n$$`;
-  });
+function trimMarkdownCache() {
+  if (markdownRenderCache.size <= MARKDOWN_CACHE_MAX_SIZE) {
+    return;
+  }
+
+  const oldestKey = markdownRenderCache.keys().next().value;
+  if (oldestKey !== undefined) {
+    markdownRenderCache.delete(oldestKey);
+  }
+}
+
+function getCachedMarkdown(markdown: string): string | undefined {
+  return markdownRenderCache.get(markdown);
+}
+
+function cacheRenderedMarkdown(markdown: string, rendered: string) {
+  markdownRenderCache.set(markdown, rendered);
+  trimMarkdownCache();
 }
 
 function maskCodeSegments(markdown: string): {
@@ -52,26 +61,32 @@ function maskCodeSegments(markdown: string): {
   };
 }
 
-function renderDisplayMath(markdown: string): string {
+function renderDisplayMathBlocks(markdown: string): string {
   const { text, restore } = maskCodeSegments(markdown);
   const rendered = text.replace(
-    /\$\$\s*([\s\S]*?)\s*\$\$/g,
-    (_, rawContent: string) =>
-      katex.renderToString(rawContent.trim(), {
+    /\$\$([\s\S]*?)\$\$/g,
+    (_, rawContent: string) => {
+      const normalizedContent = rawContent
+        .replace(/^\r?\n/, "")
+        .replace(/\r?\n$/, "")
+        .trim();
+      return katex.renderToString(normalizedContent, {
         throwOnError: false,
         displayMode: true,
-      }),
+      });
+    },
   );
+
   return restore(rendered);
 }
 
 export function renderMarkdown(markdown: string): string {
-  const cached = markdownRenderCache.get(markdown);
+  const cached = getCachedMarkdown(markdown);
   if (cached !== undefined) {
     return cached;
   }
 
-  const withDisplayMath = renderDisplayMath(normalizeDisplayMath(markdown));
+  const withDisplayMath = renderDisplayMathBlocks(markdown);
   let parsed: string;
   try {
     parsed = markedWithKatex.parse(withDisplayMath) as string;
@@ -79,15 +94,8 @@ export function renderMarkdown(markdown: string): string {
     // Degrade gracefully when inline math is malformed.
     parsed = markedWithoutKatex.parse(withDisplayMath) as string;
   }
-  markdownRenderCache.set(markdown, parsed);
 
-  // Trim oldest cache entry to keep memory bounded.
-  if (markdownRenderCache.size > MARKDOWN_CACHE_MAX_SIZE) {
-    const oldestKey = markdownRenderCache.keys().next().value;
-    if (oldestKey !== undefined) {
-      markdownRenderCache.delete(oldestKey);
-    }
-  }
+  cacheRenderedMarkdown(markdown, parsed);
 
   return parsed;
 }

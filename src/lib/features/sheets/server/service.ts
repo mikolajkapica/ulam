@@ -1,12 +1,32 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
-import { type SheetState } from "$lib/domain";
+import { SHEET_STATE, type SheetState } from "$lib/domain";
 import { getDb, schema } from "$lib/server/db";
 import { slugify } from "$lib/utils/path";
 import { deleteSheetDependenciesForUser } from "$lib/features/sheets/server/dependencies";
+import { extractProblemsForUser } from "$lib/features/problems/server/service";
 
 function getSheetScopeLabel(collectionId: string | null) {
   return collectionId ? `collection ${collectionId}` : "standalone sheets";
+}
+
+export type SheetUploadFile = {
+  fileData: string;
+  mimeType: string;
+  fileName: string;
+};
+
+function buildSheetNameFromUploadFiles(files: SheetUploadFile[]) {
+  const baseNames = files.map((file) => file.fileName.replace(/\.[^/.]+$/, ""));
+  return baseNames.length === 1 ? baseNames[0] : `${baseNames.join(" + ")}`;
+}
+
+function normalizeErrorMessage(errorValue: unknown) {
+  if (errorValue instanceof Error) {
+    return errorValue.message;
+  }
+
+  return "Unknown error";
 }
 
 async function assertCollectionOwned(input: { userId: string; collectionId: string }) {
@@ -104,6 +124,60 @@ export async function createSheetForUser(input: {
   });
 }
 
+export async function createSheetAndExtractProblemsForUser(input: {
+  userId: string;
+  collectionId: string;
+  files: SheetUploadFile[];
+  uploads: R2Bucket;
+  runInBackground: (task: Promise<void>) => Promise<void>;
+}) {
+  if (input.files.length === 0) {
+    throw error(400, "At least one file is required");
+  }
+
+  const sheetId = crypto.randomUUID();
+  const sheetName = buildSheetNameFromUploadFiles(input.files);
+  let sheetCreated = false;
+
+  try {
+    await createSheetForUser({
+      userId: input.userId,
+      id: sheetId,
+      name: sheetName,
+      collectionId: input.collectionId,
+      state: SHEET_STATE.PROCESSING,
+      createdAt: Date.now(),
+    });
+    sheetCreated = true;
+
+    for (const [index, file] of input.files.entries()) {
+      await extractProblemsForUser({
+        userId: input.userId,
+        sheetId,
+        fileData: file.fileData,
+        mimeType: file.mimeType,
+        fileName: file.fileName,
+        processAfterUpload: index === input.files.length - 1,
+        uploads: input.uploads,
+        runInBackground: input.runInBackground,
+      });
+    }
+  } catch (errorValue) {
+    if (sheetCreated) {
+      await updateSheetStateForUser({
+        userId: input.userId,
+        id: sheetId,
+        state: SHEET_STATE.FAILED,
+        errorMessage: normalizeErrorMessage(errorValue),
+      });
+    }
+
+    throw errorValue;
+  }
+
+  return { sheetId };
+}
+
 export async function updateSheetForUser(input: {
   userId: string;
   id: string;
@@ -183,10 +257,8 @@ export async function updateSheetStateForUser(input: {
   state: SheetState;
   errorMessage?: string | null;
 }) {
-  await getOwnedSheetOrThrow({ userId: input.userId, id: input.id });
-
   const db = getDb();
-  await db
+  const updatedRows = await db
     .update(schema.sheets)
     .set({ state: input.state, errorMessage: input.errorMessage })
     .where(
@@ -194,5 +266,10 @@ export async function updateSheetStateForUser(input: {
         eq(schema.sheets.id, input.id),
         eq(schema.sheets.userId, input.userId),
       ),
-    );
+    )
+    .returning({ id: schema.sheets.id });
+
+  if (updatedRows.length === 0) {
+    throw error(404, "Sheet not found");
+  }
 }

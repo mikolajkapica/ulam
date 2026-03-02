@@ -1,25 +1,32 @@
-1. Make collection mutations subtree-aware, not single-row: rename should update descendant `collections.path` values; delete should remove the full subtree and all sheets/problems/uploads under it (current logic only touches the target row + direct sheets).  
-[collections/service.ts#L45](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L45)  
-[collections/service.ts#L89](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L89)
+1. Data models currently being synced (from `features/collections` scope):
+- `collections` is the primary synced model (`insert`, `update`, `delete`) in [service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L55).
+- `sheets` is a dependent model touched during collection subtree delete in [service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L231).
+- Sheet dependency records are also cleaned up via `deleteSheetDependenciesForUser(...)` in [service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L242).
 
-2. Extract path derivation/rename helpers into a shared collections module (e.g. `buildPath`, `replaceLeafSlug`, `isDescendantPath`) and reuse in server + offline sync to avoid drift.  
-[collections/service.ts#L33](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L33)  
-[sync/repository.ts#L345](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/sync/client/repository.ts#L345)
+2. Mutations / Actions found:
+- `createCollectionForUser` in [service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L55)
+- `updateCollectionForUser` in [service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L104)
+- `deleteCollectionForUser` in [service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L202)
+- Supporting read/actions:
+  - `getCollectionByIdForUser` ([service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L18))
+  - `getCollectionByPathForUser` ([service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L32))
+  - Path transform helpers in [path.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/collections/shared/path.ts#L3)
+- Sync mutation names mapped to these actions (outside this folder): `collection.create`, `collection.update`, `collection.delete` in [sync/server/service.ts](C:/Users/mkapica/Desktop/ulam/src/lib/features/sync/server/service.ts#L129).
 
-3. Extract “delete sheet dependencies” into one shared server helper (`problems` + `uploads` cleanup), then call it from both sheet delete and collection delete paths.  
-[collections/service.ts#L100](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L100)  
-[sheets/service.ts#L161](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/sheets/server/service.ts#L161)
+3. UI subscription behavior for these changes:
+- Inside `src/lib/features/collections`, there is no UI subscription layer (no hooks, no `api.post`, no `subscribe`, no manual version fields).
+- This folder is server/service + shared path logic only; UI reactivity/subscription happens outside this folder through the sync/offline-db layer.
 
-4. Consolidate repeated collection ownership lookups (`id + userId`, `path + userId`) into small internal query helpers to reduce duplicated `where(and(eq(...), eq(...)))` blocks and standardize 404 behavior.  
-[collections/service.ts#L17](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L17)  
-[collections/service.ts#L52](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L52)
-
-5. Add explicit conflict handling for path uniqueness on create/rename (return 409 with clear message), instead of relying on raw DB constraint errors.  
-[schema.ts#L34](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/server/db/schema.ts#L34)  
-[collections/service.ts#L35](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L35)
-
-6. Enforce root collection invariants in service logic (block delete/rename of `path === ""`, or formalize virtual-root semantics) so bootstrap assumptions remain valid.  
-[bootstrap.ts#L5](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/server/db/bootstrap.ts#L5)  
-[collections/service.ts#L89](/mnt/c/Users/mkapica/Desktop/ulam/src/lib/features/collections/server/service.ts#L89)
-
-Did not use `svelte-code-writer` because this scope is TypeScript server/client logic, not `.svelte`/`.svelte.ts` analysis.
+4. Replicache Migration Target (concise, for this folder):
+- Mutators to create:
+  - `collection.create`
+  - `collection.update`
+  - `collection.delete`
+- Preserve invariants currently enforced here:
+  - Parent collection must exist for non-root creates.
+  - Per-user unique `path` conflict handling.
+  - Root collection cannot be renamed/deleted.
+  - Rename must rewrite descendant paths (`replacePathPrefix`).
+  - Delete must cascade: dependencies -> sheets -> collections.
+- Data shape to replicate for `collections`: `id`, `userId`, `name`, `path`, `colorHue`, `createdAt`.
+- No per-record manual versioning logic exists in this folder today (only timestamp/useful metadata like `createdAt`).

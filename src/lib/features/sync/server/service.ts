@@ -33,15 +33,13 @@ async function tryMarkMutationApplied(input: {
   mutationId: string;
 }) {
   const db = getDb();
-  const appliedAt = Date.now();
-
-  await db
+  const result = await db
     .insert(schema.appliedMutations)
     .values({
       userId: input.userId,
       deviceId: input.deviceId,
       mutationId: input.mutationId,
-      appliedAt,
+      appliedAt: Date.now(),
     })
     .onConflictDoNothing({
       target: [
@@ -49,21 +47,11 @@ async function tryMarkMutationApplied(input: {
         schema.appliedMutations.deviceId,
         schema.appliedMutations.mutationId,
       ],
-    });
+    })
+    .run();
 
-  const row = await db
-    .select({ appliedAt: schema.appliedMutations.appliedAt })
-    .from(schema.appliedMutations)
-    .where(
-      and(
-        eq(schema.appliedMutations.userId, input.userId),
-        eq(schema.appliedMutations.deviceId, input.deviceId),
-        eq(schema.appliedMutations.mutationId, input.mutationId),
-      ),
-    )
-    .get();
-
-  return row?.appliedAt === appliedAt;
+  const changes = result.meta?.changes;
+  return typeof changes === "number" && changes > 0;
 }
 
 async function clearMutationMarker(input: {

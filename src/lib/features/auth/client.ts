@@ -1,3 +1,7 @@
 import { createAuthClient } from "better-auth/svelte";
 
-export const authClient = createAuthClient();
+const AUTH_BASE_PATH = "/api/auth";
+
+export const authClient = createAuthClient({
+  basePath: AUTH_BASE_PATH,
+});
