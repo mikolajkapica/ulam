@@ -57,11 +57,10 @@ import { ensureRootCollectionForUser } from "$lib/features/sync/server/root-coll
 import { getDb, schema } from "$lib/server/db";
 
 const COOKIE_HASH_PREFIX = "snapshot";
-const COOKIE_ORDER = 0;
 const SERVER_VERSION_HASH_PREFIX_LENGTH = 12;
 
 type ReplicacheSnapshotCookie = Readonly<{
-  order: typeof COOKIE_ORDER;
+  order: number;
   hash: string;
 }>;
 
@@ -357,13 +356,16 @@ export async function buildPullResponseForUser(input: {
   );
   const userSettingsRecord = toUserSettingsRecord(userSettings);
 
-  const cookie = await createSnapshotCookie({
-    collections: collectionRecords,
-    sheets: sheetRecords,
-    problems: problemRecords,
-    uploads: uploadRecords,
-    userSettings: userSettingsRecord,
-  });
+  const cookie = await createSnapshotCookie(
+    {
+      collections: collectionRecords,
+      sheets: sheetRecords,
+      problems: problemRecords,
+      uploads: uploadRecords,
+      userSettings: userSettingsRecord,
+    },
+    input.cookie,
+  );
 
   const lastMutationIDChanges = await getLastMutationIDChangesForUser(
     input.userId,
@@ -488,13 +490,26 @@ async function sha256Hex(value: string) {
 
 async function createSnapshotCookie(
   snapshot: Record<string, unknown>,
+  previousCookie: unknown,
 ): Promise<ReplicacheSnapshotCookie> {
   const serializedSnapshot = stableStringify(snapshot);
   const snapshotHash = await sha256Hex(serializedSnapshot);
+  const hash = `${COOKIE_HASH_PREFIX}:${snapshotHash}`;
+
+  const previousSnapshotCookie = parseSnapshotCookie(previousCookie);
+  if (previousSnapshotCookie && previousSnapshotCookie.hash === hash) {
+    return previousSnapshotCookie;
+  }
+
+  const previousOrder = parseCookieOrder(previousCookie);
+  const order = Math.max(
+    typeof previousOrder === "number" ? previousOrder + 1 : 0,
+    Date.now(),
+  );
 
   return {
-    order: COOKIE_ORDER,
-    hash: `${COOKIE_HASH_PREFIX}:${snapshotHash}`,
+    order,
+    hash,
   };
 }
 
@@ -514,4 +529,39 @@ function cookiesEqual(left: unknown, right: Cookie) {
   } catch {
     return false;
   }
+}
+
+function parseCookieOrder(cookie: unknown): number | null {
+  if (typeof cookie === "number" && Number.isFinite(cookie)) {
+    return cookie;
+  }
+
+  const snapshotCookie = parseSnapshotCookie(cookie);
+  if (snapshotCookie) {
+    return snapshotCookie.order;
+  }
+
+  return null;
+}
+
+function parseSnapshotCookie(cookie: unknown): ReplicacheSnapshotCookie | null {
+  if (!cookie || typeof cookie !== "object") {
+    return null;
+  }
+
+  const maybeOrder = (cookie as { order?: unknown }).order;
+  const maybeHash = (cookie as { hash?: unknown }).hash;
+
+  if (typeof maybeOrder !== "number" || !Number.isFinite(maybeOrder)) {
+    return null;
+  }
+
+  if (typeof maybeHash !== "string") {
+    return null;
+  }
+
+  return {
+    order: maybeOrder,
+    hash: maybeHash,
+  };
 }
