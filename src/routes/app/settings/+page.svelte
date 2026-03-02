@@ -27,6 +27,8 @@
   }>();
 
   const userId = $derived.by(() => data.user?.id ?? rememberedUserId.value);
+  const buildCommitHash = __BUILD_GIT_HASH__;
+  const buildCommitName = __BUILD_GIT_COMMIT_NAME__;
 
   let settings = $state<{
     defaultInputMode: string;
@@ -180,5 +182,17 @@
         <Label>Typst</Label>
       </div>
     </RadioGroup.Root>
+  </section>
+
+  <Separator class="mb-6" />
+
+  <section class="mb-6">
+    <h2 class="text-lg font-semibold mb-1">Build version</h2>
+    <p class="text-sm text-muted-foreground">
+      Commit: <span class="font-mono">{buildCommitName}</span>
+    </p>
+    <p class="text-sm text-muted-foreground">
+      Hash: <span class="font-mono">{buildCommitHash}</span>
+    </p>
   </section>
 </div>
