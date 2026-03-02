@@ -6,13 +6,11 @@
   import { Separator } from "$lib/components/ui/separator";
   import {
     getUserSettingsLocal,
-    localChangeTick,
     rememberedUserId,
-    syncNow,
+    subscribeUserSettingsLocal,
     syncState,
     updateUserSettingsLocal,
   } from "$lib/features/sync/client";
-  import { mutateLocalThenSync } from "$lib/features/sync/client/mutate-local-then-sync";
   import {
     DEFAULT_HIGHLIGHTING_MODE,
     DEFAULT_HIGHLIGHTING_MODE_VALUES,
@@ -47,8 +45,25 @@
   }
 
   $effect(() => {
-    const _tick = localChangeTick.value;
     void refreshSettings();
+
+    if (!userId) {
+      return;
+    }
+
+    const stopSettingsSubscription = subscribeUserSettingsLocal({
+      userId,
+      onData: () => {
+        void refreshSettings();
+      },
+      onError: (error) => {
+        console.error("Settings subscription failed", error);
+      },
+    });
+
+    return () => {
+      stopSettingsSubscription();
+    };
   });
 
   async function updateDefaultInputMode(value: string) {
@@ -62,23 +77,18 @@
     }
 
     try {
-      await mutateLocalThenSync({
-        userId,
-        mutate: async (activeUserId) => {
-          await updateUserSettingsLocal({
-            userId: activeUserId,
-            defaultInputMode: parsed.output,
-          });
-        },
-        sync: async (activeUserId) => {
-          if (syncState.status === "offline") {
-            toast("Saved offline. Changes will sync when online.");
-            return;
-          }
+      if (!userId) {
+        return;
+      }
 
-          await syncNow(activeUserId);
-        },
+      await updateUserSettingsLocal({
+        userId,
+        defaultInputMode: parsed.output,
       });
+
+      if (syncState.status === "offline") {
+        toast("Saved offline. Changes will sync when online.");
+      }
     } catch (error) {
       console.error("Failed to save setting defaultInputMode:", error);
       toast("Couldn't save settings. Please try again.");
@@ -96,23 +106,18 @@
     }
 
     try {
-      await mutateLocalThenSync({
-        userId,
-        mutate: async (activeUserId) => {
-          await updateUserSettingsLocal({
-            userId: activeUserId,
-            defaultHighlighting: parsed.output,
-          });
-        },
-        sync: async (activeUserId) => {
-          if (syncState.status === "offline") {
-            toast("Saved offline. Changes will sync when online.");
-            return;
-          }
+      if (!userId) {
+        return;
+      }
 
-          await syncNow(activeUserId);
-        },
+      await updateUserSettingsLocal({
+        userId,
+        defaultHighlighting: parsed.output,
       });
+
+      if (syncState.status === "offline") {
+        toast("Saved offline. Changes will sync when online.");
+      }
     } catch (error) {
       console.error("Failed to save setting defaultHighlighting:", error);
       toast("Couldn't save settings. Please try again.");

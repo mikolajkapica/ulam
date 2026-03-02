@@ -4,8 +4,8 @@
   import { page } from "$app/state";
   import {
     getSheetPageLocal,
-    localChangeTick,
     rememberedUserId,
+    subscribeSheetPageLocal,
     syncNow,
     syncState,
   } from "$lib/features/sync/client";
@@ -112,8 +112,27 @@
   }
 
   $effect(() => {
-    const _tick = localChangeTick.value;
     void refresh();
+
+    if (!userId) {
+      return;
+    }
+
+    const stopSheetPageSubscription = subscribeSheetPageLocal({
+      userId,
+      collectionPath,
+      sheetSlug,
+      onData: () => {
+        void refresh();
+      },
+      onError: (error) => {
+        console.error("Sheet page subscription failed", error);
+      },
+    });
+
+    return () => {
+      stopSheetPageSubscription();
+    };
   });
 
   onDestroy(() => {

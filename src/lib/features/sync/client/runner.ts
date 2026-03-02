@@ -12,8 +12,9 @@ import {
   rememberUserId,
 } from "$lib/features/sync/client/session.svelte";
 import {
-  notifyLocalChange,
+  clearSyncMetaVersions,
   setLastSyncAt,
+  setSyncMetaVersions,
   setPendingCount,
   setSyncStatus,
   type SyncStatus,
@@ -25,6 +26,17 @@ const REPLICACHE_PUSH_DELAY_MS = 500;
 let activeUserId: string | null = null;
 let rep: Replicache<UlamMutators> | null = null;
 let metaSubscriptionStop: (() => void) | null = null;
+let syncInProgress = false;
+let suppressPendingRefreshUntilMetaChange = false;
+
+function toNullableVersion(value: unknown): number | null {
+  return typeof value === "number" ? value : null;
+}
+
+function isMissingHeadMainError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("Missing head main");
+}
 
 export type SyncRunnerCallbacks = {
   onAuthExpired?: (input: {
@@ -74,28 +86,29 @@ export function getReplicache() {
   return rep;
 }
 
-async function refreshPendingMutationCount() {
+async function refreshPendingMutationCount(input: { force?: boolean } = {}) {
   if (!rep) {
     setPendingCount(0);
     return;
   }
 
+  if (suppressPendingRefreshUntilMetaChange && !input.force) {
+    return;
+  }
+
   try {
     const pending = await rep.experimentalPendingMutations();
+    suppressPendingRefreshUntilMetaChange = false;
     setPendingCount(pending.length);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("Missing head main")) {
+    if (isMissingHeadMainError(error)) {
+      suppressPendingRefreshUntilMetaChange = true;
       setPendingCount(0);
       return;
     }
 
     console.error("[replicache] Failed to refresh pending mutation count", error);
   }
-}
-
-export async function updatePendingMutationCount() {
-  await refreshPendingMutationCount();
 }
 
 function stopMetaSubscription() {
@@ -112,15 +125,26 @@ function attachMetaSubscription(instance: Replicache<UlamMutators>) {
 
   metaSubscriptionStop = instance.subscribe(
     async (tx) => ({
-      localVersion: await tx.get<number>(REPLICACHE_META_LOCAL_VERSION_KEY),
-      serverVersion: await tx.get<number>(REPLICACHE_META_SERVER_VERSION_KEY),
+      localVersion: toNullableVersion(
+        await tx.get<number>(REPLICACHE_META_LOCAL_VERSION_KEY),
+      ),
+      serverVersion: toNullableVersion(
+        await tx.get<number>(REPLICACHE_META_SERVER_VERSION_KEY),
+      ),
     }),
     {
-      onData: () => {
-        notifyLocalChange();
-        void refreshPendingMutationCount();
+      onData: (meta) => {
+        const hasMetaChanged = setSyncMetaVersions(meta);
+        if (hasMetaChanged) {
+          suppressPendingRefreshUntilMetaChange = false;
+          void refreshPendingMutationCount({ force: true });
+        }
       },
       onError: (error) => {
+        if (isMissingHeadMainError(error)) {
+          return;
+        }
+
         console.error("[replicache] meta subscription failed", error);
       },
     },
@@ -129,6 +153,10 @@ function attachMetaSubscription(instance: Replicache<UlamMutators>) {
 
 async function closeReplicache() {
   stopMetaSubscription();
+  syncInProgress = false;
+  suppressPendingRefreshUntilMetaChange = false;
+  clearSyncMetaVersions();
+  setPendingCount(0);
 
   if (!rep) {
     return;
@@ -160,15 +188,21 @@ async function createReplicacheForUser(userId: string) {
   });
 
   instance.onSync = (syncing: boolean) => {
-    void setStatus(syncing ? "syncing" : navigator.onLine ? "idle" : "offline");
+    syncInProgress = syncing;
+    void setStatus(syncing ? "syncing" : instance.online ? "idle" : "offline");
+
     if (!syncing) {
       setLastSyncAt(Date.now());
-      void refreshPendingMutationCount();
+      void refreshPendingMutationCount({ force: true });
     }
   };
 
   instance.onOnlineChange = (online: boolean) => {
-    void setStatus(online ? "idle" : "offline");
+    void setStatus(online ? (syncInProgress ? "syncing" : "idle") : "offline");
+
+    if (online) {
+      void refreshPendingMutationCount({ force: true });
+    }
   };
 
   instance.onClientStateNotFound = () => {
@@ -217,9 +251,9 @@ export async function syncNow(userId?: string) {
   try {
     await instance.push({ now: true });
     await instance.pull({ now: true });
-    await refreshPendingMutationCount();
+    await refreshPendingMutationCount({ force: true });
     setLastSyncAt(Date.now());
-    await setStatus("idle");
+    await setStatus(instance.online ? "idle" : "offline");
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
@@ -295,8 +329,10 @@ export async function stopSync() {
   detachListeners();
   activeUserId = null;
   await closeReplicache();
-  setPendingCount(0);
-  await setStatus(navigator.onLine ? "idle" : "offline", null);
+  await setStatus(
+    typeof navigator !== "undefined" && navigator.onLine ? "idle" : "offline",
+    null,
+  );
 }
 
 export async function mutateWithReplicache(
@@ -308,5 +344,4 @@ export async function mutateWithReplicache(
 
   const instance = await ensureReplicache(activeUserId);
   await mutate(instance);
-  await refreshPendingMutationCount();
 }

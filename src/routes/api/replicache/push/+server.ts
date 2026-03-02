@@ -1,9 +1,10 @@
-import { error, json } from "@sveltejs/kit";
+import { error, isHttpError, json } from "@sveltejs/kit";
 import type { RequestHandler } from "@sveltejs/kit";
 import type { MutationV1 } from "replicache";
 import * as v from "valibot";
 import { REPLICACHE_SCHEMA_VERSION } from "$lib/mutators";
 import {
+  ReplicacheMutationClientError,
   applyReplicacheMutationForUser,
   getLastMutationIdForClient,
   isKnownMutationName,
@@ -26,6 +27,10 @@ const pushRequestSchema = v.object({
   mutations: v.array(mutationSchema),
 });
 
+const PERMANENT_MUTATION_HTTP_ERROR_STATUSES = new Set([
+  400, 401, 403, 404, 409, 422,
+]);
+
 function getUserIdOrThrow(locals: App.Locals) {
   const userId = locals.user?.id;
   if (!userId) {
@@ -33,6 +38,22 @@ function getUserIdOrThrow(locals: App.Locals) {
   }
 
   return userId;
+}
+
+function isPermanentMutationError(errorValue: unknown) {
+  if (errorValue instanceof ReplicacheMutationClientError) {
+    return true;
+  }
+
+  if (errorValue instanceof v.ValiError) {
+    return true;
+  }
+
+  if (isHttpError(errorValue)) {
+    return PERMANENT_MUTATION_HTTP_ERROR_STATUSES.has(errorValue.status);
+  }
+
+  return false;
 }
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -89,12 +110,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     }
 
     if (!isKnownMutationName(nextMutation.name)) {
-      console.warn("[replicache] Unknown mutation. Skipping and advancing mutation ID.", {
-        userId,
-        clientId: nextMutation.clientID,
-        mutationId: nextMutation.id,
-        name: nextMutation.name,
-      });
+      console.warn(
+        "[replicache] Unknown mutation. Skipping and advancing mutation ID.",
+        {
+          userId,
+          clientId: nextMutation.clientID,
+          mutationId: nextMutation.id,
+          name: nextMutation.name,
+        },
+      );
 
       await setLastMutationIdForClient({
         userId,
@@ -110,13 +134,43 @@ export const POST: RequestHandler = async ({ request, locals }) => {
         mutation: nextMutation,
       });
     } catch (mutationError) {
-      console.error("[replicache] Mutation apply failed", {
-        userId,
-        clientId: nextMutation.clientID,
-        mutationId: nextMutation.id,
-        name: nextMutation.name,
-        error: mutationError,
-      });
+      if (isPermanentMutationError(mutationError)) {
+        console.warn(
+          "[replicache] Permanent mutation error. Advancing mutation ID.",
+          {
+            userId,
+            clientId: nextMutation.clientID,
+            mutationId: nextMutation.id,
+            name: nextMutation.name,
+            error: mutationError,
+          },
+        );
+
+        await setLastMutationIdForClient({
+          userId,
+          clientId: nextMutation.clientID,
+          lastMutationId: nextMutation.id,
+        });
+        continue;
+      }
+
+      console.error(
+        "[replicache] Transient mutation failure. Returning non-200.",
+        {
+          userId,
+          clientId: nextMutation.clientID,
+          mutationId: nextMutation.id,
+          name: nextMutation.name,
+          error: mutationError,
+        },
+      );
+
+      return json(
+        {
+          error: "MutationApplyFailed",
+        },
+        { status: 500 },
+      );
     }
 
     await setLastMutationIdForClient({

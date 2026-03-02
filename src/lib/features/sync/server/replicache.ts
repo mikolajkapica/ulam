@@ -1,5 +1,10 @@
 import { and, eq } from "drizzle-orm";
-import type { MutationV1, PatchOperation, PullResponseOKV1 } from "replicache";
+import type {
+  Cookie,
+  MutationV1,
+  PatchOperation,
+  PullResponseOKV1,
+} from "replicache";
 import * as v from "valibot";
 import {
   REPLICACHE_META_SERVER_VERSION_KEY,
@@ -51,9 +56,25 @@ import {
 import { ensureRootCollectionForUser } from "$lib/features/sync/server/root-collection";
 import { getDb, schema } from "$lib/server/db";
 
+const COOKIE_HASH_PREFIX = "snapshot";
+const COOKIE_ORDER = 0;
+const SERVER_VERSION_HASH_PREFIX_LENGTH = 12;
+
+type ReplicacheSnapshotCookie = Readonly<{
+  order: typeof COOKIE_ORDER;
+  hash: string;
+}>;
+
+export class ReplicacheMutationClientError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "ReplicacheMutationClientError";
+  }
+}
+
 function assertMutationUser(expectedUserId: string, mutationUserId: string) {
   if (expectedUserId !== mutationUserId) {
-    throw new Error("Mutation user mismatch");
+    throw new ReplicacheMutationClientError("Mutation user mismatch");
   }
 }
 
@@ -207,7 +228,9 @@ export async function applyReplicacheMutationForUser(input: {
     }
 
     default: {
-      throw new Error(`Unsupported mutation ${mutation.name}`);
+      throw new ReplicacheMutationClientError(
+        `Unsupported mutation ${mutation.name}`,
+      );
     }
   }
 }
@@ -277,92 +300,217 @@ async function getReplicacheSnapshotForUser(userId: string) {
 
   await ensureRootCollectionForUser(userId);
 
-  const [collections, sheets, problems, uploads, userSettings] = await Promise.all([
-    db.select().from(schema.collections).where(eq(schema.collections.userId, userId)),
-    db.select().from(schema.sheets).where(eq(schema.sheets.userId, userId)),
-    db.select().from(schema.problems).where(eq(schema.problems.userId, userId)),
-    db
-      .select({
-        id: schema.uploads.id,
-        userId: schema.uploads.userId,
-        sheetId: schema.uploads.sheetId,
-        mimeType: schema.uploads.mimeType,
-        fileName: schema.uploads.fileName,
-        createdAt: schema.uploads.createdAt,
-      })
-      .from(schema.uploads)
-      .where(eq(schema.uploads.userId, userId)),
-    getOrDefaultUserSettingsByUserId(userId, db),
-  ]);
+  const [collections, sheets, problems, uploads, userSettings] =
+    await Promise.all([
+      db
+        .select()
+        .from(schema.collections)
+        .where(eq(schema.collections.userId, userId)),
+      db.select().from(schema.sheets).where(eq(schema.sheets.userId, userId)),
+      db
+        .select()
+        .from(schema.problems)
+        .where(eq(schema.problems.userId, userId)),
+      db
+        .select({
+          id: schema.uploads.id,
+          userId: schema.uploads.userId,
+          sheetId: schema.uploads.sheetId,
+          mimeType: schema.uploads.mimeType,
+          fileName: schema.uploads.fileName,
+          createdAt: schema.uploads.createdAt,
+        })
+        .from(schema.uploads)
+        .where(eq(schema.uploads.userId, userId)),
+      getOrDefaultUserSettingsByUserId(userId, db),
+    ]);
 
   return {
-    pulledAt: Date.now(),
-    collections,
-    sheets,
-    problems,
-    uploads,
+    collections: sortById(collections),
+    sheets: sortById(sheets),
+    problems: sortById(problems),
+    uploads: sortById(uploads),
     userSettings,
   };
 }
 
-export async function buildPullResponseForUser(
-  userId: string,
-): Promise<PullResponseOKV1> {
-  const snapshot = await getReplicacheSnapshotForUser(userId);
+export async function buildPullResponseForUser(input: {
+  userId: string;
+  cookie: unknown;
+}): Promise<PullResponseOKV1> {
+  const snapshot = await getReplicacheSnapshotForUser(input.userId);
   const userSettings = snapshot.userSettings;
+
+  const collectionRecords = snapshot.collections.map((collection) =>
+    toCollectionRecord(collection),
+  );
+  const sheetRecords = snapshot.sheets.map((sheet) => toSheetRecord(sheet));
+  const problemRecords = snapshot.problems.map((problem) =>
+    toProblemRecord({
+      ...problem,
+      userDrawing: assertJsonValue(problem.userDrawing),
+    }),
+  );
+  const uploadRecords = snapshot.uploads.map((upload) =>
+    toUploadRecord(upload),
+  );
+  const userSettingsRecord = toUserSettingsRecord(userSettings);
+
+  const cookie = await createSnapshotCookie({
+    collections: collectionRecords,
+    sheets: sheetRecords,
+    problems: problemRecords,
+    uploads: uploadRecords,
+    userSettings: userSettingsRecord,
+  });
+
+  const lastMutationIDChanges = await getLastMutationIDChangesForUser(
+    input.userId,
+  );
+  if (cookiesEqual(input.cookie, cookie)) {
+    return {
+      cookie,
+      lastMutationIDChanges,
+      patch: [],
+    };
+  }
 
   const patch: PatchOperation[] = [{ op: "clear" }];
 
-  for (const collection of snapshot.collections) {
+  for (const collection of collectionRecords) {
     patch.push({
       op: "put",
       key: collectionKey(collection.id),
-      value: toCollectionRecord(collection),
+      value: collection,
     });
   }
 
-  for (const sheet of snapshot.sheets) {
+  for (const sheet of sheetRecords) {
     patch.push({
       op: "put",
       key: sheetKey(sheet.id),
-      value: toSheetRecord(sheet),
+      value: sheet,
     });
   }
 
-  for (const problem of snapshot.problems) {
+  for (const problem of problemRecords) {
     patch.push({
       op: "put",
       key: problemKey(problem.id),
-      value: toProblemRecord({
-        ...problem,
-        userDrawing: assertJsonValue(problem.userDrawing),
-      }),
+      value: problem,
     });
   }
 
-  for (const upload of snapshot.uploads) {
+  for (const upload of uploadRecords) {
     patch.push({
       op: "put",
       key: uploadKey(upload.id),
-      value: toUploadRecord(upload),
+      value: upload,
     });
   }
 
   patch.push({
     op: "put",
-    key: userSettingsKey(userId),
-    value: toUserSettingsRecord(userSettings),
+    key: userSettingsKey(input.userId),
+    value: userSettingsRecord,
   });
 
   patch.push({
     op: "put",
     key: REPLICACHE_META_SERVER_VERSION_KEY,
-    value: snapshot.pulledAt,
+    value: hashToServerVersion(cookie.hash),
   });
 
   return {
-    cookie: snapshot.pulledAt,
-    lastMutationIDChanges: await getLastMutationIDChangesForUser(userId),
+    cookie,
+    lastMutationIDChanges,
     patch,
   };
+}
+
+function compareStrings(a: string, b: string) {
+  if (a < b) {
+    return -1;
+  }
+
+  if (a > b) {
+    return 1;
+  }
+
+  return 0;
+}
+
+function sortById<T extends { id: string }>(rows: readonly T[]) {
+  return [...rows].sort((left, right) => compareStrings(left.id, right.id));
+}
+
+function stableStringify(value: unknown): string {
+  if (value === null) {
+    return "null";
+  }
+
+  switch (typeof value) {
+    case "string":
+    case "number":
+    case "boolean":
+      return JSON.stringify(value);
+
+    case "object": {
+      if (Array.isArray(value)) {
+        return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+      }
+
+      const entries = Object.entries(value)
+        .filter(([, entryValue]) => entryValue !== undefined)
+        .sort(([leftKey], [rightKey]) => compareStrings(leftKey, rightKey));
+
+      const serializedEntries = entries.map(
+        ([key, entryValue]) =>
+          `${JSON.stringify(key)}:${stableStringify(entryValue)}`,
+      );
+
+      return `{${serializedEntries.join(",")}}`;
+    }
+
+    default:
+      throw new Error(`Unsupported JSON value type: ${typeof value}`);
+  }
+}
+
+async function sha256Hex(value: string) {
+  const data = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function createSnapshotCookie(
+  snapshot: Record<string, unknown>,
+): Promise<ReplicacheSnapshotCookie> {
+  const serializedSnapshot = stableStringify(snapshot);
+  const snapshotHash = await sha256Hex(serializedSnapshot);
+
+  return {
+    order: COOKIE_ORDER,
+    hash: `${COOKIE_HASH_PREFIX}:${snapshotHash}`,
+  };
+}
+
+function hashToServerVersion(hash: string): number {
+  const [, snapshotHash = hash] = hash.split(":");
+  const serverVersion = Number.parseInt(
+    snapshotHash.slice(0, SERVER_VERSION_HASH_PREFIX_LENGTH),
+    16,
+  );
+
+  return Number.isNaN(serverVersion) ? 0 : serverVersion;
+}
+
+function cookiesEqual(left: unknown, right: Cookie) {
+  try {
+    return stableStringify(left) === stableStringify(right);
+  } catch {
+    return false;
+  }
 }

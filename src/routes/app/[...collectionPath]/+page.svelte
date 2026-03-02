@@ -24,8 +24,9 @@
     deleteSheetLocal,
     getCollectionsForUserLocal,
     getCollectionWorkspaceLocal,
-    localChangeTick,
     rememberedUserId,
+    subscribeCollectionsForUserLocal,
+    subscribeCollectionWorkspaceLocal,
     syncNow,
     syncState,
     usePollingRefresh,
@@ -33,7 +34,6 @@
     updateSheetLocal,
   } from "$lib/features/sync/client";
   import { loadWithSyncFallback } from "$lib/features/sync/client/load-with-sync-fallback";
-  import { mutateLocalThenSync } from "$lib/features/sync/client/mutate-local-then-sync";
   import { getCollectionPathParam } from "$lib/features/sync/client/route-params";
   import { toast } from "svelte-sonner";
 
@@ -58,7 +58,7 @@
 
   type DialogConfig = {
     component: DialogComponent;
-    props: any;
+    props: Record<string, unknown>;
   };
 
   let dialog = $state<DialogState>({ kind: null });
@@ -218,7 +218,6 @@
   }
 
   $effect(() => {
-    const _tick = localChangeTick.value;
     if (!userId) {
       workspace = null;
       allCollections = [];
@@ -229,6 +228,32 @@
     }
 
     void refreshLocalData();
+
+    const stopWorkspaceSubscription = subscribeCollectionWorkspaceLocal({
+      userId,
+      collectionPath,
+      onData: () => {
+        void refreshWorkspace();
+      },
+      onError: (error) => {
+        console.error("Workspace subscription failed", error);
+      },
+    });
+
+    const stopCollectionsSubscription = subscribeCollectionsForUserLocal({
+      userId,
+      onData: () => {
+        void refreshAllCollections();
+      },
+      onError: (error) => {
+        console.error("Collections subscription failed", error);
+      },
+    });
+
+    return () => {
+      stopWorkspaceSubscription();
+      stopCollectionsSubscription();
+    };
   });
 
   usePollingRefresh({
@@ -273,18 +298,16 @@
     await runRemoteAction({
       errorMessage: "Error creating collection",
       action: async () => {
-        await mutateLocalThenSync({
+        if (!userId) {
+          return;
+        }
+
+        await createCollectionLocal({
           userId,
-          mutate: async (activeUserId) => {
-            await createCollectionLocal({
-              userId: activeUserId,
-              name,
-              parentPath: collectionPath,
-              colorHue: Math.floor(Math.random() * 360),
-              createdAt: Date.now(),
-            });
-          },
-          sync: syncNow,
+          name,
+          parentPath: collectionPath,
+          colorHue: Math.floor(Math.random() * 360),
+          createdAt: Date.now(),
         });
       },
     });
@@ -294,16 +317,14 @@
     await runRemoteAction({
       errorMessage: "Error renaming collection",
       action: async () => {
-        await mutateLocalThenSync({
+        if (!userId) {
+          return;
+        }
+
+        await updateCollectionLocal({
           userId,
-          mutate: async (activeUserId) => {
-            await updateCollectionLocal({
-              userId: activeUserId,
-              id: collection.id,
-              newName,
-            });
-          },
-          sync: syncNow,
+          id: collection.id,
+          newName,
         });
       },
     });
@@ -313,15 +334,13 @@
     await runRemoteAction({
       errorMessage: "Error deleting collection",
       action: async () => {
-        await mutateLocalThenSync({
+        if (!userId) {
+          return;
+        }
+
+        await deleteCollectionLocal({
           userId,
-          mutate: async (activeUserId) => {
-            await deleteCollectionLocal({
-              userId: activeUserId,
-              id: collection.id,
-            });
-          },
-          sync: syncNow,
+          id: collection.id,
         });
       },
     });
@@ -331,16 +350,14 @@
     await runRemoteAction({
       errorMessage: "Error changing collection color",
       action: async () => {
-        await mutateLocalThenSync({
+        if (!userId) {
+          return;
+        }
+
+        await updateCollectionLocal({
           userId,
-          mutate: async (activeUserId) => {
-            await updateCollectionLocal({
-              userId: activeUserId,
-              id: collection.id,
-              newColorHue,
-            });
-          },
-          sync: syncNow,
+          id: collection.id,
+          newColorHue,
         });
       },
     });
@@ -350,16 +367,14 @@
     await runRemoteAction({
       errorMessage: "Error renaming sheet",
       action: async () => {
-        await mutateLocalThenSync({
+        if (!userId) {
+          return;
+        }
+
+        await updateSheetLocal({
           userId,
-          mutate: async (activeUserId) => {
-            await updateSheetLocal({
-              userId: activeUserId,
-              id: sheet.id,
-              newName,
-            });
-          },
-          sync: syncNow,
+          id: sheet.id,
+          newName,
         });
       },
     });
@@ -381,17 +396,9 @@
           ? "Error deleting sheet"
           : "Error deleting sheets",
       action: async () => {
-        await mutateLocalThenSync({
-          userId,
-          mutate: async (activeUserId) => {
-            await Promise.all(
-              deletableSheets.map((sheet) =>
-                deleteSheetLocal({ userId: activeUserId, id: sheet.id }),
-              ),
-            );
-          },
-          sync: syncNow,
-        });
+        await Promise.all(
+          deletableSheets.map((sheet) => deleteSheetLocal({ userId, id: sheet.id })),
+        );
       },
     });
   }
@@ -412,21 +419,15 @@
       errorMessage:
         sheetsToMove.length === 1 ? "Error moving sheet" : "Error moving sheets",
       action: async () => {
-        await mutateLocalThenSync({
-          userId,
-          mutate: async (activeUserId) => {
-            await Promise.all(
-              sheetsToMove.map((sheet) =>
-                updateSheetLocal({
-                  userId: activeUserId,
-                  id: sheet.id,
-                  newCollectionId,
-                }),
-              ),
-            );
-          },
-          sync: syncNow,
-        });
+        await Promise.all(
+          sheetsToMove.map((sheet) =>
+            updateSheetLocal({
+              userId,
+              id: sheet.id,
+              newCollectionId,
+            }),
+          ),
+        );
       },
     });
   }

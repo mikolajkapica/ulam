@@ -1,4 +1,4 @@
-import type { ReadTransaction } from "replicache";
+import type { ReadTransaction, SubscribeOptions } from "replicache";
 import { getDefaultUserSettings } from "$lib/features/settings/shared/defaults";
 import {
   COLLECTION_KEY_PREFIX,
@@ -18,6 +18,7 @@ import {
   buildCollectionPathCache,
   isDirectDescendantPath,
   resolveSheetByCollectionPath,
+  type LocalSubscriptionOptions,
 } from "$lib/features/sync/client/repository.helpers";
 import { selectSheetProblemGroups } from "$lib/features/sync/client/repository.selectors";
 
@@ -33,71 +34,90 @@ async function queryReplicache<T>(
   return replicache.query(body);
 }
 
-async function listCollectionsForUser(tx: ReadTransaction, userId: string) {
-  const values = await tx.scan({ prefix: COLLECTION_KEY_PREFIX }).toArray();
-  const collections = [];
+function normalizeSubscriptionOptions<T>(
+  options: LocalSubscriptionOptions<T>,
+): SubscribeOptions<T> {
+  return {
+    onData: options.onData ?? (() => {}),
+    onDone: options.onDone,
+    onError: options.onError,
+    isEqual: options.isEqual,
+  };
+}
+
+function subscribeReplicache<T>(input: {
+  fallback: T;
+  body: (tx: ReadTransaction) => Promise<T>;
+  options: LocalSubscriptionOptions<T>;
+}) {
+  const options = normalizeSubscriptionOptions(input.options);
+  const replicache = getReplicache();
+  if (!replicache) {
+    options.onData(input.fallback);
+    return () => {
+      options.onDone?.();
+    };
+  }
+
+  return replicache.subscribe(input.body, options);
+}
+
+async function listRecordsByPrefix<T>(
+  tx: ReadTransaction,
+  input: {
+    prefix: string;
+    parse: (value: unknown) => T | null;
+  },
+) {
+  const values = await tx.scan({ prefix: input.prefix }).toArray();
+  const rows: T[] = [];
 
   for (const value of values) {
-    const parsed = parseCollectionRecord(value);
-    if (parsed && parsed.userId === userId) {
-      collections.push(parsed);
+    const parsed = input.parse(value);
+    if (parsed) {
+      rows.push(parsed);
     }
   }
 
-  return collections;
+  return rows;
 }
 
-async function listSheetsForUser(tx: ReadTransaction, userId: string) {
-  const values = await tx.scan({ prefix: SHEET_KEY_PREFIX }).toArray();
-  const sheets = [];
-
-  for (const value of values) {
-    const parsed = parseSheetRecord(value);
-    if (parsed && parsed.userId === userId) {
-      sheets.push(parsed);
-    }
-  }
-
-  return sheets;
+async function listCollectionsTx(tx: ReadTransaction) {
+  return listRecordsByPrefix(tx, {
+    prefix: COLLECTION_KEY_PREFIX,
+    parse: parseCollectionRecord,
+  });
 }
 
-async function listProblemsForUser(tx: ReadTransaction, userId: string) {
-  const values = await tx.scan({ prefix: PROBLEM_KEY_PREFIX }).toArray();
-  const problems = [];
-
-  for (const value of values) {
-    const parsed = parseProblemRecord(value);
-    if (parsed && parsed.userId === userId) {
-      problems.push(parsed);
-    }
-  }
-
-  return problems;
+async function listSheetsTx(tx: ReadTransaction) {
+  return listRecordsByPrefix(tx, {
+    prefix: SHEET_KEY_PREFIX,
+    parse: parseSheetRecord,
+  });
 }
 
-async function listUploadsForUser(tx: ReadTransaction, userId: string) {
-  const values = await tx.scan({ prefix: UPLOAD_KEY_PREFIX }).toArray();
-  const uploads = [];
-
-  for (const value of values) {
-    const parsed = parseUploadRecord(value);
-    if (parsed && parsed.userId === userId) {
-      uploads.push(parsed);
-    }
-  }
-
-  return uploads;
+async function listProblemsTx(tx: ReadTransaction) {
+  return listRecordsByPrefix(tx, {
+    prefix: PROBLEM_KEY_PREFIX,
+    parse: parseProblemRecord,
+  });
 }
 
-async function resolveSheetContextLocal(input: {
+async function listUploadsTx(tx: ReadTransaction) {
+  return listRecordsByPrefix(tx, {
+    prefix: UPLOAD_KEY_PREFIX,
+    parse: parseUploadRecord,
+  });
+}
+
+async function resolveSheetContextTx(input: {
   tx: ReadTransaction;
-  userId: string;
   collectionPath: string;
   sheetSlug: string;
 }) {
   const [collections, sheets] = await Promise.all([
-    listCollectionsForUser(input.tx, input.userId),
-    listSheetsForUser(input.tx, input.userId),
+    listCollectionsTx(input.tx),
+    listSheetsTx(input.tx),
   ]);
 
   const collectionPathById = buildCollectionPathCache(collections);
@@ -115,40 +135,171 @@ async function resolveSheetContextLocal(input: {
   return { sheet };
 }
 
-export async function getCollectionsForUserLocal(userId: string) {
-  return queryReplicache([], (tx) => listCollectionsForUser(tx, userId));
+export async function queryCollectionsTx(tx: ReadTransaction) {
+  return listCollectionsTx(tx);
+}
+
+export async function queryCollectionWorkspaceTx(
+  tx: ReadTransaction,
+  input: {
+    collectionPath: string;
+  },
+) {
+  const [collections, sheets] = await Promise.all([
+    listCollectionsTx(tx),
+    listSheetsTx(tx),
+  ]);
+
+  const collection =
+    collections.find((item) => item.path === input.collectionPath) ?? null;
+  if (!collection) {
+    return null;
+  }
+
+  const directCollections = collections.filter((item) =>
+    isDirectDescendantPath(item.path, input.collectionPath)
+  );
+
+  const collectionSheets = sheets
+    .filter((sheet) => sheet.collectionId === collection.id)
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  return {
+    collection,
+    directCollections,
+    sheets: collectionSheets,
+  };
+}
+
+export async function querySheetLayoutTx(
+  tx: ReadTransaction,
+  input: {
+    collectionPath: string;
+    sheetSlug: string;
+  },
+) {
+  const [sheetContext, problems, uploads] = await Promise.all([
+    resolveSheetContextTx({
+      tx,
+      collectionPath: input.collectionPath,
+      sheetSlug: input.sheetSlug,
+    }),
+    listProblemsTx(tx),
+    listUploadsTx(tx),
+  ]);
+
+  if (!sheetContext) {
+    return null;
+  }
+
+  const { sheet } = sheetContext;
+  const sheetProblems = problems
+    .filter((problem) => problem.sheetId === sheet.id)
+    .map((problem) => ({
+      id: problem.id,
+      sourceUploadId: problem.sourceUploadId,
+      sourceFileName: problem.sourceFileName,
+      statement: problem.statement,
+      state: problem.state,
+      createdAt: problem.createdAt,
+    }));
+
+  const sheetUploads = uploads
+    .filter((upload) => upload.sheetId === sheet.id)
+    .map((upload) => ({ id: upload.id, fileName: upload.fileName }));
+
+  return {
+    sheet,
+    groups: selectSheetProblemGroups({
+      problems: sheetProblems,
+      uploads: sheetUploads,
+      sheetState: sheet.state,
+    }),
+  };
+}
+
+export async function querySheetPageTx(
+  tx: ReadTransaction,
+  input: {
+    collectionPath: string;
+    sheetSlug: string;
+  },
+) {
+  const [sheetContext, uploads] = await Promise.all([
+    resolveSheetContextTx({
+      tx,
+      collectionPath: input.collectionPath,
+      sheetSlug: input.sheetSlug,
+    }),
+    listUploadsTx(tx),
+  ]);
+
+  if (!sheetContext) {
+    return null;
+  }
+
+  const { sheet } = sheetContext;
+  const sheetUploads = uploads
+    .filter((upload) => upload.sheetId === sheet.id)
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  return {
+    sheet,
+    uploads: sheetUploads,
+  };
+}
+
+export async function queryProblemPageTx(
+  tx: ReadTransaction,
+  input: {
+    userId: string;
+    collectionPath: string;
+    sheetSlug: string;
+    problemId: string;
+  },
+) {
+  const sheetContext = await resolveSheetContextTx({
+    tx,
+    collectionPath: input.collectionPath,
+    sheetSlug: input.sheetSlug,
+  });
+  if (!sheetContext) {
+    return null;
+  }
+
+  const problem = parseProblemRecord(await tx.get(problemKey(input.problemId)));
+  if (!problem || problem.userId !== input.userId || problem.sheetId !== sheetContext.sheet.id) {
+    return null;
+  }
+
+  return problem;
+}
+
+export async function querySettingsTx(
+  tx: ReadTransaction,
+  input: { userId: string },
+) {
+  const row = parseUserSettingsRecord(await tx.get(userSettingsKey(input.userId)));
+  if (!row || row.userId !== input.userId) {
+    return getDefaultUserSettings(input.userId);
+  }
+
+  return row;
+}
+
+export async function getCollectionsForUserLocal(_userId: string) {
+  return queryReplicache([], queryCollectionsTx);
 }
 
 export async function getCollectionWorkspaceLocal(input: {
   userId: string;
   collectionPath: string;
 }) {
-  return queryReplicache(null, async (tx) => {
-    const [collections, sheets] = await Promise.all([
-      listCollectionsForUser(tx, input.userId),
-      listSheetsForUser(tx, input.userId),
-    ]);
-
-    const collection =
-      collections.find((item) => item.path === input.collectionPath) ?? null;
-    if (!collection) {
-      return null;
-    }
-
-    const directCollections = collections.filter((item) =>
-      isDirectDescendantPath(item.path, input.collectionPath)
-    );
-
-    const collectionSheets = sheets
-      .filter((sheet) => sheet.collectionId === collection.id)
-      .sort((a, b) => b.createdAt - a.createdAt);
-
-    return {
-      collection,
-      directCollections,
-      sheets: collectionSheets,
-    };
-  });
+  return queryReplicache(null, (tx) =>
+    queryCollectionWorkspaceTx(tx, {
+      collectionPath: input.collectionPath,
+    })
+  );
 }
 
 export async function getSheetLayoutLocal(input: {
@@ -156,47 +307,12 @@ export async function getSheetLayoutLocal(input: {
   collectionPath: string;
   sheetSlug: string;
 }) {
-  return queryReplicache(null, async (tx) => {
-    const [sheetContext, problems, uploads] = await Promise.all([
-      resolveSheetContextLocal({
-        tx,
-        userId: input.userId,
-        collectionPath: input.collectionPath,
-        sheetSlug: input.sheetSlug,
-      }),
-      listProblemsForUser(tx, input.userId),
-      listUploadsForUser(tx, input.userId),
-    ]);
-
-    if (!sheetContext) {
-      return null;
-    }
-
-    const { sheet } = sheetContext;
-    const sheetProblems = problems
-      .filter((problem) => problem.sheetId === sheet.id)
-      .map((problem) => ({
-        id: problem.id,
-        sourceUploadId: problem.sourceUploadId,
-        sourceFileName: problem.sourceFileName,
-        statement: problem.statement,
-        state: problem.state,
-        createdAt: problem.createdAt,
-      }));
-
-    const sheetUploads = uploads
-      .filter((upload) => upload.sheetId === sheet.id)
-      .map((upload) => ({ id: upload.id, fileName: upload.fileName }));
-
-    return {
-      sheet,
-      groups: selectSheetProblemGroups({
-        problems: sheetProblems,
-        uploads: sheetUploads,
-        sheetState: sheet.state,
-      }),
-    };
-  });
+  return queryReplicache(null, (tx) =>
+    querySheetLayoutTx(tx, {
+      collectionPath: input.collectionPath,
+      sheetSlug: input.sheetSlug,
+    })
+  );
 }
 
 export async function getSheetPageLocal(input: {
@@ -204,31 +320,12 @@ export async function getSheetPageLocal(input: {
   collectionPath: string;
   sheetSlug: string;
 }) {
-  return queryReplicache(null, async (tx) => {
-    const [sheetContext, uploads] = await Promise.all([
-      resolveSheetContextLocal({
-        tx,
-        userId: input.userId,
-        collectionPath: input.collectionPath,
-        sheetSlug: input.sheetSlug,
-      }),
-      listUploadsForUser(tx, input.userId),
-    ]);
-
-    if (!sheetContext) {
-      return null;
-    }
-
-    const { sheet } = sheetContext;
-    const sheetUploads = uploads
-      .filter((upload) => upload.sheetId === sheet.id)
-      .sort((a, b) => b.createdAt - a.createdAt);
-
-    return {
-      sheet,
-      uploads: sheetUploads,
-    };
-  });
+  return queryReplicache(null, (tx) =>
+    querySheetPageTx(tx, {
+      collectionPath: input.collectionPath,
+      sheetSlug: input.sheetSlug,
+    })
+  );
 }
 
 export async function getProblemPageLocal(input: {
@@ -237,33 +334,102 @@ export async function getProblemPageLocal(input: {
   sheetSlug: string;
   problemId: string;
 }) {
-  return queryReplicache(null, async (tx) => {
-    const sheetContext = await resolveSheetContextLocal({
-      tx,
-      userId: input.userId,
-      collectionPath: input.collectionPath,
-      sheetSlug: input.sheetSlug,
-    });
-    if (!sheetContext) {
-      return null;
-    }
-
-    const problem = parseProblemRecord(await tx.get(problemKey(input.problemId)));
-    if (
-      !problem ||
-      problem.userId !== input.userId ||
-      problem.sheetId !== sheetContext.sheet.id
-    ) {
-      return null;
-    }
-
-    return problem;
-  });
+  return queryReplicache(null, (tx) => queryProblemPageTx(tx, input));
 }
 
 export async function getUserSettingsLocal(userId: string) {
-  return queryReplicache(getDefaultUserSettings(userId), async (tx) => {
-    const row = parseUserSettingsRecord(await tx.get(userSettingsKey(userId)));
-    return row ?? getDefaultUserSettings(userId);
+  return queryReplicache(getDefaultUserSettings(userId), (tx) =>
+    querySettingsTx(tx, { userId })
+  );
+}
+
+export function subscribeCollectionsForUserLocal(
+  input: {
+    userId: string;
+  } & LocalSubscriptionOptions<Awaited<ReturnType<typeof queryCollectionsTx>>>,
+) {
+  return subscribeReplicache({
+    fallback: [],
+    body: queryCollectionsTx,
+    options: input,
+  });
+}
+
+export function subscribeCollectionWorkspaceLocal(
+  input: {
+    userId: string;
+    collectionPath: string;
+  } & LocalSubscriptionOptions<Awaited<ReturnType<typeof queryCollectionWorkspaceTx>>>,
+) {
+  return subscribeReplicache({
+    fallback: null,
+    body: (tx) =>
+      queryCollectionWorkspaceTx(tx, {
+        collectionPath: input.collectionPath,
+      }),
+    options: input,
+  });
+}
+
+export function subscribeSheetLayoutLocal(
+  input: {
+    userId: string;
+    collectionPath: string;
+    sheetSlug: string;
+  } & LocalSubscriptionOptions<Awaited<ReturnType<typeof querySheetLayoutTx>>>,
+) {
+  return subscribeReplicache({
+    fallback: null,
+    body: (tx) =>
+      querySheetLayoutTx(tx, {
+        collectionPath: input.collectionPath,
+        sheetSlug: input.sheetSlug,
+      }),
+    options: input,
+  });
+}
+
+export function subscribeSheetPageLocal(
+  input: {
+    userId: string;
+    collectionPath: string;
+    sheetSlug: string;
+  } & LocalSubscriptionOptions<Awaited<ReturnType<typeof querySheetPageTx>>>,
+) {
+  return subscribeReplicache({
+    fallback: null,
+    body: (tx) =>
+      querySheetPageTx(tx, {
+        collectionPath: input.collectionPath,
+        sheetSlug: input.sheetSlug,
+      }),
+    options: input,
+  });
+}
+
+export function subscribeProblemPageLocal(
+  input: {
+    userId: string;
+    collectionPath: string;
+    sheetSlug: string;
+    problemId: string;
+  } & LocalSubscriptionOptions<Awaited<ReturnType<typeof queryProblemPageTx>>>,
+) {
+  return subscribeReplicache({
+    fallback: null,
+    body: (tx) => queryProblemPageTx(tx, input),
+    options: input,
+  });
+}
+
+export function subscribeUserSettingsLocal(
+  input: {
+    userId: string;
+  } & LocalSubscriptionOptions<Awaited<ReturnType<typeof querySettingsTx>>>,
+) {
+  return subscribeReplicache({
+    fallback: getDefaultUserSettings(input.userId),
+    body: (tx) => querySettingsTx(tx, { userId: input.userId }),
+    options: input,
   });
 }

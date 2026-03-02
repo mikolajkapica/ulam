@@ -53,7 +53,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     });
   }
 
-  const response: PullResponseV1 = await buildPullResponseForUser(userId);
+  const response: PullResponseV1 = await buildPullResponseForUser({
+    userId,
+    cookie: pullRequest.cookie,
+  });
   return json(response, {
     headers: {
       "Cache-Control": "no-store",

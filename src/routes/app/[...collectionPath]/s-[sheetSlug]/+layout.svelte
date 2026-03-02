@@ -19,8 +19,8 @@
   import { cn } from "tailwind-variants";
   import {
     getSheetLayoutLocal,
-    localChangeTick,
     rememberedUserId,
+    subscribeSheetLayoutLocal,
     syncNow,
     syncState,
     usePollingRefresh,
@@ -168,8 +168,27 @@
   });
 
   $effect(() => {
-    const _tick = localChangeTick.value;
     void refreshLocalSheetData();
+
+    if (!userId) {
+      return;
+    }
+
+    const stopSheetLayoutSubscription = subscribeSheetLayoutLocal({
+      userId,
+      collectionPath,
+      sheetSlug,
+      onData: () => {
+        void refreshLocalSheetData();
+      },
+      onError: (error) => {
+        console.error("Sheet layout subscription failed", error);
+      },
+    });
+
+    return () => {
+      stopSheetLayoutSubscription();
+    };
   });
 
   usePollingRefresh({

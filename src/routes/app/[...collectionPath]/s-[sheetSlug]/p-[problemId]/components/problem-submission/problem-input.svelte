@@ -120,14 +120,14 @@
               ? "Txt"
               : language === "latex"
                 ? "TeX"
-                : language === "python"
-                  ? "Py"
+                : language === "typst"
+                  ? "Typst"
                   : language}
           </Select.Trigger>
           <Select.Content>
             <Select.Item value="text" label="Txt">Txt</Select.Item>
             <Select.Item value="latex" label="TeX">TeX</Select.Item>
-            <Select.Item value="python" label="Py">Py</Select.Item>
+            <Select.Item value="typst" label="Typst">Typst</Select.Item>
           </Select.Content>
         </Select.Root>
       </div>

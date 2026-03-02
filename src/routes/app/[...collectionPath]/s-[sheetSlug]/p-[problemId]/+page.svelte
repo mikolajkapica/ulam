@@ -7,8 +7,8 @@
   import { checkAnswer } from "$lib/features/problems/api.remote";
   import {
     getProblemPageLocal,
-    localChangeTick,
     rememberedUserId,
+    subscribeProblemPageLocal,
     syncNow,
     syncState,
     updateProblemDrawingBoardHeightLocal,
@@ -17,7 +17,6 @@
     updateProblemUserSolutionLocal,
   } from "$lib/features/sync/client";
   import { loadWithSyncFallback } from "$lib/features/sync/client/load-with-sync-fallback";
-  import { mutateLocalThenSync } from "$lib/features/sync/client/mutate-local-then-sync";
   import {
     getCollectionPathParam,
     getProblemIdParam,
@@ -150,8 +149,28 @@
   }
 
   $effect(() => {
-    const _tick = localChangeTick.value;
     void refreshLocalProblem();
+
+    if (!userId) {
+      return;
+    }
+
+    const stopProblemPageSubscription = subscribeProblemPageLocal({
+      userId,
+      collectionPath,
+      sheetSlug,
+      problemId,
+      onData: () => {
+        void refreshLocalProblem();
+      },
+      onError: (error) => {
+        console.error("Problem subscription failed", error);
+      },
+    });
+
+    return () => {
+      stopProblemPageSubscription();
+    };
   });
 
   onDestroy(() => {
@@ -221,64 +240,56 @@
 
   const submissionHandlers = {
     onSaveUserSolution: (payload) => {
-      void mutateLocalThenSync({
+      if (!userId) {
+        return;
+      }
+
+      void updateProblemUserSolutionLocal({
         userId,
-        mutate: async (activeUserId) => {
-          await updateProblemUserSolutionLocal({
-            userId: activeUserId,
-            id: payload.id,
-            userSolution: payload.userSolution,
-          });
-        },
-        sync: syncNow,
+        id: payload.id,
+        userSolution: payload.userSolution,
       });
     },
     onSaveUserDrawing: ({ id, drawingStrokes }) => {
-      void mutateLocalThenSync({
+      if (!userId) {
+        return;
+      }
+
+      void updateProblemUserDrawingLocal({
         userId,
-        mutate: async (activeUserId) => {
-          await updateProblemUserDrawingLocal({
-            userId: activeUserId,
-            id,
-            userDrawing: drawingStrokes.map((stroke) => ({
-              id: stroke.id,
-              points: stroke.points.map((point) => ({
-                x: point.x,
-                y: point.y,
-                pressure: point.pressure,
-              })),
-              color: stroke.color,
-              size: stroke.size,
-            })),
-          });
-        },
-        sync: syncNow,
+        id,
+        userDrawing: drawingStrokes.map((stroke) => ({
+          id: stroke.id,
+          points: stroke.points.map((point) => ({
+            x: point.x,
+            y: point.y,
+            pressure: point.pressure,
+          })),
+          color: stroke.color,
+          size: stroke.size,
+        })),
       });
     },
     onSaveInputMode: (payload) => {
-      void mutateLocalThenSync({
+      if (!userId) {
+        return;
+      }
+
+      void updateProblemInputModeLocal({
         userId,
-        mutate: async (activeUserId) => {
-          await updateProblemInputModeLocal({
-            userId: activeUserId,
-            id: payload.id,
-            inputMode: payload.inputMode,
-          });
-        },
-        sync: syncNow,
+        id: payload.id,
+        inputMode: payload.inputMode,
       });
     },
     onSaveDrawingBoardHeight: (payload) => {
-      void mutateLocalThenSync({
+      if (!userId) {
+        return;
+      }
+
+      void updateProblemDrawingBoardHeightLocal({
         userId,
-        mutate: async (activeUserId) => {
-          await updateProblemDrawingBoardHeightLocal({
-            userId: activeUserId,
-            id: payload.id,
-            drawingBoardHeight: payload.drawingBoardHeight,
-          });
-        },
-        sync: syncNow,
+        id: payload.id,
+        drawingBoardHeight: payload.drawingBoardHeight,
       });
     },
     onCheckAnswer: async (payload) => {

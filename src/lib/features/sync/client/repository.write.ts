@@ -1,8 +1,5 @@
 import type { JSONValue } from "replicache";
-import {
-  mutateWithReplicache,
-  syncNow,
-} from "$lib/features/sync/client/runner";
+import { mutateWithReplicache } from "$lib/features/sync/client/runner";
 import type {
   DefaultHighlightingMode,
   DefaultInputMode,
@@ -171,8 +168,4 @@ export async function updateUserSettingsLocal(input: {
       defaultHighlighting: input.defaultHighlighting,
     });
   });
-}
-
-export async function syncNowForUser(userId: string) {
-  await syncNow(userId);
 }

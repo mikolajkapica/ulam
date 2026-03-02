@@ -5,6 +5,9 @@ export type SyncState = {
   pendingCount: number;
   lastSyncAt: number | null;
   error: string | null;
+  localVersion: number | null;
+  serverVersion: number | null;
+  changeVersion: number;
 };
 
 export const syncState = $state<SyncState>({
@@ -12,13 +15,10 @@ export const syncState = $state<SyncState>({
   pendingCount: 0,
   lastSyncAt: null,
   error: null,
+  localVersion: null,
+  serverVersion: null,
+  changeVersion: 0,
 });
-
-export const localChangeTick = $state({ value: 0 });
-
-export function notifyLocalChange() {
-  localChangeTick.value += 1;
-}
 
 export function setSyncStatus(status: SyncStatus, error: string | null = null) {
   syncState.status = status;
@@ -31,4 +31,29 @@ export function setPendingCount(pendingCount: number) {
 
 export function setLastSyncAt(lastSyncAt: number | null) {
   syncState.lastSyncAt = lastSyncAt;
+}
+
+export function setSyncMetaVersions(input: {
+  localVersion: number | null;
+  serverVersion: number | null;
+}) {
+  const hasChanged =
+    syncState.localVersion !== input.localVersion ||
+    syncState.serverVersion !== input.serverVersion;
+
+  syncState.localVersion = input.localVersion;
+  syncState.serverVersion = input.serverVersion;
+
+  if (hasChanged) {
+    syncState.changeVersion += 1;
+  }
+
+  return hasChanged;
+}
+
+export function clearSyncMetaVersions() {
+  setSyncMetaVersions({
+    localVersion: null,
+    serverVersion: null,
+  });
 }

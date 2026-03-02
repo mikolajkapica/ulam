@@ -1,9 +1,13 @@
+import type { SubscribeOptions } from "replicache";
 import type {
   CollectionRecord as LocalCollection,
   SheetRecord as LocalSheet,
 } from "$lib/mutators";
 
 export type CollectionPathCache = Map<string, string>;
+export type LocalSubscriptionOptions<TResult> = Partial<
+  Pick<SubscribeOptions<TResult>, "onData" | "onDone" | "onError" | "isEqual">
+>;
 
 export function isDirectDescendantPath(
   candidatePath: string,
