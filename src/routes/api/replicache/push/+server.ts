@@ -88,6 +88,25 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     }
 
     if (nextMutation.id > lastMutationId + 1) {
+      const isLikelyClientStateMissingOnServer =
+        lastMutationId === 0 && nextMutation.id > 1;
+      if (isLikelyClientStateMissingOnServer) {
+        console.warn(
+          "[replicache] Client state not found on server. Requesting client reset.",
+          {
+            userId,
+            clientId: nextMutation.clientID,
+            expected: lastMutationId + 1,
+            actual: nextMutation.id,
+            name: nextMutation.name,
+          },
+        );
+
+        return json({
+          error: "ClientStateNotFound",
+        });
+      }
+
       console.warn("[replicache] Mutation arrived out of order", {
         userId,
         clientId: nextMutation.clientID,

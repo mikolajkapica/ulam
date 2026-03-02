@@ -206,7 +206,15 @@ async function createReplicacheForUser(userId: string) {
   };
 
   instance.onClientStateNotFound = () => {
-    void syncNow(userId);
+    if (typeof location !== "undefined") {
+      location.reload();
+      return;
+    }
+
+    void (async () => {
+      await closeReplicache();
+      await ensureReplicache(userId);
+    })();
   };
 
   instance.getAuth = async () => {
