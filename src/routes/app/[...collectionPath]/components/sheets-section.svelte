@@ -1,15 +1,12 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
+  import { resolve } from "$app/paths";
   import Card from "./sheet-card.svelte";
   import UploadCard from "./upload-card.svelte";
   import * as ContextMenu from "$lib/components/ui/context-menu";
-  import { Button } from "$lib/components/ui/button";
+  import { createSelectionGestureController } from "./selection-gesture";
   import { FileText } from "@lucide/svelte";
   import type { Sheet } from "$lib/server/db/schema";
-
-  const LONG_PRESS_MS = 420;
-  const LONG_PRESS_MOVE_THRESHOLD_PX = 12;
-  const CLICK_SUPPRESSION_WINDOW_MS = 300;
 
   let {
     collectionPath,
@@ -20,8 +17,11 @@
     onRenameRequest,
     onDeleteRequest,
     onMoveRequest,
-    onBulkDeleteRequest,
-    onBulkMoveRequest,
+    selectionMode,
+    selectedSheetIds,
+    onEnterSelection,
+    onToggleSelection,
+    onClearSelection,
   } = $props<{
     collectionPath: string;
     sheets: Sheet[];
@@ -31,45 +31,19 @@
     onRenameRequest: (sheet: Sheet) => void;
     onDeleteRequest: (sheet: Sheet) => void;
     onMoveRequest: (sheet: Sheet) => void;
-    onBulkDeleteRequest: (sheets: Sheet[]) => void;
-    onBulkMoveRequest: (sheets: Sheet[]) => void;
+    selectionMode: boolean;
+    selectedSheetIds: string[];
+    onEnterSelection: (sheetId: string) => void;
+    onToggleSelection: (sheetId: string) => void;
+    onClearSelection: () => void;
   }>();
 
   let fileInput: HTMLInputElement | undefined;
-  let selectionMode = $state(false);
-  let selectedSheetIds = $state<string[]>([]);
-  let suppressClickSheetId = $state<string | null>(null);
-  let suppressClickResetTimer: ReturnType<typeof setTimeout> | null = null;
-  let pendingLongPress:
-    | { sheetId: string; startX: number; startY: number }
-    | null = null;
-  let longPressTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const selectedSheets = $derived.by(() =>
-    sheets.filter((sheet: Sheet) => selectedSheetIds.includes(sheet.id)),
-  );
-
-  const selectedCount = $derived(selectedSheets.length);
-
-  $effect(() => {
-    const visibleSheetIds = sheets.map((sheet: Sheet) => sheet.id);
-    const nextSelectedIds = selectedSheetIds.filter((id) =>
-      visibleSheetIds.includes(id),
-    );
-    if (nextSelectedIds.length !== selectedSheetIds.length) {
-      selectedSheetIds = nextSelectedIds;
-    }
-
-    if (selectionMode && nextSelectedIds.length === 0) {
-      selectionMode = false;
-    }
+  const selectionGesture = createSelectionGestureController({
+    isSelectionMode: () => selectionMode,
+    onEnterSelection: (sheetId) => onEnterSelection(sheetId),
+    onToggleSelection: (sheetId) => onToggleSelection(sheetId),
   });
-
-  function getSheetHref(sheet: Sheet) {
-    return collectionPath
-      ? `/app/${collectionPath}/s-${sheet.slug}`
-      : `/app/s-${sheet.slug}`;
-  }
 
   async function onFileChange(event: Event) {
     const target = event.target as HTMLInputElement;
@@ -85,168 +59,21 @@
     }
   }
 
-  function clearLongPressTimer() {
-    if (longPressTimer) {
-      clearTimeout(longPressTimer);
-      longPressTimer = null;
-    }
-    pendingLongPress = null;
-  }
-
-  function scheduleClickSuppressionReset(sheetId: string) {
-    if (suppressClickResetTimer) {
-      clearTimeout(suppressClickResetTimer);
-    }
-
-    // Keep suppression only long enough to swallow the click produced by the same long-press gesture.
-    suppressClickResetTimer = setTimeout(() => {
-      if (suppressClickSheetId === sheetId) {
-        suppressClickSheetId = null;
-      }
-      suppressClickResetTimer = null;
-    }, CLICK_SUPPRESSION_WINDOW_MS);
-  }
-
-  function clearClickSuppressionResetTimer() {
-    if (suppressClickResetTimer) {
-      clearTimeout(suppressClickResetTimer);
-      suppressClickResetTimer = null;
-    }
-  }
-
-  function enterSelectionMode(
-    sheetId: string,
-    options: { suppressNextClick?: boolean } = {},
-  ) {
-    selectionMode = true;
-    selectedSheetIds = [sheetId];
-    if (options.suppressNextClick) {
-      suppressClickSheetId = sheetId;
-      scheduleClickSuppressionReset(sheetId);
-    } else {
-      suppressClickSheetId = null;
-      clearClickSuppressionResetTimer();
-    }
-  }
-
-  function clearSelectionMode() {
-    selectionMode = false;
-    selectedSheetIds = [];
-    suppressClickSheetId = null;
-    clearClickSuppressionResetTimer();
-  }
-
-  function toggleSheetSelection(sheetId: string) {
-    let next = selectedSheetIds;
-    if (selectedSheetIds.includes(sheetId)) {
-      next = selectedSheetIds.filter((id) => id !== sheetId);
-    } else {
-      next = [...selectedSheetIds, sheetId];
-    }
-
-    selectedSheetIds = next;
-    if (next.length === 0) {
-      selectionMode = false;
-    }
-  }
-
-  function handleSheetPointerDown(event: PointerEvent, sheetId: string) {
-    if (selectionMode || event.button !== 0) {
-      return;
-    }
-
-    clearLongPressTimer();
-    pendingLongPress = {
-      sheetId,
-      startX: event.clientX,
-      startY: event.clientY,
-    };
-
-    longPressTimer = setTimeout(() => {
-      if (pendingLongPress?.sheetId !== sheetId) {
-        return;
-      }
-      enterSelectionMode(sheetId, { suppressNextClick: true });
-      clearLongPressTimer();
-    }, LONG_PRESS_MS);
-  }
-
-  function handleSheetPointerMove(event: PointerEvent) {
-    if (!pendingLongPress) {
-      return;
-    }
-
-    const horizontalMove = event.clientX - pendingLongPress.startX;
-    const verticalMove = event.clientY - pendingLongPress.startY;
-    const moveDistance = Math.hypot(horizontalMove, verticalMove);
-    if (moveDistance > LONG_PRESS_MOVE_THRESHOLD_PX) {
-      clearLongPressTimer();
-    }
-  }
-
-  function handleSheetClick(event: MouseEvent, sheetId: string) {
-    if (suppressClickSheetId === sheetId) {
-      event.preventDefault();
-      suppressClickSheetId = null;
-      clearClickSuppressionResetTimer();
-      return;
-    }
-
-    if (!selectionMode) {
-      return;
-    }
-
-    event.preventDefault();
-    toggleSheetSelection(sheetId);
-  }
-
-  function handleSheetKeydown(event: KeyboardEvent, sheetId: string) {
-    if (!selectionMode) {
-      return;
-    }
-
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      toggleSheetSelection(sheetId);
-    }
-  }
-
-  function handleBulkMoveRequest() {
-    if (selectedSheets.length === 0) {
-      return;
-    }
-
-    onBulkMoveRequest([...selectedSheets]);
-  }
-
-  function handleBulkDeleteRequest() {
-    if (selectedSheets.length === 0) {
-      return;
-    }
-
-    onBulkDeleteRequest([...selectedSheets]);
-  }
-
-  function handleSelectRequest(sheetId: string) {
-    enterSelectionMode(sheetId);
-  }
-
   function isSheetSelected(sheetId: string) {
     return selectedSheetIds.includes(sheetId);
   }
 
   function handleToggleSelectRequest(sheetId: string) {
     if (selectionMode) {
-      toggleSheetSelection(sheetId);
+      onToggleSelection(sheetId);
       return;
     }
 
-    handleSelectRequest(sheetId);
+    onEnterSelection(sheetId);
   }
 
   onDestroy(() => {
-    clearLongPressTimer();
-    clearClickSuppressionResetTimer();
+    selectionGesture.destroy();
   });
 </script>
 
@@ -256,23 +83,21 @@
     <h2 class="text-lg font-semibold tracking-tight">Sheets</h2>
   </div>
 
-  <div
-    class="flex flex-wrap gap-3 sm:gap-4 {selectionMode
-      ? 'pb-32 sm:pb-28'
-      : ''}"
-  >
+  <div class="flex flex-wrap gap-3 sm:gap-4">
     <UploadCard {uploading} disabled={uploadsDisabled} onClick={() => fileInput?.click()} />
     {#each sheets as sheet (sheet.id)}
       <a
-        href={getSheetHref(sheet)}
+        href={resolve(
+          collectionPath ? `/app/${collectionPath}/s-${sheet.slug}` : `/app/s-${sheet.slug}`,
+        )}
         class="block w-36 sm:w-40"
-        onpointerdown={(event) => handleSheetPointerDown(event, sheet.id)}
-        onpointermove={(event) => handleSheetPointerMove(event)}
-        onpointerup={clearLongPressTimer}
-        onpointerleave={clearLongPressTimer}
-        onpointercancel={clearLongPressTimer}
-        onclick={(event) => handleSheetClick(event, sheet.id)}
-        onkeydown={(event) => handleSheetKeydown(event, sheet.id)}
+        onpointerdown={(event) => selectionGesture.handlePointerDown(event, sheet.id)}
+        onpointermove={(event) => selectionGesture.handlePointerMove(event)}
+        onpointerup={selectionGesture.clearLongPressTimer}
+        onpointerleave={selectionGesture.clearLongPressTimer}
+        onpointercancel={selectionGesture.clearLongPressTimer}
+        onclick={(event) => selectionGesture.handleClick(event, sheet.id)}
+        onkeydown={(event) => selectionGesture.handleKeydown(event, sheet.id)}
       >
         <ContextMenu.Root>
           <ContextMenu.Trigger class="contents">
@@ -284,18 +109,7 @@
             </ContextMenu.Item>
             {#if selectionMode}
               <ContextMenu.Separator />
-              <ContextMenu.Item onclick={handleBulkMoveRequest} disabled={selectedCount === 0}>
-                Move selected
-              </ContextMenu.Item>
-              <ContextMenu.Item
-                onclick={handleBulkDeleteRequest}
-                variant="destructive"
-                disabled={selectedCount === 0}
-              >
-                Delete selected
-              </ContextMenu.Item>
-              <ContextMenu.Separator />
-              <ContextMenu.Item onclick={clearSelectionMode}>
+              <ContextMenu.Item onclick={onClearSelection}>
                 Cancel selection
               </ContextMenu.Item>
             {:else}
@@ -315,35 +129,6 @@
       </a>
     {/each}
   </div>
-
-  {#if selectionMode}
-    <div
-      class="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-xl rounded-xl border bg-card/95 px-3 py-2 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-card/85"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-sm font-medium">{selectedCount} selected</p>
-        <div class="flex items-center gap-2">
-          <Button variant="outline" size="sm" onclick={clearSelectionMode}>Cancel</Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onclick={handleBulkMoveRequest}
-            disabled={selectedCount === 0}
-          >
-            Move
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onclick={handleBulkDeleteRequest}
-            disabled={selectedCount === 0}
-          >
-            Delete
-          </Button>
-        </div>
-      </div>
-    </div>
-  {/if}
 </div>
 
 <input

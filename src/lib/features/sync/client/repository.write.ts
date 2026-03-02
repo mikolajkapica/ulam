@@ -20,6 +20,7 @@ type MutationInputByName = {
     userId: string;
     id: string;
     newName?: string;
+    newParentPath?: string;
     newColorHue?: number;
   };
   collectionDelete: {
@@ -113,12 +114,14 @@ export async function updateCollectionLocal(input: {
   userId: string;
   id: string;
   newName?: string;
+  newParentPath?: string;
   newColorHue?: number;
 }) {
   await invokeMutation("collectionUpdate", {
     userId: input.userId,
     id: input.id,
     newName: input.newName,
+    newParentPath: input.newParentPath,
     newColorHue: input.newColorHue,
   });
 }
