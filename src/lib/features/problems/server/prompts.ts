@@ -68,6 +68,15 @@ Output contract per exercise item:
 Ordering rule:
 - Return items in the same order as they appear in source.
 
+Subpart context rule (strict):
+- If an exercise has text before the first subpart, put that text in sharedIntro.
+- Do not leave sharedIntro empty in that case.
+
+Formatting cleanup:
+- Remove isolated punctuation lines (for example a line containing only "," or ";").
+- Remove newlines after single dollar math blocks if they make sense as a sentence.
+- Avoid excessive blank lines.
+
 Math formatting:
 - Use LaTeX with dollar signs for all mathematical expressions.
 - Use $...$ for inline math and $$...$$ for display math.`;
@@ -85,11 +94,19 @@ Keep shared intro and shared outro text with the same problem.
 For each returned problem item include:
 - exerciseKey
 - statement (full markdown for the whole exercise)
-- sharedIntro (optional)
+- sharedIntro (optional, but REQUIRED when any common text appears before subparts)
 - sharedOutro (optional)
 - subparts (optional list) with items:
   - label (for example "a")
   - statement (subproblem text only)
+
+Subpart context rule (strict):
+- If an exercise has subparts and there is a top-level instruction before the first subpart
+  (for example "Wykaż, że...", "Oblicz...", "Jakie zbiory opisują..."):
+  - put that instruction in sharedIntro,
+  - do not leave sharedIntro empty,
+  - keep each subpart statement focused on the subpart-specific text only.
+- The top-level instruction must remain present in the full statement as well.
 
 Very important image rule:
 - OCR text may contain inline image references like:
@@ -102,6 +119,10 @@ Very important image rule:
 Formatting rules:
 - Return clean Markdown statements.
 - Do not output HTML entities like "&amp;", "&lt;", "&gt;", "&nbsp;".
+- Fix obvious OCR line-break artifacts:
+  - remove isolated punctuation lines (for example a line containing only "," or ";"),
+  - merge broken sentence wraps into normal prose lines,
+  - avoid excessive blank lines.
 - Keep math readable. If you use LaTeX:
   - use $...$ for inline math,
   - use $$...$$ for multiline/display math.

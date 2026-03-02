@@ -1,4 +1,4 @@
-import mathJaxScriptUrl from "mathjax/es5/tex-mml-chtml.js?url";
+import mathJaxScriptUrl from "mathjax/es5/tex-mml-svg.js?url";
 
 type MathJaxApi = {
   startup?: { promise?: Promise<void> };

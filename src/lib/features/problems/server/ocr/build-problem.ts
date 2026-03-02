@@ -2,15 +2,121 @@ import type { ProblemStatementStructure } from "$lib/server/db/schema/learning";
 
 type PersistedOcrImage = ProblemStatementStructure["images"][number];
 
+function isStructuralLine(line: string) {
+  const trimmed = line.trim();
+  if (!trimmed) {
+    return false;
+  }
+
+  return (
+    /^#{1,6}\s/.test(trimmed) ||
+    /^[-*+]\s/.test(trimmed) ||
+    /^\d+\.\s/.test(trimmed) ||
+    /^>\s?/.test(trimmed) ||
+    /^```/.test(trimmed) ||
+    /^\$\$/.test(trimmed) ||
+    /^!\[[^\]]*\]\([^)]+\)/.test(trimmed) ||
+    /^<img\b/i.test(trimmed) ||
+    /^\|.*\|$/.test(trimmed) ||
+    /^\\begin\{/.test(trimmed) ||
+    /^\\end\{/.test(trimmed) ||
+    /^\(?[a-z]\)\s*/i.test(trimmed) ||
+    /^[a-z]\.\s*/i.test(trimmed)
+  );
+}
+
+function shouldMergeLines(previous: string, current: string) {
+  const prev = previous.trim();
+  const next = current.trim();
+  if (!prev || !next) {
+    return false;
+  }
+
+  if (isStructuralLine(prev) || isStructuralLine(next)) {
+    return false;
+  }
+
+  if (/^[,.;:!?]+$/.test(next)) {
+    return true;
+  }
+
+  if (/[,;:]$/.test(prev)) {
+    return true;
+  }
+
+  if (/[.!?]$/.test(prev)) {
+    return false;
+  }
+
+  return true;
+}
+
+function shouldMergeAcrossBlank(previous: string, current: string) {
+  const prev = previous.trim();
+  const next = current.trim();
+  if (!shouldMergeLines(prev, next)) {
+    return false;
+  }
+
+  if (/[,;:]$/.test(prev)) {
+    return true;
+  }
+
+  return /^[\p{Ll}\p{Nd}([$\\]/u.test(next);
+}
+
+function collapseBrokenWraps(value: string) {
+  const output: string[] = [];
+  let pendingBlankCount = 0;
+
+  for (const rawLine of value.split("\n")) {
+    const line = rawLine.replace(/[ \t]+$/, "");
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      pendingBlankCount += 1;
+      continue;
+    }
+
+    const previous = output.length > 0 ? output[output.length - 1] : "";
+    if (pendingBlankCount > 0) {
+      if (previous && previous !== "" && shouldMergeAcrossBlank(previous, trimmed)) {
+        output[output.length - 1] = /^[,.;:!?]+$/.test(trimmed)
+          ? `${previous.replace(/\s+$/, "")}${trimmed}`
+          : `${previous.replace(/\s+$/, "")} ${trimmed}`;
+        pendingBlankCount = 0;
+        continue;
+      }
+
+      if (output.length > 0 && output[output.length - 1] !== "") {
+        output.push("");
+      }
+      pendingBlankCount = 0;
+    }
+
+    const latest = output.length > 0 ? output[output.length - 1] : "";
+    if (latest && latest !== "" && shouldMergeLines(latest, trimmed)) {
+      output[output.length - 1] = /^[,.;:!?]+$/.test(trimmed)
+        ? `${latest.replace(/\s+$/, "")}${trimmed}`
+        : `${latest.replace(/\s+$/, "")} ${trimmed}`;
+      continue;
+    }
+
+    output.push(line);
+  }
+
+  return output.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+
 function normalizeText(value: string) {
   const withNormalizedNewlines = value.replace(/\r\n?/g, "\n");
   const decodedEntities = decodeHtmlEntitiesDeep(withNormalizedNewlines);
   const cleanedArtifacts = decodedEntities
     .replace(/\bamp;(?=[\s,.;:!?)}\]])/g, "")
-    .replace(/[ \t]+$/gm, "")
-    .replace(/\n{3,}/g, "\n\n");
+    .replace(/[ \t]+$/gm, "");
+  const repairedWraps = collapseBrokenWraps(cleanedArtifacts);
 
-  return cleanedArtifacts.trim();
+  return repairedWraps.trim();
 }
 
 function decodeHtmlEntity(entity: string) {

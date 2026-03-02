@@ -104,7 +104,7 @@ export function detectSubproblemLabels(statement: string) {
   const labels: string[] = [];
 
   for (const line of lines) {
-    const match = line.match(/^\s*\(?([a-z])[\).]\s*/i);
+    const match = line.match(/^\s*\(?([a-z])[).]\s*/i);
     if (!match?.[1]) {
       continue;
     }
@@ -127,7 +127,15 @@ export function parseSubproblemSections(input: {
 }) {
   const fromStructure = parseSubproblemSectionsFromStructure(input.statementStructure);
   if (fromStructure.parts.length >= 2) {
-    return fromStructure;
+    if (fromStructure.sharedIntro.length > 0) {
+      return fromStructure;
+    }
+
+    const fromStatement = parseSubproblemSectionsFromStatement(input.statement);
+    return {
+      sharedIntro: fromStatement.sharedIntro,
+      parts: fromStructure.parts,
+    };
   }
 
   return parseSubproblemSectionsFromStatement(input.statement);
@@ -174,7 +182,7 @@ function parseSubproblemSectionsFromStatement(statement: string) {
   let active: { label: string; lines: string[] } | null = null;
 
   for (const line of lines) {
-    const match = line.match(/^\s*\(?([a-z])[\).]\s*(.*)$/i);
+    const match = line.match(/^\s*\(?([a-z])[).]\s*(.*)$/i);
     if (match?.[1]) {
       const label = normalizeLabel(match[1]);
       if (!seen[label]) {
