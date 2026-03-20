@@ -131,14 +131,30 @@ export function parseSubproblemSections(input: {
       return fromStructure;
     }
 
-    const fromStatement = parseSubproblemSectionsFromStatement(input.statement);
+    const fromStatementSharedIntro = extractSharedIntroFromStatement(input.statement);
     return {
-      sharedIntro: fromStatement.sharedIntro,
+      sharedIntro: fromStatementSharedIntro,
       parts: fromStructure.parts,
     };
   }
 
   return parseSubproblemSectionsFromStatement(input.statement);
+}
+
+function extractSharedIntroFromStatement(statement: string) {
+  const lines = statement.replace(/\r\n?/g, "\n").split("\n");
+  const sharedIntroLines: string[] = [];
+
+  for (const line of lines) {
+    const match = line.match(/^\s*\(?([a-z])[).]\s*(.*)$/i);
+    if (match?.[1]) {
+      break;
+    }
+
+    sharedIntroLines.push(line.trimEnd());
+  }
+
+  return sharedIntroLines.join("\n").trim();
 }
 
 function parseSubproblemSectionsFromStructure(raw: unknown) {

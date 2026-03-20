@@ -76,16 +76,19 @@ async function invokeMutation<TName extends keyof MutationInputByName>(
   mutationName: TName,
   input: MutationInputByName[TName],
 ) {
-  await mutateWithReplicache(async (replicache) => {
-    const mutation = (
-      replicache.mutate as Record<string, (args: unknown) => Promise<void>>
-    )[mutationName];
+  await mutateWithReplicache({
+    userId: input.userId,
+    mutate: async (replicache) => {
+      const mutation = (
+        replicache.mutate as Record<string, (args: unknown) => Promise<void>>
+      )[mutationName];
 
-    if (typeof mutation !== "function") {
-      throw new Error(`Unknown local mutation: ${String(mutationName)}`);
-    }
+      if (typeof mutation !== "function") {
+        throw new Error(`Unknown local mutation: ${String(mutationName)}`);
+      }
 
-    await mutation(input);
+      await mutation(input);
+    },
   });
 }
 

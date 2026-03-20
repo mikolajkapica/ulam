@@ -1,15 +1,13 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema, type AppDbExecutor } from "$lib/server/db";
 
 export async function deleteSheetDependenciesForUser(input: {
   userId: string;
   sheetIds: string[];
-}) {
+}, db: AppDbExecutor = getDb()) {
   if (input.sheetIds.length === 0) {
     return;
   }
-
-  const db = getDb();
 
   await db
     .delete(schema.problems)

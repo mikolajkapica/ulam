@@ -1,4 +1,4 @@
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema, type AppDbExecutor } from "$lib/server/db";
 import { eq } from "drizzle-orm";
 import { getDefaultUserSettings } from "$lib/features/settings/shared/defaults";
 import {
@@ -13,7 +13,7 @@ import type {
 export async function updateUserSettingsByUserId(
   userId: string,
   input: UpdateUserSettingsInput,
-  db = getDb(),
+  db: AppDbExecutor = getDb(),
 ) {
   const patch = pickDefined(input);
   if (!hasChanges(patch)) {
@@ -31,7 +31,7 @@ export async function updateUserSettingsByUserId(
 
 export async function getUserSettingsByUserId(
   userId: string,
-  db = getDb(),
+  db: AppDbExecutor = getDb(),
 ): Promise<UserSettingsRecord | null> {
   return (
     (await db
@@ -44,7 +44,7 @@ export async function getUserSettingsByUserId(
 
 export async function getOrDefaultUserSettingsByUserId(
   userId: string,
-  db = getDb(),
+  db: AppDbExecutor = getDb(),
 ): Promise<UserSettingsRecord> {
   return (await getUserSettingsByUserId(userId, db)) ??
     getDefaultUserSettings(userId);

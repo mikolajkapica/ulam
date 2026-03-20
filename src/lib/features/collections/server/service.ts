@@ -1,6 +1,6 @@
 import { and, eq, inArray, like, or } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema, type AppDbExecutor } from "$lib/server/db";
 import {
   buildCollectionPath,
   replacePathPrefix,
@@ -15,8 +15,10 @@ function isCollectionPathConflictError(err: unknown) {
   );
 }
 
-async function getCollectionByIdForUser(input: { userId: string; id: string }) {
-  const db = getDb();
+async function getCollectionByIdForUser(
+  input: { userId: string; id: string },
+  db: AppDbExecutor = getDb(),
+) {
   return db
     .select()
     .from(schema.collections)
@@ -32,8 +34,7 @@ async function getCollectionByIdForUser(input: { userId: string; id: string }) {
 async function getCollectionByPathForUser(input: {
   userId: string;
   path: string;
-}) {
-  const db = getDb();
+}, db: AppDbExecutor = getDb()) {
   return db
     .select()
     .from(schema.collections)
@@ -59,12 +60,12 @@ export async function createCollectionForUser(input: {
   parentPath: string;
   colorHue: number;
   createdAt: number;
-}) {
+}, db: AppDbExecutor = getDb()) {
   if (input.parentPath) {
     const parent = await getCollectionByPathForUser({
       userId: input.userId,
       path: input.parentPath,
-    });
+    }, db);
 
     if (!parent) {
       throw error(404, "Parent collection not found");
@@ -77,13 +78,12 @@ export async function createCollectionForUser(input: {
   const conflicting = await getCollectionByPathForUser({
     userId: input.userId,
     path,
-  });
+  }, db);
   if (conflicting) {
     throw error(409, `Collection path "${path}" already exists`);
   }
 
   try {
-    const db = getDb();
     await db.insert(schema.collections).values({
       id,
       userId: input.userId,
@@ -107,11 +107,11 @@ export async function updateCollectionForUser(input: {
   newName?: string;
   newParentPath?: string;
   newColorHue?: number;
-}) {
+}, db: AppDbExecutor = getDb()) {
   const collection = await getCollectionByIdForUser({
     userId: input.userId,
     id: input.id,
-  });
+  }, db);
 
   if (!collection) {
     throw error(404, "Collection not found");
@@ -144,7 +144,7 @@ export async function updateCollectionForUser(input: {
       const parent = await getCollectionByPathForUser({
         userId: input.userId,
         path: input.newParentPath,
-      });
+      }, db);
       if (!parent) {
         throw error(404, "Parent collection not found");
       }
@@ -158,13 +158,12 @@ export async function updateCollectionForUser(input: {
       const conflicting = await getCollectionByPathForUser({
         userId: input.userId,
         path: pathUpdatePlan.nextPath,
-      });
+      }, db);
 
       if (conflicting && conflicting.id !== collection.id) {
         throw error(409, `Collection path "${pathUpdatePlan.nextPath}" already exists`);
       }
 
-      const db = getDb();
       const descendants = await db
         .select({ id: schema.collections.id, path: schema.collections.path })
         .from(schema.collections)
@@ -196,7 +195,6 @@ export async function updateCollectionForUser(input: {
   }
 
   try {
-    const db = getDb();
     await db
       .update(schema.collections)
       .set(patch)
@@ -227,16 +225,18 @@ export async function updateCollectionForUser(input: {
   }
 }
 
-export async function deleteCollectionForUser(userId: string, id: string) {
-  const collection = await getCollectionByIdForUser({ userId, id });
+export async function deleteCollectionForUser(
+  userId: string,
+  id: string,
+  db: AppDbExecutor = getDb(),
+) {
+  const collection = await getCollectionByIdForUser({ userId, id }, db);
 
   if (!collection) {
     throw error(404, "Collection not found");
   }
 
   assertMutableCollection(collection.path);
-
-  const db = getDb();
 
   const subtreeCollections = await db
     .select({ id: schema.collections.id })
@@ -267,7 +267,7 @@ export async function deleteCollectionForUser(userId: string, id: string) {
     );
 
   const sheetIds = sheetsInSubtree.map((sheet) => sheet.id);
-  await deleteSheetDependenciesForUser({ userId, sheetIds });
+  await deleteSheetDependenciesForUser({ userId, sheetIds }, db);
 
   if (sheetIds.length > 0) {
     await db

@@ -188,7 +188,7 @@ export const problemUpdateUserSolutionArgsSchema = v.object({
 export const problemUpdateUserDrawingArgsSchema = v.object({
   userId: v.string(),
   id: v.string(),
-  userDrawing: v.array(jsonValueSchema),
+  userDrawing: v.array(v.unknown()),
 });
 
 export const problemUpdateInputModeArgsSchema = v.object({

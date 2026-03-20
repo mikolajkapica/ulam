@@ -13,7 +13,10 @@ import {
   parseUserSettingsRecord,
   userSettingsKey,
 } from "$lib/mutators";
-import { getReplicache } from "$lib/features/sync/client/runner";
+import {
+  getActiveReplicacheUserId,
+  getReplicache,
+} from "$lib/features/sync/client/runner";
 import {
   buildCollectionPathCache,
   isDirectDescendantPath,
@@ -22,16 +25,17 @@ import {
 } from "$lib/features/sync/client/repository.helpers";
 import { selectSheetProblemGroups } from "$lib/features/sync/client/repository.selectors";
 
-async function queryReplicache<T>(
-  fallback: T,
-  body: (tx: ReadTransaction) => Promise<T>,
-): Promise<T> {
+async function queryReplicache<T>(input: {
+  userId: string;
+  fallback: T;
+  body: (tx: ReadTransaction) => Promise<T>;
+}): Promise<T> {
   const replicache = getReplicache();
-  if (!replicache) {
-    return fallback;
+  if (!replicache || getActiveReplicacheUserId() !== input.userId) {
+    return input.fallback;
   }
 
-  return replicache.query(body);
+  return replicache.query(input.body);
 }
 
 function normalizeSubscriptionOptions<T>(
@@ -46,13 +50,14 @@ function normalizeSubscriptionOptions<T>(
 }
 
 function subscribeReplicache<T>(input: {
+  userId: string;
   fallback: T;
   body: (tx: ReadTransaction) => Promise<T>;
   options: LocalSubscriptionOptions<T>;
 }) {
   const options = normalizeSubscriptionOptions(input.options);
   const replicache = getReplicache();
-  if (!replicache) {
+  if (!replicache || getActiveReplicacheUserId() !== input.userId) {
     options.onData(input.fallback);
     return () => {
       options.onDone?.();
@@ -293,19 +298,26 @@ export async function querySettingsTx(
   return row;
 }
 
-export async function getCollectionsForUserLocal(_userId: string) {
-  return queryReplicache([], queryCollectionsTx);
+export async function getCollectionsForUserLocal(userId: string) {
+  return queryReplicache({
+    userId,
+    fallback: [],
+    body: queryCollectionsTx,
+  });
 }
 
 export async function getCollectionWorkspaceLocal(input: {
   userId: string;
   collectionPath: string;
 }) {
-  return queryReplicache(null, (tx) =>
-    queryCollectionWorkspaceTx(tx, {
-      collectionPath: input.collectionPath,
-    })
-  );
+  return queryReplicache({
+    userId: input.userId,
+    fallback: null,
+    body: (tx) =>
+      queryCollectionWorkspaceTx(tx, {
+        collectionPath: input.collectionPath,
+      }),
+  });
 }
 
 export async function getSheetLayoutLocal(input: {
@@ -313,12 +325,15 @@ export async function getSheetLayoutLocal(input: {
   collectionPath: string;
   sheetSlug: string;
 }) {
-  return queryReplicache(null, (tx) =>
-    querySheetLayoutTx(tx, {
-      collectionPath: input.collectionPath,
-      sheetSlug: input.sheetSlug,
-    })
-  );
+  return queryReplicache({
+    userId: input.userId,
+    fallback: null,
+    body: (tx) =>
+      querySheetLayoutTx(tx, {
+        collectionPath: input.collectionPath,
+        sheetSlug: input.sheetSlug,
+      }),
+  });
 }
 
 export async function getSheetPageLocal(input: {
@@ -326,12 +341,15 @@ export async function getSheetPageLocal(input: {
   collectionPath: string;
   sheetSlug: string;
 }) {
-  return queryReplicache(null, (tx) =>
-    querySheetPageTx(tx, {
-      collectionPath: input.collectionPath,
-      sheetSlug: input.sheetSlug,
-    })
-  );
+  return queryReplicache({
+    userId: input.userId,
+    fallback: null,
+    body: (tx) =>
+      querySheetPageTx(tx, {
+        collectionPath: input.collectionPath,
+        sheetSlug: input.sheetSlug,
+      }),
+  });
 }
 
 export async function getProblemPageLocal(input: {
@@ -340,13 +358,19 @@ export async function getProblemPageLocal(input: {
   sheetSlug: string;
   problemId: string;
 }) {
-  return queryReplicache(null, (tx) => queryProblemPageTx(tx, input));
+  return queryReplicache({
+    userId: input.userId,
+    fallback: null,
+    body: (tx) => queryProblemPageTx(tx, input),
+  });
 }
 
 export async function getUserSettingsLocal(userId: string) {
-  return queryReplicache(getDefaultUserSettings(userId), (tx) =>
-    querySettingsTx(tx, { userId })
-  );
+  return queryReplicache({
+    userId,
+    fallback: getDefaultUserSettings(userId),
+    body: (tx) => querySettingsTx(tx, { userId }),
+  });
 }
 
 export function subscribeCollectionsForUserLocal(
@@ -355,6 +379,7 @@ export function subscribeCollectionsForUserLocal(
   } & LocalSubscriptionOptions<Awaited<ReturnType<typeof queryCollectionsTx>>>,
 ) {
   return subscribeReplicache({
+    userId: input.userId,
     fallback: [],
     body: queryCollectionsTx,
     options: input,
@@ -368,6 +393,7 @@ export function subscribeCollectionWorkspaceLocal(
   } & LocalSubscriptionOptions<Awaited<ReturnType<typeof queryCollectionWorkspaceTx>>>,
 ) {
   return subscribeReplicache({
+    userId: input.userId,
     fallback: null,
     body: (tx) =>
       queryCollectionWorkspaceTx(tx, {
@@ -385,6 +411,7 @@ export function subscribeSheetLayoutLocal(
   } & LocalSubscriptionOptions<Awaited<ReturnType<typeof querySheetLayoutTx>>>,
 ) {
   return subscribeReplicache({
+    userId: input.userId,
     fallback: null,
     body: (tx) =>
       querySheetLayoutTx(tx, {
@@ -403,6 +430,7 @@ export function subscribeSheetPageLocal(
   } & LocalSubscriptionOptions<Awaited<ReturnType<typeof querySheetPageTx>>>,
 ) {
   return subscribeReplicache({
+    userId: input.userId,
     fallback: null,
     body: (tx) =>
       querySheetPageTx(tx, {
@@ -422,6 +450,7 @@ export function subscribeProblemPageLocal(
   } & LocalSubscriptionOptions<Awaited<ReturnType<typeof queryProblemPageTx>>>,
 ) {
   return subscribeReplicache({
+    userId: input.userId,
     fallback: null,
     body: (tx) => queryProblemPageTx(tx, input),
     options: input,
@@ -434,6 +463,7 @@ export function subscribeUserSettingsLocal(
   } & LocalSubscriptionOptions<Awaited<ReturnType<typeof querySettingsTx>>>,
 ) {
   return subscribeReplicache({
+    userId: input.userId,
     fallback: getDefaultUserSettings(input.userId),
     body: (tx) => querySettingsTx(tx, { userId: input.userId }),
     options: input,

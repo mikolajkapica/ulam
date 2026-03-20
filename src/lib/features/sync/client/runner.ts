@@ -24,10 +24,20 @@ const REPLICACHE_PULL_INTERVAL_MS = 30_000;
 const REPLICACHE_PUSH_DELAY_MS = 500;
 
 let activeUserId: string | null = null;
+let desiredUserId: string | null = null;
 let rep: Replicache<UlamMutators> | null = null;
 let metaSubscriptionStop: (() => void) | null = null;
 let syncInProgress = false;
 let suppressPendingRefreshUntilMetaChange = false;
+let syncGeneration = 0;
+let lifecycleQueue = Promise.resolve();
+
+class SyncLifecycleAbortError extends Error {
+  constructor() {
+    super("Sync lifecycle changed");
+    this.name = "SyncLifecycleAbortError";
+  }
+}
 
 function toNullableVersion(value: unknown): number | null {
   return typeof value === "number" ? value : null;
@@ -84,6 +94,26 @@ async function setStatus(status: SyncStatus, error: string | null = null) {
 
 export function getReplicache() {
   return rep;
+}
+
+export function getActiveReplicacheUserId() {
+  return activeUserId;
+}
+
+function queueLifecycleTask<T>(task: () => Promise<T>) {
+  const nextTask = lifecycleQueue.then(task, task);
+  lifecycleQueue = nextTask.then(
+    () => undefined,
+    () => undefined,
+  );
+
+  return nextTask;
+}
+
+function assertActiveGeneration(expectedGeneration: number) {
+  if (expectedGeneration !== syncGeneration) {
+    throw new SyncLifecycleAbortError();
+  }
 }
 
 async function refreshPendingMutationCount(input: { force?: boolean } = {}) {
@@ -153,6 +183,7 @@ function attachMetaSubscription(instance: Replicache<UlamMutators>) {
 
 async function closeReplicache() {
   stopMetaSubscription();
+  activeUserId = null;
   syncInProgress = false;
   suppressPendingRefreshUntilMetaChange = false;
   clearSyncMetaVersions();
@@ -212,8 +243,16 @@ async function createReplicacheForUser(userId: string) {
     }
 
     void (async () => {
-      await closeReplicache();
-      await ensureReplicache(userId);
+      const expectedGeneration = syncGeneration;
+
+      try {
+        await closeReplicache();
+        await ensureReplicache(userId, expectedGeneration);
+      } catch (error) {
+        if (!(error instanceof SyncLifecycleAbortError)) {
+          console.error("[replicache] client recovery failed", error);
+        }
+      }
     })();
   };
 
@@ -227,27 +266,53 @@ async function createReplicacheForUser(userId: string) {
   return instance;
 }
 
-async function ensureReplicache(userId: string) {
-  if (rep && activeUserId === userId) {
-    return rep;
-  }
+async function ensureReplicache(
+  userId: string,
+  expectedGeneration = syncGeneration,
+) {
+  return queueLifecycleTask(async () => {
+    assertActiveGeneration(expectedGeneration);
 
-  await closeReplicache();
+    if (rep && activeUserId === userId) {
+      return rep;
+    }
 
-  const instance = await createReplicacheForUser(userId);
-  rep = instance;
-  activeUserId = userId;
+    await closeReplicache();
+    assertActiveGeneration(expectedGeneration);
 
-  return instance;
+    const instance = await createReplicacheForUser(userId);
+    if (expectedGeneration !== syncGeneration) {
+      await instance.close();
+      throw new SyncLifecycleAbortError();
+    }
+
+    rep = instance;
+    activeUserId = userId;
+
+    return instance;
+  });
 }
 
-export async function syncNow(userId?: string) {
+export async function syncNow(
+  userId?: string,
+  expectedGeneration = syncGeneration,
+) {
   const effectiveUserId = userId ?? activeUserId;
   if (!browser || !effectiveUserId) {
     return;
   }
 
-  const instance = await ensureReplicache(effectiveUserId);
+  let instance: Replicache<UlamMutators>;
+  try {
+    instance = await ensureReplicache(effectiveUserId, expectedGeneration);
+    assertActiveGeneration(expectedGeneration);
+  } catch (error) {
+    if (error instanceof SyncLifecycleAbortError) {
+      return;
+    }
+
+    throw error;
+  }
 
   if (!navigator.onLine) {
     await setStatus("offline");
@@ -259,10 +324,15 @@ export async function syncNow(userId?: string) {
   try {
     await instance.push({ now: true });
     await instance.pull({ now: true });
+    assertActiveGeneration(expectedGeneration);
     await refreshPendingMutationCount({ force: true });
     setLastSyncAt(Date.now());
     await setStatus(instance.online ? "idle" : "offline");
   } catch (error) {
+    if (error instanceof SyncLifecycleAbortError) {
+      return;
+    }
+
     const message = error instanceof Error ? error.message : String(error);
 
     if (message.includes("Authentication required") || message.includes("401")) {
@@ -325,18 +395,38 @@ export function startSync(userId: string) {
   }
 
   rememberUserId(userId);
+  desiredUserId = userId;
+  const expectedGeneration = ++syncGeneration;
   attachListeners();
 
   void (async () => {
-    await ensureReplicache(userId);
-    await syncNow(userId);
+    try {
+      await ensureReplicache(userId, expectedGeneration);
+      await syncNow(userId, expectedGeneration);
+    } catch (error) {
+      if (!(error instanceof SyncLifecycleAbortError)) {
+        console.error("[replicache] startSync failed", error);
+      }
+    }
   })();
 }
 
 export async function stopSync() {
+  const expectedGeneration = ++syncGeneration;
+  desiredUserId = null;
   detachListeners();
-  activeUserId = null;
-  await closeReplicache();
+  await queueLifecycleTask(async () => {
+    if (expectedGeneration !== syncGeneration) {
+      return;
+    }
+
+    await closeReplicache();
+  });
+
+  if (expectedGeneration !== syncGeneration) {
+    return;
+  }
+
   await setStatus(
     typeof navigator !== "undefined" && navigator.onLine ? "idle" : "offline",
     null,
@@ -344,12 +434,22 @@ export async function stopSync() {
 }
 
 export async function mutateWithReplicache(
-  mutate: (replicache: Replicache<UlamMutators>) => Promise<void>,
+  input: {
+    userId: string;
+    mutate: (replicache: Replicache<UlamMutators>) => Promise<void>;
+  },
 ) {
-  if (!activeUserId) {
-    throw new Error("Cannot mutate before sync is started");
+  if (desiredUserId !== input.userId && activeUserId !== input.userId) {
+    throw new Error("Cannot mutate before sync is started for this user");
   }
 
-  const instance = await ensureReplicache(activeUserId);
-  await mutate(instance);
+  const expectedGeneration = syncGeneration;
+  const instance = await ensureReplicache(input.userId, expectedGeneration);
+  assertActiveGeneration(expectedGeneration);
+
+  if (activeUserId !== input.userId) {
+    throw new Error("Sync switched users before mutation completed");
+  }
+
+  await input.mutate(instance);
 }

@@ -540,6 +540,7 @@ async function processSingleUploadExtraction(input: {
   upload: UploadRecord;
   uploads: R2Bucket;
   scheduleTask: BackgroundRunner;
+  scheduleProblemSolving: boolean;
 }) {
   let retryCount = input.upload.retryCount;
 
@@ -574,13 +575,15 @@ async function processSingleUploadExtraction(input: {
         problems: extracted,
       });
 
-      await scheduleProblemSolvingTasks({
-        userId: input.userId,
-        problemIdsWithStatements: extracted.filter((problem) =>
-          insertedProblemIds.includes(problem.id),
-        ),
-        scheduleTask: input.scheduleTask,
-      });
+      if (input.scheduleProblemSolving) {
+        await scheduleProblemSolvingTasks({
+          userId: input.userId,
+          problemIdsWithStatements: extracted.filter((problem) =>
+            insertedProblemIds.includes(problem.id),
+          ),
+          scheduleTask: input.scheduleTask,
+        });
+      }
 
       await setUploadRetryCount({
         userId: input.userId,
@@ -622,6 +625,7 @@ export async function processSheetExtraction(
   userId: string,
   uploadId?: string,
   runInBackground?: BackgroundRunner,
+  scheduleProblemSolving = true,
 ) {
   const scheduleTask: BackgroundRunner =
     runInBackground ??
@@ -647,6 +651,7 @@ export async function processSheetExtraction(
         upload: uploadRecord,
         uploads,
         scheduleTask,
+        scheduleProblemSolving,
       });
     }
 

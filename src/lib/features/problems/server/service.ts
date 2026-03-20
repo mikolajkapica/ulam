@@ -6,7 +6,7 @@ import {
   SUBMISSION_MODE,
   type SubmissionMode,
 } from "$lib/domain";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema, type AppDbExecutor } from "$lib/server/db";
 import { structuredLLMCall } from "$lib/server/llm";
 import { processSheetExtraction } from "$lib/features/problems/server/processing";
 import { processProblemSolvingForUser } from "$lib/features/problems/server/processing";
@@ -17,6 +17,7 @@ import {
 } from "$lib/features/problems/server/contracts";
 import { buildCheckAnswerPrompt } from "$lib/features/problems/server/prompts";
 import { shouldOverrideCorrectVerdict } from "$lib/features/problems/server/grading-policy";
+import { sanitizePersistedDrawing } from "$lib/features/problems/shared/drawing-payload";
 
 async function updateProblemForUser(input: {
   userId: string;
@@ -27,8 +28,7 @@ async function updateProblemForUser(input: {
       "userSolution" | "userDrawing" | "lastInputMode" | "drawingBoardHeight"
     >
   >;
-}) {
-  const db = getDb();
+}, db: AppDbExecutor = getDb()) {
   const existingProblem = await db
     .select({ id: schema.problems.id })
     .from(schema.problems)
@@ -176,43 +176,43 @@ export async function updateProblemUserSolutionForUser(input: {
   userId: string;
   id: string;
   userSolution: string;
-}) {
+}, db: AppDbExecutor = getDb()) {
   await updateProblemForUser({
     userId: input.userId,
     id: input.id,
     patch: { userSolution: input.userSolution },
-  });
+  }, db);
 }
 
 export async function updateProblemUserDrawingForUser(input: {
   userId: string;
   id: string;
   userDrawing: unknown[];
-}) {
+}, db: AppDbExecutor = getDb()) {
   await updateProblemForUser({
     userId: input.userId,
     id: input.id,
-    patch: { userDrawing: input.userDrawing },
-  });
+    patch: { userDrawing: sanitizePersistedDrawing(input.userDrawing) },
+  }, db);
 }
 
 export async function updateProblemInputModeForUser(input: {
   userId: string;
   id: string;
   inputMode: SubmissionMode;
-}) {
+}, db: AppDbExecutor = getDb()) {
   await updateProblemForUser({
     userId: input.userId,
     id: input.id,
     patch: { lastInputMode: input.inputMode },
-  });
+  }, db);
 }
 
 export async function updateProblemDrawingBoardHeightForUser(input: {
   userId: string;
   id: string;
   drawingBoardHeight: number;
-}) {
+}, db: AppDbExecutor = getDb()) {
   const normalizedHeight = Math.max(
     360,
     Math.min(900, Math.round(input.drawingBoardHeight)),
@@ -222,7 +222,7 @@ export async function updateProblemDrawingBoardHeightForUser(input: {
     userId: input.userId,
     id: input.id,
     patch: { drawingBoardHeight: normalizedHeight },
-  });
+  }, db);
 }
 
 export async function extractProblemsForUser(input: {
@@ -234,7 +234,6 @@ export async function extractProblemsForUser(input: {
   processAfterUpload?: boolean;
   processCurrentUploadOnly?: boolean;
   uploads: R2Bucket;
-  runInBackground: (task: Promise<void>) => Promise<void>;
 }) {
   await assertSheetOwned({ userId: input.userId, sheetId: input.sheetId });
 
@@ -265,14 +264,13 @@ export async function extractProblemsForUser(input: {
     const targetUploadId = input.processCurrentUploadOnly
       ? uploadId
       : undefined;
-    await input.runInBackground(
-      processSheetExtraction(
-        input.sheetId,
-        input.uploads,
-        input.userId,
-        targetUploadId,
-        input.runInBackground,
-      ),
+    await processSheetExtraction(
+      input.sheetId,
+      input.uploads,
+      input.userId,
+      targetUploadId,
+      undefined,
+      false,
     );
   }
 
@@ -284,7 +282,6 @@ export async function retryUploadExtractionForUser(input: {
   sheetId: string;
   uploadId: string;
   uploads: R2Bucket;
-  runInBackground: (task: Promise<void>) => Promise<void>;
 }) {
   await assertSheetOwned({ userId: input.userId, sheetId: input.sheetId });
   await assertUploadOwned({
@@ -295,14 +292,13 @@ export async function retryUploadExtractionForUser(input: {
 
   await setSheetProcessingState({ userId: input.userId, sheetId: input.sheetId });
 
-  await input.runInBackground(
-    processSheetExtraction(
-      input.sheetId,
-      input.uploads,
-      input.userId,
-      input.uploadId,
-      input.runInBackground,
-    ),
+  await processSheetExtraction(
+    input.sheetId,
+    input.uploads,
+    input.userId,
+    input.uploadId,
+    undefined,
+    false,
   );
 
   return { success: true };
@@ -311,7 +307,6 @@ export async function retryUploadExtractionForUser(input: {
 export async function retryProblemResponseForUser(input: {
   userId: string;
   problemId: string;
-  runInBackground: (task: Promise<void>) => Promise<void>;
 }) {
   const problem = await assertProblemOwned({
     userId: input.userId,
@@ -336,13 +331,41 @@ export async function retryProblemResponseForUser(input: {
       ),
     );
 
-  await input.runInBackground(
-    processProblemSolvingForUser({
-      userId: input.userId,
-      problemId: input.problemId,
-      statement: problem.statement,
-    }),
-  );
+  await processProblemSolvingForUser({
+    userId: input.userId,
+    problemId: input.problemId,
+    statement: problem.statement,
+  });
+
+  return { success: true };
+}
+
+export async function startProblemResponseForUser(input: {
+  userId: string;
+  problemId: string;
+}) {
+  const problem = await assertProblemOwned({
+    userId: input.userId,
+    problemId: input.problemId,
+  });
+
+  if (problem.state === PROBLEM_STATE.SOLVED) {
+    return { success: true };
+  }
+
+  if (problem.state === PROBLEM_STATE.SOLVING) {
+    return { success: true };
+  }
+
+  if (problem.state !== PROBLEM_STATE.PENDING) {
+    throw error(409, "Problem cannot be started in its current state.");
+  }
+
+  await processProblemSolvingForUser({
+    userId: input.userId,
+    problemId: input.problemId,
+    statement: problem.statement,
+  });
 
   return { success: true };
 }

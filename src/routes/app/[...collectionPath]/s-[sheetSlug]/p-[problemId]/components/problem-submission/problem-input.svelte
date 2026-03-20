@@ -17,11 +17,13 @@
     userSolution = $bindable(""),
     drawingStrokes = $bindable<Stroke[]>([]),
     inputHeight = $bindable(500),
+    isDrawingInteracting = $bindable(false),
   }: {
     inputMode?: SubmissionMode;
     userSolution?: string;
     drawingStrokes?: Stroke[];
     inputHeight?: number;
+    isDrawingInteracting?: boolean;
   } = $props();
 
   const MIN_INPUT_HEIGHT = 360;
@@ -128,7 +130,10 @@
       class="m-0 p-0 border-none shadow-none flex-1 relative h-full"
     >
       <div class="h-full w-full">
-        <HandwritingInput bind:strokes={drawingStrokes} />
+        <HandwritingInput
+          bind:strokes={drawingStrokes}
+          bind:isInteracting={isDrawingInteracting}
+        />
       </div>
     </TabsContent>
   </Tabs>

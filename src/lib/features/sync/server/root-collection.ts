@@ -1,11 +1,12 @@
 import { and, eq } from "drizzle-orm";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema, type AppDbExecutor } from "$lib/server/db";
 
 const ROOT_COLLECTION_PATH = "";
 
-export async function ensureRootCollectionForUser(userId: string) {
-  const db = getDb();
-
+export async function ensureRootCollectionForUser(
+  userId: string,
+  db: AppDbExecutor = getDb(),
+) {
   await db
     .insert(schema.collections)
     .values({

@@ -15,6 +15,7 @@ import {
   parsePayload,
   validateRequestVersions,
 } from "$lib/features/sync/server/http";
+import { getDb } from "$lib/server/db";
 
 const mutationSchema = v.object({
   id: v.number(),
@@ -66,6 +67,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   }
 
   const pushRequest = parsedPayload.output;
+  const db = getDb();
   const versionError = validateRequestVersions({
     requestVersion: pushRequest.pushVersion,
     expectedRequestVersion: 1,
@@ -78,25 +80,90 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
   for (const mutation of pushRequest.mutations) {
     const nextMutation = mutation as MutationV1;
-    const lastMutationId = await getLastMutationIdForClient({
-      userId,
-      clientId: nextMutation.clientID,
-    });
+    try {
+      const outcome = await db.transaction(async (tx) => {
+        const lastMutationId = await getLastMutationIdForClient({
+          userId,
+          clientId: nextMutation.clientID,
+          db: tx,
+        });
+        const expectedMutationId = lastMutationId + 1;
 
-    if (nextMutation.id < lastMutationId + 1) {
-      continue;
-    }
+        if (nextMutation.id < expectedMutationId) {
+          return {
+            type: "already-processed" as const,
+          };
+        }
 
-    if (nextMutation.id > lastMutationId + 1) {
-      const isLikelyClientStateMissingOnServer =
-        lastMutationId === 0 && nextMutation.id > 1;
-      if (isLikelyClientStateMissingOnServer) {
+        if (nextMutation.id > expectedMutationId) {
+          return {
+            type:
+              lastMutationId === 0 && nextMutation.id > 1
+                ? ("client-state-not-found" as const)
+                : ("out-of-order" as const),
+            expectedMutationId,
+          };
+        }
+
+        if (!isKnownMutationName(nextMutation.name)) {
+          await setLastMutationIdForClient({
+            userId,
+            clientId: nextMutation.clientID,
+            lastMutationId: nextMutation.id,
+            db: tx,
+          });
+          return {
+            type: "unknown-mutation" as const,
+          };
+        }
+
+        try {
+          await applyReplicacheMutationForUser({
+            userId,
+            mutation: nextMutation,
+            db: tx,
+          });
+        } catch (mutationError) {
+          if (!isPermanentMutationError(mutationError)) {
+            throw mutationError;
+          }
+
+          await setLastMutationIdForClient({
+            userId,
+            clientId: nextMutation.clientID,
+            lastMutationId: nextMutation.id,
+            db: tx,
+          });
+
+          return {
+            type: "permanent-error" as const,
+            error: mutationError,
+          };
+        }
+
+        await setLastMutationIdForClient({
+          userId,
+          clientId: nextMutation.clientID,
+          lastMutationId: nextMutation.id,
+          db: tx,
+        });
+
+        return {
+          type: "applied" as const,
+        };
+      });
+
+      if (outcome.type === "already-processed" || outcome.type === "applied") {
+        continue;
+      }
+
+      if (outcome.type === "client-state-not-found") {
         console.warn(
           "[replicache] Client state not found on server. Requesting client reset.",
           {
             userId,
             clientId: nextMutation.clientID,
-            expected: lastMutationId + 1,
+            expected: outcome.expectedMutationId,
             actual: nextMutation.id,
             name: nextMutation.name,
           },
@@ -107,42 +174,31 @@ export const POST: RequestHandler = async ({ request, locals }) => {
         });
       }
 
-      console.warn("[replicache] Mutation arrived out of order", {
-        userId,
-        clientId: nextMutation.clientID,
-        expected: lastMutationId + 1,
-        actual: nextMutation.id,
-        name: nextMutation.name,
-      });
-      continue;
-    }
-
-    if (!isKnownMutationName(nextMutation.name)) {
-      console.warn(
-        "[replicache] Unknown mutation. Skipping and advancing mutation ID.",
-        {
+      if (outcome.type === "out-of-order") {
+        console.warn("[replicache] Mutation arrived out of order", {
           userId,
           clientId: nextMutation.clientID,
-          mutationId: nextMutation.id,
+          expected: outcome.expectedMutationId,
+          actual: nextMutation.id,
           name: nextMutation.name,
-        },
-      );
+        });
+        continue;
+      }
 
-      await setLastMutationIdForClient({
-        userId,
-        clientId: nextMutation.clientID,
-        lastMutationId: nextMutation.id,
-      });
-      continue;
-    }
+      if (outcome.type === "unknown-mutation") {
+        console.warn(
+          "[replicache] Unknown mutation. Skipping and advancing mutation ID.",
+          {
+            userId,
+            clientId: nextMutation.clientID,
+            mutationId: nextMutation.id,
+            name: nextMutation.name,
+          },
+        );
+        continue;
+      }
 
-    try {
-      await applyReplicacheMutationForUser({
-        userId,
-        mutation: nextMutation,
-      });
-    } catch (mutationError) {
-      if (isPermanentMutationError(mutationError)) {
+      if (outcome.type === "permanent-error") {
         console.warn(
           "[replicache] Permanent mutation error. Advancing mutation ID.",
           {
@@ -150,18 +206,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
             clientId: nextMutation.clientID,
             mutationId: nextMutation.id,
             name: nextMutation.name,
-            error: mutationError,
+            error: outcome.error,
           },
         );
-
-        await setLastMutationIdForClient({
-          userId,
-          clientId: nextMutation.clientID,
-          lastMutationId: nextMutation.id,
-        });
         continue;
       }
-
+    } catch (mutationError) {
       console.error(
         "[replicache] Transient mutation failure. Returning non-200.",
         {
@@ -180,12 +230,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
         { status: 500 },
       );
     }
-
-    await setLastMutationIdForClient({
-      userId,
-      clientId: nextMutation.clientID,
-      lastMutationId: nextMutation.id,
-    });
   }
 
   return json({});

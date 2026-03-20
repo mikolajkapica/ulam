@@ -2,6 +2,8 @@ import type { ProblemStatementStructure } from "$lib/server/db/schema/learning";
 
 type PersistedOcrImage = ProblemStatementStructure["images"][number];
 
+const WRAP_REPAIR_MAX_LENGTH = 50_000;
+
 function isStructuralLine(line: string) {
   const trimmed = line.trim();
   if (!trimmed) {
@@ -15,7 +17,7 @@ function isStructuralLine(line: string) {
     /^>\s?/.test(trimmed) ||
     /^```/.test(trimmed) ||
     /^\$\$/.test(trimmed) ||
-    /^!\[[^\]]*\]\([^)]+\)/.test(trimmed) ||
+    /^!\[[^\]]*]\([^)]+\)/.test(trimmed) ||
     /^<img\b/i.test(trimmed) ||
     /^\|.*\|$/.test(trimmed) ||
     /^\\begin\{/.test(trimmed) ||
@@ -62,7 +64,7 @@ function shouldMergeAcrossBlank(previous: string, current: string) {
     return true;
   }
 
-  return /^[\p{Ll}\p{Nd}([$\\]/u.test(next);
+  return /^[a-z0-9([$\\]/.test(next);
 }
 
 function collapseBrokenWraps(value: string) {
@@ -114,6 +116,11 @@ function normalizeText(value: string) {
   const cleanedArtifacts = decodedEntities
     .replace(/\bamp;(?=[\s,.;:!?)}\]])/g, "")
     .replace(/[ \t]+$/gm, "");
+
+  if (cleanedArtifacts.length > WRAP_REPAIR_MAX_LENGTH) {
+    return cleanedArtifacts.replace(/\n{3,}/g, "\n\n").trim();
+  }
+
   const repairedWraps = collapseBrokenWraps(cleanedArtifacts);
 
   return repairedWraps.trim();

@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import { command } from "$app/server";
 import {
-  createBackgroundRunner,
   getAuthenticatedUserOrThrow,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
@@ -70,14 +69,12 @@ export const uploadSheet = command(
   }),
   withAuthenticatedUser(async ({ collectionId, files, userId }) => {
     const uploads = getUploadsBucketOrThrow();
-    const runInBackground = createBackgroundRunner();
 
     return createSheetAndExtractProblemsForUser({
       userId,
       collectionId,
       files,
       uploads,
-      runInBackground,
     });
   }),
 );

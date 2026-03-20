@@ -80,7 +80,8 @@
   let {
     _minHeight = 500,
     strokes = $bindable<Stroke[]>([]),
-  }: { _minHeight?: number; strokes?: Stroke[] } = $props();
+    isInteracting = $bindable(false),
+  }: { _minHeight?: number; strokes?: Stroke[]; isInteracting?: boolean } = $props();
 
   // Component State
   let currentStroke: Stroke | null = $state(null);
@@ -108,6 +109,14 @@
   } | null = $state(null);
 
   let svgElement: SVGSVGElement | null = $state(null);
+
+  function syncInteractionState() {
+    isInteracting =
+      activePenPointerId !== null ||
+      activeEraserPointerId !== null ||
+      handPanStart !== null ||
+      currentStroke !== null;
+  }
 
   function attachSvg(element: SVGSVGElement) {
     svgElement = element;
@@ -149,6 +158,7 @@
     if (mode !== "eraser") {
       endEraserGesture();
     }
+    syncInteractionState();
   }
 
   function snapshotStrokes(): Stroke[] {
@@ -231,11 +241,13 @@
       color: userPickedColor ? penColor : "currentColor",
       size: penSize,
     };
+    syncInteractionState();
   }
 
   function completePenStroke() {
     if (!currentStroke) {
       activePenPointerId = null;
+      syncInteractionState();
       return;
     }
 
@@ -244,11 +256,13 @@
     strokes = [...strokes, currentStroke];
     currentStroke = null;
     activePenPointerId = null;
+    syncInteractionState();
   }
 
   function cancelPenStroke() {
     currentStroke = null;
     activePenPointerId = null;
+    syncInteractionState();
   }
 
   function releasePointerCaptureSafely(pointerId: number) {
@@ -266,6 +280,7 @@
       panX: pan.x,
       panY: pan.y,
     };
+    syncInteractionState();
   }
 
   function continueHandPan(e: PointerEvent): boolean {
@@ -285,6 +300,7 @@
   function startEraserGesture(pointerId: number) {
     activeEraserPointerId = pointerId;
     eraserSessionHasHistory = false;
+    syncInteractionState();
   }
 
   function endEraserGesture(pointerId?: number) {
@@ -297,6 +313,7 @@
     }
     activeEraserPointerId = null;
     eraserSessionHasHistory = false;
+    syncInteractionState();
   }
 
   function eraseAtPoint(p: { x: number; y: number }) {
@@ -338,6 +355,7 @@
     } else if (drawMode === "hand") {
       startHandPan(e);
     }
+    syncInteractionState();
   }
 
   function handlePointerMove(e: PointerEvent) {
@@ -388,6 +406,7 @@
     }
 
     endEraserGesture(e.pointerId);
+    syncInteractionState();
   }
 
   function handlePointerCancel(e: PointerEvent) {
@@ -406,6 +425,7 @@
     }
 
     endEraserGesture(e.pointerId);
+    syncInteractionState();
   }
 
   function handleLostPointerCapture(e: PointerEvent) {
@@ -418,6 +438,7 @@
     }
 
     endEraserGesture(e.pointerId);
+    syncInteractionState();
   }
 
   function handleWindowPointerEnd(e: PointerEvent) {
@@ -430,6 +451,7 @@
     }
 
     endEraserGesture(e.pointerId);
+    syncInteractionState();
   }
 
   function handleWindowBlur() {
@@ -438,6 +460,7 @@
     }
     handPanStart = null;
     endEraserGesture();
+    syncInteractionState();
   }
 
   $effect(() => {

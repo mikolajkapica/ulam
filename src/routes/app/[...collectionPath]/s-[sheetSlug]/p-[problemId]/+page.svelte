@@ -11,7 +11,11 @@
     type ProblemState,
     type SubmissionMode,
   } from "$lib/domain";
-  import { checkAnswer, retryProblemResponse } from "$lib/features/problems/api.remote";
+  import {
+    checkAnswer,
+    retryProblemResponse,
+    startProblemResponse,
+  } from "$lib/features/problems/api.remote";
   import {
     getProblemPageLocal,
     rememberedUserId,
@@ -80,6 +84,7 @@
   let showProblemUnavailable = $state(false);
   let problemUnavailableTimer: ReturnType<typeof setTimeout> | null = null;
   let lastProblemLookupKey = $state<string | null>(null);
+  let startedSolveProblemId = $state<string | null>(null);
 
   function clearProblemUnavailableTimer() {
     if (problemUnavailableTimer) {
@@ -114,6 +119,7 @@
       subproblemInputModesByLabel = {};
       subproblemDrawingBoardHeightsByLabel = {};
       hydratedSubproblemSignature = null;
+      startedSolveProblemId = null;
     }
 
     if (!userId) {
@@ -422,6 +428,38 @@
     }
 
     return null;
+  });
+
+  $effect(() => {
+    if (!userId || !problem) {
+      return;
+    }
+
+    if (problem.state !== PROBLEM_STATE.PENDING) {
+      if (startedSolveProblemId === problem.id) {
+        startedSolveProblemId = null;
+      }
+      return;
+    }
+
+    if (syncState.status === "offline") {
+      return;
+    }
+
+    if (startedSolveProblemId === problem.id) {
+      return;
+    }
+
+    const pendingProblemId = problem.id;
+    startedSolveProblemId = pendingProblemId;
+
+    void runRemoteAction({
+      action: () => startProblemResponse({ problemId: pendingProblemId }),
+      errorMessage: "Failed to start solving this problem.",
+      refresh: async () => {
+        await syncNow(userId);
+      },
+    });
   });
 
   usePollingRefresh({

@@ -54,7 +54,7 @@
   }
 
   const DEFAULT_TEXT_SAVE_DEBOUNCE_MS = 350;
-  const DEFAULT_DRAWING_SAVE_DEBOUNCE_MS = 350;
+  const DEFAULT_DRAWING_SAVE_DEBOUNCE_MS = 1800;
   const DEFAULT_INPUT_MODE_SAVE_DEBOUNCE_MS = 150;
 
   type ProblemDraftSource = {
@@ -89,6 +89,7 @@
     textSaveDebounceMs?: number;
     drawingSaveDebounceMs?: number;
     inputModeSaveDebounceMs?: number;
+    isDrawingInteracting?: () => boolean;
   };
 
   type ProblemDraftState = {
@@ -105,6 +106,7 @@
     textSaveDebounceMs = DEFAULT_TEXT_SAVE_DEBOUNCE_MS,
     drawingSaveDebounceMs = DEFAULT_DRAWING_SAVE_DEBOUNCE_MS,
     inputModeSaveDebounceMs = DEFAULT_INPUT_MODE_SAVE_DEBOUNCE_MS,
+    isDrawingInteracting = () => false,
   }: {
     source: () => ProblemDraftSource;
   } & ProblemDraftSaveHandlers &
@@ -210,6 +212,13 @@
         return;
       }
 
+      if (
+        draft.inputMode === SUBMISSION_MODE.DRAW &&
+        isDrawingInteracting()
+      ) {
+        return;
+      }
+
       const problemId = activeProblemId;
       const drawingStrokes = draft.drawingStrokes;
       const saveTimeout = setTimeout(() => {
@@ -297,6 +306,8 @@
     }) => Promise<Feedback | null>;
   } = $props();
 
+  let isDrawingInteracting = $state(false);
+
   function normalizeDrawingBoardHeight(raw: number | null | undefined) {
     if (!Number.isFinite(raw)) {
       return DEFAULT_DRAWING_BOARD_HEIGHT;
@@ -324,6 +335,7 @@
     onSaveInputMode: (
       input: Parameters<ProblemDraftSaveHandlers["onSaveInputMode"]>[0],
     ) => onSaveInputMode(input),
+    isDrawingInteracting: () => isDrawingInteracting,
   });
 
   beforeNavigate(() => {
@@ -432,6 +444,7 @@
     bind:userSolution={draftModel.draft.userSolution}
     bind:drawingStrokes={draftModel.draft.drawingStrokes}
     bind:inputHeight={drawingBoardHeight}
+    bind:isDrawingInteracting
   />
 
   <div class="flex items-center gap-3">

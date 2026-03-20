@@ -81,6 +81,8 @@
   let showSheetUnavailable = $state(false);
   let sheetUnavailableTimer: ReturnType<typeof setTimeout> | null = null;
   let lastSheetLookupKey = $state<string | null>(null);
+  let autoExtractionStartedByUploadId = $state<Record<string, true>>({});
+  let autoExtractionInFlightUploadId = $state<string | null>(null);
 
   function clearSheetUnavailableTimer() {
     if (sheetUnavailableTimer) {
@@ -109,6 +111,8 @@
       hasLoadedSheet = false;
       showSheetUnavailable = false;
       clearSheetUnavailableTimer();
+      autoExtractionStartedByUploadId = {};
+      autoExtractionInFlightUploadId = null;
     }
 
     if (!userId) {
@@ -215,6 +219,54 @@
     interval: 3000,
   });
 
+  $effect(() => {
+    if (
+      !userId ||
+      !sheetWithProblems ||
+      syncState.status === "offline" ||
+      autoExtractionInFlightUploadId
+    ) {
+      return;
+    }
+
+    let uploadId: string | null = null;
+    for (const group of sheetWithProblems.groups) {
+      if (!group.pending || !group.uploadId) {
+        continue;
+      }
+
+      if (autoExtractionStartedByUploadId[group.uploadId]) {
+        continue;
+      }
+
+      uploadId = group.uploadId;
+      break;
+    }
+
+    if (!uploadId) {
+      return;
+    }
+
+    autoExtractionStartedByUploadId = {
+      ...autoExtractionStartedByUploadId,
+      [uploadId]: true,
+    };
+    autoExtractionInFlightUploadId = uploadId;
+
+    void retryUploadExtraction({
+      sheetId: sheetWithProblems.sheet.id,
+      uploadId,
+    })
+      .catch((error) => {
+        console.error("Automatic upload extraction start failed", error);
+      })
+      .finally(() => {
+        if (autoExtractionInFlightUploadId === uploadId) {
+          autoExtractionInFlightUploadId = null;
+        }
+      });
+  });
+
   let collapsedGroups = $state<Record<string, boolean>>({});
   let isDrawerOpen = $state(false);
 
@@ -247,6 +299,13 @@
     }
     const sheetId = sheetWithProblems.sheet.id;
     const uploadId = group.uploadId;
+
+    const nextStarted = { ...autoExtractionStartedByUploadId };
+    delete nextStarted[uploadId];
+    autoExtractionStartedByUploadId = nextStarted;
+    if (autoExtractionInFlightUploadId === uploadId) {
+      autoExtractionInFlightUploadId = null;
+    }
 
     await runRemoteAction({
       errorMessage: "Failed to start extraction retry",

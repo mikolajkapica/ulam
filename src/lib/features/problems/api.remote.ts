@@ -2,13 +2,13 @@ import * as v from "valibot";
 import { command } from "$app/server";
 import { SUBMISSION_MODE_VALUES } from "$lib/domain";
 import {
-  createBackgroundRunner,
   getAuthenticatedUserOrThrow,
   getUploadsBucketOrThrow,
 } from "$lib/server/context";
 import {
   checkAnswerForUser,
   extractProblemsForUser,
+  startProblemResponseForUser,
   retryProblemResponseForUser,
   retryUploadExtractionForUser,
 } from "$lib/features/problems/server/service";
@@ -34,7 +34,6 @@ export const extractProblems = command(
   }) => {
     const user = getAuthenticatedUserOrThrow();
 
-    const runInBackground = createBackgroundRunner();
     const uploads = getUploadsBucketOrThrow();
 
     return extractProblemsForUser({
@@ -46,7 +45,6 @@ export const extractProblems = command(
       processAfterUpload,
       processCurrentUploadOnly,
       uploads,
-      runInBackground,
     });
   },
 );
@@ -87,7 +85,6 @@ export const retryUploadExtraction = command(
   async ({ sheetId, uploadId }) => {
     const user = getAuthenticatedUserOrThrow();
 
-    const runInBackground = createBackgroundRunner();
     const uploads = getUploadsBucketOrThrow();
 
     return retryUploadExtractionForUser({
@@ -95,7 +92,6 @@ export const retryUploadExtraction = command(
       sheetId,
       uploadId,
       uploads,
-      runInBackground,
     });
   },
 );
@@ -107,12 +103,23 @@ export const retryProblemResponse = command(
   async ({ problemId }) => {
     const user = getAuthenticatedUserOrThrow();
 
-    const runInBackground = createBackgroundRunner();
-
     return retryProblemResponseForUser({
       userId: user.id,
       problemId,
-      runInBackground,
+    });
+  },
+);
+
+export const startProblemResponse = command(
+  v.object({
+    problemId: v.string(),
+  }),
+  async ({ problemId }) => {
+    const user = getAuthenticatedUserOrThrow();
+
+    return startProblemResponseForUser({
+      userId: user.id,
+      problemId,
     });
   },
 );

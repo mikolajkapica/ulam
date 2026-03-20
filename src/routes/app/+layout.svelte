@@ -19,12 +19,11 @@
 
   onMount(() => {
     const rememberedUserId = getRememberedUserId();
-    if (rememberedUserId) {
-      startSync(rememberedUserId);
-    }
-
     void (async () => {
       if (!navigator.onLine) {
+        if (rememberedUserId) {
+          startSync(rememberedUserId);
+        }
         return;
       }
 
@@ -43,10 +42,12 @@
         } else {
           // Session cookie is missing/expired: stop background sync retries.
           clearRememberedUserId();
-          stopSync();
+          await stopSync();
         }
       } catch {
-        // Ignore session lookup errors; offline-first UI can still run from local data.
+        if (rememberedUserId) {
+          startSync(rememberedUserId);
+        }
       }
     })();
   });

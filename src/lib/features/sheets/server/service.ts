@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { error } from "@sveltejs/kit";
 import { SHEET_STATE, type SheetState } from "$lib/domain";
-import { getDb, schema } from "$lib/server/db";
+import { getDb, schema, type AppDbExecutor } from "$lib/server/db";
 import { slugify } from "$lib/utils/path";
 import { deleteSheetDependenciesForUser } from "$lib/features/sheets/server/dependencies";
 import { extractProblemsForUser } from "$lib/features/problems/server/service";
@@ -29,8 +29,10 @@ function normalizeErrorMessage(errorValue: unknown) {
   return "Unknown error";
 }
 
-async function assertCollectionOwned(input: { userId: string; collectionId: string }) {
-  const db = getDb();
+async function assertCollectionOwned(
+  input: { userId: string; collectionId: string },
+  db: AppDbExecutor = getDb(),
+) {
   const parentCollection = await db
     .select({ id: schema.collections.id })
     .from(schema.collections)
@@ -47,8 +49,10 @@ async function assertCollectionOwned(input: { userId: string; collectionId: stri
   }
 }
 
-async function getOwnedSheetOrThrow(input: { userId: string; id: string }) {
-  const db = getDb();
+async function getOwnedSheetOrThrow(
+  input: { userId: string; id: string },
+  db: AppDbExecutor = getDb(),
+) {
   const sheet = await db
     .select()
     .from(schema.sheets)
@@ -68,8 +72,8 @@ async function findConflictingSheetId(
   userId: string,
   name: string,
   collectionId: string | null,
+  db: AppDbExecutor = getDb(),
 ) {
-  const db = getDb();
   const existing = await db
     .select({ id: schema.sheets.id })
     .from(schema.sheets)
@@ -94,16 +98,17 @@ export async function createSheetForUser(input: {
   collectionId: string;
   state: SheetState;
   createdAt: number;
-}) {
+}, db: AppDbExecutor = getDb()) {
   await assertCollectionOwned({
     userId: input.userId,
     collectionId: input.collectionId,
-  });
+  }, db);
 
   const conflictingSheetId = await findConflictingSheetId(
     input.userId,
     input.name,
     input.collectionId,
+    db,
   );
   if (conflictingSheetId) {
     throw error(
@@ -112,7 +117,6 @@ export async function createSheetForUser(input: {
     );
   }
 
-  const db = getDb();
   await db.insert(schema.sheets).values({
     id: input.id,
     userId: input.userId,
@@ -129,7 +133,6 @@ export async function createSheetAndExtractProblemsForUser(input: {
   collectionId: string;
   files: SheetUploadFile[];
   uploads: R2Bucket;
-  runInBackground: (task: Promise<void>) => Promise<void>;
 }) {
   if (input.files.length === 0) {
     throw error(400, "At least one file is required");
@@ -150,16 +153,15 @@ export async function createSheetAndExtractProblemsForUser(input: {
     });
     sheetCreated = true;
 
-    for (const [index, file] of input.files.entries()) {
+    for (const file of input.files) {
       await extractProblemsForUser({
         userId: input.userId,
         sheetId,
         fileData: file.fileData,
         mimeType: file.mimeType,
         fileName: file.fileName,
-        processAfterUpload: index === input.files.length - 1,
+        processAfterUpload: false,
         uploads: input.uploads,
-        runInBackground: input.runInBackground,
       });
     }
   } catch (errorValue) {
@@ -183,17 +185,17 @@ export async function updateSheetForUser(input: {
   id: string;
   newCollectionId?: string | null;
   newName?: string;
-}) {
+}, db: AppDbExecutor = getDb()) {
   const existingSheet = await getOwnedSheetOrThrow({
     userId: input.userId,
     id: input.id,
-  });
+  }, db);
 
   if (input.newCollectionId !== undefined && input.newCollectionId !== null) {
     await assertCollectionOwned({
       userId: input.userId,
       collectionId: input.newCollectionId,
-    });
+    }, db);
   }
 
   const effectiveCollectionId =
@@ -206,6 +208,7 @@ export async function updateSheetForUser(input: {
       input.userId,
       input.newName,
       effectiveCollectionId,
+      db,
     );
     if (conflictingSheetId && conflictingSheetId !== input.id) {
       throw error(
@@ -228,7 +231,6 @@ export async function updateSheetForUser(input: {
     return;
   }
 
-  const db = getDb();
   await db
     .update(schema.sheets)
     .set(patch)
@@ -237,15 +239,18 @@ export async function updateSheetForUser(input: {
     );
 }
 
-export async function deleteSheetForUser(userId: string, id: string) {
-  await getOwnedSheetOrThrow({ userId, id });
+export async function deleteSheetForUser(
+  userId: string,
+  id: string,
+  db: AppDbExecutor = getDb(),
+) {
+  await getOwnedSheetOrThrow({ userId, id }, db);
 
   await deleteSheetDependenciesForUser({
     userId,
     sheetIds: [id],
-  });
+  }, db);
 
-  const db = getDb();
   await db
     .delete(schema.sheets)
     .where(and(eq(schema.sheets.id, id), eq(schema.sheets.userId, userId)));

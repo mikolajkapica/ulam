@@ -8,7 +8,6 @@ import type {
 import * as v from "valibot";
 import {
   REPLICACHE_META_SERVER_VERSION_KEY,
-  assertJsonValue,
   collectionCreateArgsSchema,
   collectionDeleteArgsSchema,
   collectionKey,
@@ -33,6 +32,7 @@ import {
   userSettingsKey,
   type MutationName,
 } from "$lib/mutators";
+import { sanitizePersistedDrawing } from "$lib/features/problems/shared/drawing-payload";
 import {
   createCollectionForUser,
   deleteCollectionForUser,
@@ -54,7 +54,11 @@ import {
   updateUserSettingsByUserId,
 } from "$lib/features/settings/server/service";
 import { ensureRootCollectionForUser } from "$lib/features/sync/server/root-collection";
-import { getDb, schema } from "$lib/server/db";
+import {
+  getDb,
+  schema,
+  type AppDbExecutor,
+} from "$lib/server/db";
 
 const COOKIE_HASH_PREFIX = "snapshot";
 const COOKIE_MUTATIONS_HASH_SEGMENT = "mutations";
@@ -85,8 +89,10 @@ export function isKnownMutationName(name: string): name is MutationName {
 export async function applyReplicacheMutationForUser(input: {
   userId: string;
   mutation: MutationV1;
+  db?: AppDbExecutor;
 }) {
   const { mutation, userId } = input;
+  const db = input.db ?? getDb();
 
   switch (mutation.name) {
     case "collectionCreate": {
@@ -100,7 +106,7 @@ export async function applyReplicacheMutationForUser(input: {
         parentPath: args.parentPath,
         colorHue: args.colorHue,
         createdAt: args.createdAt,
-      });
+      }, db);
       return;
     }
 
@@ -114,7 +120,7 @@ export async function applyReplicacheMutationForUser(input: {
         newName: args.newName,
         newParentPath: args.newParentPath,
         newColorHue: args.newColorHue,
-      });
+      }, db);
       return;
     }
 
@@ -122,7 +128,7 @@ export async function applyReplicacheMutationForUser(input: {
       const args = v.parse(collectionDeleteArgsSchema, mutation.args);
       assertMutationUser(userId, args.userId);
 
-      await deleteCollectionForUser(userId, args.id);
+      await deleteCollectionForUser(userId, args.id, db);
       return;
     }
 
@@ -137,7 +143,7 @@ export async function applyReplicacheMutationForUser(input: {
         collectionId: args.collectionId,
         state: args.state,
         createdAt: args.createdAt,
-      });
+      }, db);
       return;
     }
 
@@ -150,7 +156,7 @@ export async function applyReplicacheMutationForUser(input: {
         id: args.id,
         newCollectionId: args.newCollectionId,
         newName: args.newName,
-      });
+      }, db);
       return;
     }
 
@@ -158,7 +164,7 @@ export async function applyReplicacheMutationForUser(input: {
       const args = v.parse(sheetDeleteArgsSchema, mutation.args);
       assertMutationUser(userId, args.userId);
 
-      await deleteSheetForUser(userId, args.id);
+      await deleteSheetForUser(userId, args.id, db);
       return;
     }
 
@@ -170,7 +176,7 @@ export async function applyReplicacheMutationForUser(input: {
         userId,
         id: args.id,
         userSolution: args.userSolution,
-      });
+      }, db);
       return;
     }
 
@@ -182,7 +188,7 @@ export async function applyReplicacheMutationForUser(input: {
         userId,
         id: args.id,
         userDrawing: args.userDrawing,
-      });
+      }, db);
       return;
     }
 
@@ -194,7 +200,7 @@ export async function applyReplicacheMutationForUser(input: {
         userId,
         id: args.id,
         inputMode: args.inputMode,
-      });
+      }, db);
       return;
     }
 
@@ -209,7 +215,7 @@ export async function applyReplicacheMutationForUser(input: {
         userId,
         id: args.id,
         drawingBoardHeight: args.drawingBoardHeight,
-      });
+      }, db);
       return;
     }
 
@@ -223,7 +229,7 @@ export async function applyReplicacheMutationForUser(input: {
           defaultInputMode: args.defaultInputMode,
           defaultHighlighting: args.defaultHighlighting,
         },
-        getDb(),
+        db,
       );
       return;
     }
@@ -239,8 +245,9 @@ export async function applyReplicacheMutationForUser(input: {
 export async function getLastMutationIdForClient(input: {
   userId: string;
   clientId: string;
+  db?: AppDbExecutor;
 }) {
-  const db = getDb();
+  const db = input.db ?? getDb();
   const row = await db
     .select({ lastMutationId: schema.replicacheClients.lastMutationId })
     .from(schema.replicacheClients)
@@ -259,8 +266,9 @@ export async function setLastMutationIdForClient(input: {
   userId: string;
   clientId: string;
   lastMutationId: number;
+  db?: AppDbExecutor;
 }) {
-  const db = getDb();
+  const db = input.db ?? getDb();
   await db
     .insert(schema.replicacheClients)
     .values({
@@ -281,8 +289,10 @@ export async function setLastMutationIdForClient(input: {
     });
 }
 
-export async function getLastMutationIDChangesForUser(userId: string) {
-  const db = getDb();
+export async function getLastMutationIDChangesForUser(
+  userId: string,
+  db: AppDbExecutor = getDb(),
+) {
   const rows = await db
     .select({
       clientId: schema.replicacheClients.clientId,
@@ -296,10 +306,11 @@ export async function getLastMutationIDChangesForUser(userId: string) {
   );
 }
 
-async function getReplicacheSnapshotForUser(userId: string) {
-  const db = getDb();
-
-  await ensureRootCollectionForUser(userId);
+async function getReplicacheSnapshotForUser(
+  userId: string,
+  db: AppDbExecutor = getDb(),
+) {
+  await ensureRootCollectionForUser(userId, db);
 
   const [collections, sheets, problems, uploads, userSettings] =
     await Promise.all([
@@ -339,7 +350,15 @@ export async function buildPullResponseForUser(input: {
   userId: string;
   cookie: unknown;
 }): Promise<PullResponseOKV1> {
-  const snapshot = await getReplicacheSnapshotForUser(input.userId);
+  const { snapshot, lastMutationIDChanges } = await getDb().transaction(
+    async (tx) => ({
+      snapshot: await getReplicacheSnapshotForUser(input.userId, tx),
+      lastMutationIDChanges: await getLastMutationIDChangesForUser(
+        input.userId,
+        tx,
+      ),
+    }),
+  );
   const userSettings = snapshot.userSettings;
 
   const collectionRecords = snapshot.collections.map((collection) =>
@@ -349,8 +368,7 @@ export async function buildPullResponseForUser(input: {
   const problemRecords = snapshot.problems.map((problem) =>
     toProblemRecord({
       ...problem,
-      userDrawing: assertJsonValue(problem.userDrawing),
-      statementStructure: assertJsonValue(problem.statementStructure),
+      userDrawing: sanitizePersistedDrawing(problem.userDrawing),
     }),
   );
   const uploadRecords = snapshot.uploads.map((upload) =>
@@ -358,9 +376,6 @@ export async function buildPullResponseForUser(input: {
   );
   const userSettingsRecord = toUserSettingsRecord(userSettings);
 
-  const lastMutationIDChanges = await getLastMutationIDChangesForUser(
-    input.userId,
-  );
   const cookie = await createSnapshotCookie(
     {
       collections: collectionRecords,
@@ -546,11 +561,25 @@ function hashToServerVersion(hash: string): number {
 }
 
 function cookiesEqual(left: unknown, right: Cookie) {
-  try {
-    return stableStringify(left) === stableStringify(right);
-  } catch {
-    return false;
+  const leftCookie = parseSnapshotCookie(left);
+  const rightCookie = parseSnapshotCookie(right);
+  if (leftCookie && rightCookie) {
+    return (
+      leftCookie.order === rightCookie.order &&
+      leftCookie.hash === rightCookie.hash
+    );
   }
+
+  if (
+    typeof left === "number" &&
+    typeof right === "number" &&
+    Number.isFinite(left) &&
+    Number.isFinite(right)
+  ) {
+    return left === right;
+  }
+
+  return false;
 }
 
 function parseCookieOrder(cookie: unknown): number | null {

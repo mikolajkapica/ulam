@@ -22,3 +22,7 @@ export function getDb() {
   if (!_db) throw new Error("Database not initialized");
   return _db;
 }
+
+export type AppDb = ReturnType<typeof getDb>;
+export type AppDbTx = Parameters<Parameters<AppDb["transaction"]>[0]>[0];
+export type AppDbExecutor = AppDb | AppDbTx;
